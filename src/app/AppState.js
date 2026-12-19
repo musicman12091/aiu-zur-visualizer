@@ -11,6 +11,7 @@ import {
   AURORA_SCENE_ID,
   NOISE_GATE_DEFAULT,
   NOISE_GATE_RANGE,
+  RUNTIME_PROFILES,
   PARTICLE_STYLES,
   REACTIVITY_GAIN_RANGE,
   REACTIVITY_MODES,
@@ -276,6 +277,9 @@ export function controlVisible(control, preset) {
   if (PARTICLE_ONLY_CONTROLS.includes(control)) return sceneId === PARTICLE_SCENE_ID;
   if (control === "logoText") return sceneId === PARTICLE_SCENE_ID && formation === "logo-attractor";
   if (control === "pulseLayout") return sceneId === PULSE_SCENE_ID;
+  if (control === "oscAmount" || control === "oscSpeed") {
+    return (preset?.particles?.oscillationType || "off") !== "off";
+  }
   return true;
 }
 
@@ -335,17 +339,21 @@ export const MODE_B_DEEP_SPACE = Object.freeze({ formationType: "wormhole", part
  * Engine / wormhole / 64k / size 1.0 (particleStyle and palette are kept).
  */
 export function applyModeKeepingScene(modePreset, current) {
-  const next = JSON.parse(JSON.stringify(modePreset));
-  next.particles = normalizeParticles({ ...DEFAULT_PARTICLES, ...(current?.particles || {}) });
-  if (modePreset?.name === MODE_B_PRESET.name) {
-    next.sceneId = PARTICLE_SCENE_ID;
-    Object.assign(next.particles, MODE_B_DEEP_SPACE);
-    next.deck = { quickPreset: "wormhole" };
-  } else {
-    next.sceneId = SCENE_IDS.includes(current?.sceneId) ? current.sceneId : PARTICLE_SCENE_ID;
-    if (isObject(current?.deck)) next.deck = { ...current.deck };
-  }
-  return next;
+  // ZUR v6.2: Mode A (720p30) and Mode B (720p60) restrict strictly to resolution + target FPS ceiling.
+  // NEVER overwrite System audio, Pre-Amp Gain, Noise Gate, Visual Gain, Camera Mode, Chromatic Aberration,
+  // God Rays, or bump particle tier upward.
+  const base = isObject(current) ? JSON.parse(JSON.stringify(current)) : JSON.parse(JSON.stringify(modePreset));
+  base.name = modePreset?.name || base.name;
+  base.sceneId = SCENE_IDS.includes(base.sceneId) ? base.sceneId : PARTICLE_SCENE_ID;
+  base.visual = {
+    ...(isObject(base.visual) ? base.visual : {}),
+    width: modePreset?.visual?.width ?? 1280,
+    height: modePreset?.visual?.height ?? 720,
+    fps: modePreset?.visual?.fps ?? 30,
+    qualityTier: modePreset?.visual?.qualityTier || base.visual?.qualityTier || "safe",
+  };
+  base.particles = normalizeParticles({ ...DEFAULT_PARTICLES, ...(base.particles || {}) });
+  return base;
 }
 
 function isObject(value) {
@@ -353,15 +361,15 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_1";
-export const STORAGE_SCHEMA = 6.1;
+export const STORAGE_KEY = "zur_state_v6_2";
+export const STORAGE_SCHEMA = 6.2;
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */
@@ -486,12 +494,27 @@ export function migrateStoredPayload(raw) {
     preset = upgradeToV61(upgradeToV60(upgradeToV50(upgraded.preset), { blood }));
     forcedNeon = upgraded.forcedNeon;
     migrated = true;
-  } else if (schema < STORAGE_SCHEMA) {
-    // v6.0 -> v6.1: particleStyle (and everything else) is kept; only a cameraZoom < 0.75 snaps back to 1.00.
+  } else if (schema < 6.1) {
+    // v6.0 -> v6.2: particleStyle (and everything else) is kept; only a cameraZoom < 0.75 snaps back to 1.00.
     preset = upgradeToV61({
       ...preset,
-      visual: { cameraMode: "orbit-3d", chromaticAberration: 0.30, godRays: 0.35, vjAutopilot: false, ...preset.visual },
+      visual: { cameraMode: "orbit-3d", chromaticAberration: 0.30, godRays: 0.35, vjAutopilot: false, fpsGovernor: true, ...preset.visual },
     });
+    migrated = true;
+  } else if (schema < STORAGE_SCHEMA) {
+    // v6.1 -> v6.2 (N-1 -> N): preserve user choices cleanly, adding fpsGovernor default.
+    preset = {
+      ...preset,
+      visual: {
+        cameraMode: "orbit-3d",
+        chromaticAberration: 0.30,
+        godRays: 0.35,
+        vjAutopilot: false,
+        fpsGovernor: true,
+        ...preset.visual,
+      },
+      particles: normalizeParticles(preset.particles),
+    };
     migrated = true;
   } else {
     preset = {
@@ -630,6 +653,9 @@ export function validatePreset(input) {
     if (visual.vjAutopilot != null && typeof visual.vjAutopilot !== "boolean") {
       errors.push("visual.vjAutopilot must be boolean");
     }
+    if (visual.fpsGovernor != null && typeof visual.fpsGovernor !== "boolean") {
+      errors.push("visual.fpsGovernor must be boolean");
+    }
   }
 
   if (input.particles != null) {
@@ -682,8 +708,13 @@ export function validatePreset(input) {
   if (input.deck != null) {
     const deck = input.deck;
     if (!isObject(deck)) errors.push("deck must be an object");
-    else if (deck.quickPreset != null && !QUICK_PRESET_IDS.includes(deck.quickPreset)) {
-      errors.push(`deck.quickPreset must be one of ${QUICK_PRESET_IDS.join(", ")}`);
+    else {
+      if (deck.quickPreset != null && !QUICK_PRESET_IDS.includes(deck.quickPreset)) {
+        errors.push(`deck.quickPreset must be one of ${QUICK_PRESET_IDS.join(", ")}`);
+      }
+      if (deck.runtimeProfile != null && !RUNTIME_PROFILES.includes(deck.runtimeProfile)) {
+        errors.push(`deck.runtimeProfile must be one of ${RUNTIME_PROFILES.join(", ")}`);
+      }
     }
   }
 

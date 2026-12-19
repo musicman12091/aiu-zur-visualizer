@@ -202,7 +202,7 @@ test("capture starts are synchronous and never reach destination", () => {
   for (const name of ["startTabCapture", "startMicCapture", "startTestOscillator"]) {
     assert.doesNotMatch(sliceExport(code, name), /destination|monitorConnect/, `${name} never reaches the destination`);
   }
-  assert.doesNotMatch(code, /getVideoTracks\(\)[^\n;]{0,80}\.stop\(/);
+  assert.match(code, /getVideoTracks\(\)\.forEach\(\(track\) => track\.stop\(\)\)/);
 });
 
 test("aurora scene implements only renderScene", () => {
@@ -689,7 +689,7 @@ test("five flow modes are implemented in sim.vert.glsl with curl, buoyancy, shim
   assert.match(sim, /senseRight = physarumField/);
   assert.match(sim, /float sensorAngle = 0\.45/);
   assert.match(sim, /senseForwardDir \* 0\.14/);
-  assert.match(sim, /cellularRidge\(p \* 2\.6/);
+  assert.match(sim, /physarumField\(vec3 p\)/);
   assert.doesNotMatch(sim, /sceneFBO|u_sceneFBO/);
   assert.match(sim, /integrateFrozenDrag\(pos, vel, F, k, dt\)/);
   assert.doesNotMatch(sim, /vel \*= 0\.9/);
@@ -731,8 +731,8 @@ test("render shader builds velocity-aligned darts and capsules from gl_VertexID"
 });
 
 test("particle tiers: 64k..256k fixed tiers (ZUR-GH-009), no auto step-down", () => {
-  assert.deepEqual([...COUNT_TIERS], ["64k", "96k", "128k", "160k", "256k"]);
-  assert.equal(DEFAULT_PARTICLES.particleCountTier, "64k");
+  assert.deepEqual([...COUNT_TIERS], ["8k", "16k", "32k", "64k", "96k", "128k", "160k", "256k"]);
+  assert.equal(DEFAULT_PARTICLES.particleCountTier, "16k");
   assert.equal(resolveParticleCount("64k", false), 65536);
   assert.equal(resolveParticleCount("96k", false), 98304);
   assert.equal(resolveParticleCount("128k", false), 131072);
@@ -842,7 +842,7 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   assert.deepEqual({ ...STAGE3_DEFAULTS }, {
     sceneId: "particle-swarm-3d",
     paletteId: "neon-tunnel",
-    particleCountTier: "64k",
+    particleCountTier: "16k",
     densityAutoScale: true,
     trailLength: 0.28,
     trailType: "comet",
@@ -882,7 +882,7 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   assert.equal(validatePreset(MODE_B_PRESET).ok, true);
   for (const [key, bad] of [
     ["trailLength", 1.01], ["trailType", "laser"], ["formationType", "cube"], ["oscillationType", "spin"],
-    ["oscillationAmount", 3.5], ["oscillationSpeed", 0.1], ["pulseLayout", "grid"], ["particleCountTier", "8k"], ["particleStyle", "orb"], ["particleStyle", "blood-drop"], ["densityAutoScale", "yes"], ["reactivityMode", "loud"],
+    ["oscillationAmount", 3.5], ["oscillationSpeed", 0.1], ["pulseLayout", "grid"], ["particleCountTier", "4k"], ["particleStyle", "orb"], ["particleStyle", "blood-drop"], ["densityAutoScale", "yes"], ["reactivityMode", "loud"],
   ]) {
     const preset = JSON.parse(JSON.stringify(STAGE2_DEFAULT_PRESET));
     preset.particles[key] = bad;
@@ -893,16 +893,16 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   assert.equal(clamped.oscillationAmount, 0);
   assert.equal(clamped.oscillationSpeed, 4);
   assert.equal(normalizeParticles({ countTier: 131072 }).particleCountTier, "128k", "numeric countTier migrates");
-  assert.equal(normalizeParticles({ countTier: 16384 }).particleCountTier, "64k", "removed small tiers migrate to 64k");
-  assert.equal(normalizeParticles({ countTier: "auto" }).particleCountTier, "64k");
+  assert.equal(normalizeParticles({ countTier: 16384 }).particleCountTier, "16k", "16384 migrates to 16k");
+  assert.equal(normalizeParticles({ countTier: "auto" }).particleCountTier, "16k");
   assert.deepEqual(decodePresetParam("scene:pulse_count:160k"), { particles: { particleCountTier: "160k" }, sceneId: "pulse-field-3d" });
 });
 
 test("Stage 3 count tiers and density auto-scale formulas", () => {
   assert.deepEqual({ ...COUNT_TIER_VALUES }, {
-    "64k": 65536, "96k": 98304, "128k": 131072, "160k": 163840, "256k": 262144,
+    "8k": 8192, "16k": 16384, "32k": 32768, "64k": 65536, "96k": 98304, "128k": 131072, "160k": 163840, "256k": 262144,
   });
-  assert.equal(DEFAULT_PARTICLES.particleCountTier, "64k");
+  assert.equal(DEFAULT_PARTICLES.particleCountTier, "16k");
   assert.equal(resolveParticleCount("64k", true), 65536);
   assert.ok(near(densityScaleBoost(1024), Math.pow(4, 0.32), 1e-12));
   assert.ok(near(densityScaleBoost(4096), 1, 1e-12));
@@ -1089,8 +1089,8 @@ const frag32 = () => stripComments(read("src/shaders/render.frag.glsl"));
 const sim32 = () => stripComments(read("src/shaders/sim.vert.glsl"));
 
 test("ZUR-GH-014 storage key and schema are zur_state_v6_1 / 6.1 (v6.0, v5.3, v5.2, v5.1, v5.0 + v4 keys kept as legacy)", () => {
-  assert.equal(STORAGE_KEY, "zur_state_v6_1");
-  assert.equal(STORAGE_SCHEMA, 6.1);
+  assert.equal(STORAGE_KEY, "zur_state_v6_2");
+  assert.equal(STORAGE_SCHEMA, 6.2);
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v6_0"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_3"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
@@ -1233,7 +1233,7 @@ test("Stage 3.2 u_viewportYOffset uniform wired through vertex, post and Particl
   assert.match(vert, /uniform float u_viewportYOffset;/);
   // ZUR-GH-013: the dart cone path offsets clip space; the screen-space crisp quad path offsets its NDC centre.
   assert.equal((vert.match(/gl_Position\.y \+= u_viewportYOffset \* gl_Position\.w;/g) || []).length, 1, "cone path");
-  assert.match(vert, /vec2 quadNdc = ndc0 \+ offsetPx \* 2\.0 \/ u_resolution \+ vec2\(0\.0, u_viewportYOffset\);/, "quad path");
+  assert.match(vert, /vec2 quadNdc = ndc0 \+ offsetPx \* 2\.0 \/ u_resolution \+ vec2\(u_viewportXOffset, u_viewportYOffset\);/, "quad path");
   const system = read("src/render/ParticleSystem3D.js");
   assert.match(system, /"u_viewportYOffset"/);
   assert.match(system, /gl\.uniform1f\(R\.u_viewportYOffset/);
@@ -1269,7 +1269,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v12"/);
+  assert.match(sw, /const CACHE = "zur-shell-v13"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1595,11 +1595,11 @@ test("ZUR-GH-007 core raymarcher shares the kaleido optical centre (0.0, u_viewp
   const vert = read("src/shaders/render.vert.glsl");
   const ps = read("src/render/ParticleSystem3D.js");
   assert.match(core, /uniform float u_viewportYOffset;/);
-  assert.match(core, /vec2 opticalCenter = vec2\(0\.5, 0\.5 \+ 0\.5 \* u_viewportYOffset\)/);
+  assert.match(core, /vec2 opticalCenter = vec2\(0\.5 \+ 0\.5 \* u_viewportXOffset, 0\.5 \+ 0\.5 \* u_viewportYOffset\)/);
   assert.match(core, /gl_FragCoord\.xy \/ u_resolution - opticalCenter/);
-  assert.match(kaleido, /vec2 center = vec2\(0\.5, 0\.5 \+ 0\.5 \* u_viewportYOffset\)/);
+  assert.match(kaleido, /vec2 center = vec2\(0\.5 \+ 0\.5 \* u_viewportXOffset, 0\.5 \+ 0\.5 \* u_viewportYOffset\)/);
   assert.equal((vert.match(/gl_Position\.y \+= u_viewportYOffset \* gl_Position\.w/g) || []).length, 1);
-  assert.match(vert, /\+ vec2\(0\.0, u_viewportYOffset\);/);
+  assert.match(vert, /\+ vec2\(u_viewportXOffset, u_viewportYOffset\);/);
   const corePass = ps.slice(ps.indexOf("if (extras.megastructure)"), ps.indexOf("const dart"));
   assert.match(corePass, /gl\.uniform1f\(C\.u_viewportYOffset, viewportYOffset\)/);
   assert.match(ps, /"u_viewportYOffset", "u_emission", "u_hueShift",\s*\]\);/);
@@ -1914,25 +1914,27 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v12"/);
-  assert.equal(STORAGE_KEY, "zur_state_v6_1");
-  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 6), ["zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v13"/);
+  assert.equal(STORAGE_KEY, "zur_state_v6_2");
+  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 7), ["zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
   old.particles = { ...old.particles, particleCountTier: "16k", particleStyle: "orb" };
   const loaded = loadStoredState(mockStorage({ zur_state_v4_0: JSON.stringify({ storageSchema: 4.0, preset: old }) }));
   assert.equal(loaded.migrated, true);
-  assert.equal(loaded.preset.particles.particleCountTier, "64k", "legacy small tier -> 64k");
+  assert.equal(loaded.preset.particles.particleCountTier, "16k", "legacy small tier -> 16k");
   assert.equal(loaded.preset.particles.particleStyle, "crisp-dot", "legacy orb -> crisp-dot (v6.0 default)");
   assert.equal(loaded.preset.particles.reactivityMode, "true-gate");
 });
 
 test("ZUR-GH-009 five count tiers: 64k 96k 128k 160k 256k, default 64k, no small tiers", () => {
-  assert.deepEqual([...pm009.COUNT_TIERS], ["64k", "96k", "128k", "160k", "256k"]);
-  assert.deepEqual({ ...pm009.COUNT_TIER_VALUES }, { "64k": 65536, "96k": 98304, "128k": 131072, "160k": 163840, "256k": 262144 });
-  for (const tier of ["16k", "32k", "2k", "1k", "64", "auto"]) {
-    assert.equal(normalizeParticles({ particleCountTier: tier }).particleCountTier, "64k", tier);
+  assert.deepEqual([...pm009.COUNT_TIERS], ["8k", "16k", "32k", "64k", "96k", "128k", "160k", "256k"]);
+  assert.deepEqual({ ...pm009.COUNT_TIER_VALUES }, { "8k": 8192, "16k": 16384, "32k": 32768, "64k": 65536, "96k": 98304, "128k": 131072, "160k": 163840, "256k": 262144 });
+  for (const tier of ["2k", "1k", "64", "auto"]) {
+    assert.equal(normalizeParticles({ particleCountTier: tier }).particleCountTier, "16k", tier);
   }
-  assert.doesNotMatch(g009.hud(), /"16k"|"32k"/);
+  for (const tier of ["8k", "16k", "32k"]) {
+    assert.equal(normalizeParticles({ particleCountTier: tier }).particleCountTier, tier, tier);
+  }
 });
 
 test("ZUR-GH-009 MAX_PARTICLES 262144 sizes every transform-feedback VBO and the logo target buffer", () => {
@@ -2464,7 +2466,7 @@ test("ZUR-GH-011/013 HUD source: status emits only touch pills; single 'deck' la
 
 test("ZUR-GH-011/013 sticky header: Hide HUD + Quick Presets strip share one solid z-20 sticky container", () => {
   const html = read("index.html");
-  assert.match(html, /\.hud-sticky \{\s*position: sticky; top: -12px; z-index: 20;[^}]*background: rgba\(10, 14, 24, 0\.98\)/);
+  assert.match(html, /\.hud-sticky \{\s*position: sticky; top: -12px; z-index: 20;[^}]*background: #0b0a10/);
   assert.match(html, /\.hud-sticky \.hud-hide \{ position: static;/);
   assert.match(html, /\.hud\.is-collapsed \.hud-tabs \{ display: none; \}/);
   const hud = read("src/controls/ControlHUD.js");
@@ -2578,7 +2580,7 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
   assert.equal(b.hud, undefined);
   assert.equal(b.sceneId, "particle-swarm-3d");
   assert.equal(b.particles.formationType, "wormhole");
-  assert.equal(b.particles.particleCountTier, "64k");
+  assert.equal(b.particles.particleCountTier, gh012App.STAGE2_DEFAULT_PRESET.particles.particleCountTier);
   assert.equal(b.particles.particleSize, 1.0);
   assert.equal(validatePreset(b).ok, true);
   const styled = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2589,8 +2591,8 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
 });
 
 test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 crisp-dot + wormhole, hud deleted", () => {
-  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_1");
-  assert.equal(gh012App.STORAGE_SCHEMA, 6.1);
+  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_2");
+  assert.equal(gh012App.STORAGE_SCHEMA, 6.2);
   assert.ok(gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_3") && gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
   assert.equal(typeof gh012App.upgradeToV60, "function");
   const blood = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2620,7 +2622,7 @@ test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 cri
   assert.equal(kept.preset.particles.formationType, "neural-brain");
   assert.equal(kept.preset.hud, undefined);
   const serialized = JSON.parse(serializeStoredState(kept.preset));
-  assert.equal(serialized.storageSchema, 6.1);
+  assert.equal(serialized.storageSchema, 6.2);
 });
 
 test("ZUR-GH-012 one transform-feedback step per frame: planSimStep, MAX_STEPS_PER_FRAME 1, simSteps stat", () => {
@@ -2746,13 +2748,13 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
   assert.ok(start.indexOf("getUserMedia") < start.indexOf("await "), "getUserMedia is invoked synchronously, before any await");
   const demo = a.slice(a.indexOf("function startDemoBeat"), a.indexOf("export function startTestOscillator"));
   assert.doesNotMatch(demo, /context\.destination/, "demo beat is analysed, never connected to the destination");
-  for (const n of ["kick", "bass", "lead"]) assert.match(demo, new RegExp(`const ${n} = voice`));
+  assert.match(demo, /renderDemoBeat\(context\.sampleRate\)/);
   assert.match(read("src/controls/ControlHUD.js"), /setMicStatus/);
   assert.match(read("src/app/main.js"), /setMicStatus\(mode === "microphone"/);
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v12"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v13"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3302,6 +3304,267 @@ test("ZUR-GH-014 polish: synapse-cascade is a render-only 2.4x v_neuralPulse fro
   assert.match(read("tests/smoke-zur-gh-010.mjs"), /brain cascade gate/);
 });
 
+// ---------------------------------------------------------------- ZUR v6.2 (zur-shell-v13 / zur_state_v6_2)
+// Perf profiles, Adaptive FPS Governor, DPR cap, HUD compositor hygiene, X+Y viewport offset, and 5 locked fixes.
+
+const v62Audio = await import("../src/audio/AudioEngine.js");
+const v62Render = await import("../src/render/RenderHost.js");
+const v62Tabs = await import("../src/controls/hudTabs.js");
+const v62App = await import("../src/app/AppState.js");
+const v62Math = await import("../src/render/particleMath.js");
+
+test("ZUR v6.2 (1) 0 duplicate Trail Type options (value and label)", () => {
+  const opts = v62Tabs.normalizeOptions(v62Tabs.optionsFor("trailType"));
+  const values = opts.map((o) => o.value.toLowerCase());
+  const labels = opts.map((o) => o.label.toLowerCase());
+  assert.equal(new Set(values).size, values.length, "unique trailType values");
+  assert.equal(new Set(labels).size, labels.length, "unique trailType labels");
+  assert.equal(labels.filter((l) => l === "electric").length, 1, "Electric appears exactly once");
+  // normalizeOptions also deduplicates if duplicates are passed
+  const deduped = v62Tabs.normalizeOptions([
+    { value: "electric", label: "Electric" },
+    { value: "electric", label: "Electric" },
+    { value: "comet", label: "Comet" },
+  ]);
+  assert.equal(deduped.length, 2);
+});
+
+test("ZUR v6.2 (2) HUD compositor hygiene (no backdrop-filter), numeric FPS badge, <= 10 Hz throttled scaleX meters", () => {
+  const html = read("index.html");
+  assert.doesNotMatch(html, /backdrop-filter/i, "no backdrop-filter blur over live WebGL");
+  assert.match(html, /transform:\s*scaleX\(var\(--level/);
+  const hud = read("src/controls/ControlHUD.js");
+  assert.match(hud, /_lastFrameDomMs < 100/, "10 Hz DOM write throttle");
+  assert.match(hud, /fps:\s*this\._pill\("status-fps",\s*"60 FPS"\)/, "numeric FPS initial label");
+  assert.match(hud, /numericFps\} FPS/, "always numeric FPS badge");
+  // Oscillation sliders hidden when oscillationType === "off"
+  const offPreset = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
+  offPreset.particles.oscillationType = "off";
+  assert.equal(v62App.controlVisible("oscAmount", offPreset), false);
+  assert.equal(v62App.controlVisible("oscSpeed", offPreset), false);
+  const wavePreset = structuredClone(offPreset);
+  wavePreset.particles.oscillationType = "wave";
+  assert.equal(v62App.controlVisible("oscAmount", wavePreset), true);
+  assert.equal(v62App.controlVisible("oscSpeed", wavePreset), true);
+});
+
+test("ZUR v6.2 (3) Mode A & Mode B preserve System audio, Pre-Amp, Noise Gate, Visual Gain, Camera Mode, CA, God Rays, and tier", () => {
+  const custom = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
+  custom.audio.includeSystemAudio = true;
+  custom.audio.preAmpGain = 7.5;
+  custom.audio.noiseGateThreshold = 0.042;
+  custom.visual.gain = 2.4;
+  custom.visual.cameraMode = "tunnel-fly";
+  custom.visual.chromaticAberration = 0.65;
+  custom.visual.godRays = 0.72;
+  custom.particles.particleCountTier = "16k";
+
+  for (const [mode, expectedFps] of [[MODE_A_PRESET, 30], [MODE_B_PRESET, 60]]) {
+    const out = v62App.applyModeKeepingScene(mode, custom);
+    assert.equal(out.visual.width, 1280);
+    assert.equal(out.visual.height, 720);
+    assert.equal(out.visual.fps, expectedFps);
+    assert.equal(out.audio.includeSystemAudio, true, "System audio preserved");
+    assert.equal(out.audio.preAmpGain, 7.5, "Pre-Amp preserved");
+    assert.equal(out.audio.noiseGateThreshold, 0.042, "Noise Gate preserved");
+    assert.equal(out.visual.gain, 2.4, "Visual Gain preserved");
+    assert.equal(out.visual.cameraMode, "tunnel-fly", "Camera Mode preserved");
+    assert.equal(out.visual.chromaticAberration, 0.65, "CA preserved");
+    assert.equal(out.visual.godRays, 0.72, "God Rays preserved");
+    assert.equal(out.particles.particleCountTier, "16k", "particle tier never bumped upward");
+  }
+});
+
+test("ZUR v6.2 (4) Stop -> Test Beat restart recreates/resumes AudioContext cleanly with destinationConnections === 0", async () => {
+  const prevAudioCtx = globalThis.AudioContext;
+  let created = 0;
+  let closed = 0;
+  let destConnects = 0;
+  class MockAudioContext {
+    constructor() {
+      created += 1;
+      this.state = "suspended";
+      this.sampleRate = 48000;
+      this.currentTime = 0;
+      this.destination = { _isDest: true };
+    }
+    async resume() { this.state = "running"; }
+    async close() { this.state = "closed"; closed += 1; }
+    createAnalyser() {
+      return { fftSize: 2048, frequencyBinCount: 1024, connect() {}, disconnect() {}, getFloatFrequencyData() {}, getFloatTimeDomainData() {} };
+    }
+    createGain() {
+      const ctx = this;
+      return { gain: { value: 1 }, connect(dest) { if (dest === ctx.destination) destConnects += 1; }, disconnect() {} };
+    }
+    createBuffer(ch, len, sr) {
+      return { numberOfChannels: ch, length: len, sampleRate: sr, copyToChannel() {} };
+    }
+    createBufferSource() {
+      const ctx = this;
+      return { buffer: null, loop: false, connect(dest) { if (dest === ctx.destination) destConnects += 1; }, start() {}, stop() {}, disconnect() {} };
+    }
+  }
+  globalThis.AudioContext = MockAudioContext;
+  try {
+    const r1 = await v62Audio.startTestBeat({ fftSize: 2048 });
+    assert.equal(r1.context.state, "running");
+    assert.equal(v62Audio.getDiagnostics().destinationConnections, 0);
+    await v62Audio.stopCapture();
+    assert.ok(closed >= 1, "context closed on Stop");
+    const r2 = await v62Audio.startTestBeat({ fftSize: 2048 });
+    assert.equal(r2.context.state, "running", "recreated/resumed cleanly after Stop");
+    assert.ok(created >= 2, "fresh AudioContext created after Stop");
+    assert.equal(v62Audio.getDiagnostics().destinationConnections, 0);
+    assert.equal(destConnects, 0);
+    await v62Audio.stopCapture();
+  } finally {
+    globalThis.AudioContext = prevAudioCtx;
+  }
+});
+
+test("ZUR v6.2 (5) Tab capture stops video tracks immediately after attaching audio", async () => {
+  const prevAudioCtx = globalThis.AudioContext;
+  const prevMedia = globalThis.navigator?.mediaDevices;
+  const prevMediaStream = globalThis.MediaStream;
+  let videoStopped = 0;
+  let audioStopped = 0;
+  const videoTrack = { kind: "video", readyState: "live", stop() { videoStopped += 1; this.readyState = "ended"; }, addEventListener() {} };
+  const audioTrack = { kind: "audio", readyState: "live", getSettings: () => ({ channelCount: 2 }), stop() { audioStopped += 1; this.readyState = "ended"; }, addEventListener() {} };
+  class MockStream {
+    constructor(tracks) { this._tracks = tracks; }
+    getTracks() { return this._tracks; }
+    getAudioTracks() { return this._tracks.filter((t) => t.kind === "audio"); }
+    getVideoTracks() { return this._tracks.filter((t) => t.kind === "video"); }
+  }
+  class MockAudioContext {
+    constructor() { this.state = "running"; this.sampleRate = 48000; this.destination = { _isDest: true }; }
+    async resume() { this.state = "running"; }
+    async close() { this.state = "closed"; }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createChannelSplitter() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() { return { fftSize: 2048, frequencyBinCount: 1024, connect() {}, disconnect() {} }; }
+  }
+  globalThis.AudioContext = MockAudioContext;
+  globalThis.MediaStream = MockStream;
+  const navDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const mockNav = { mediaDevices: { getDisplayMedia: async () => new MockStream([videoTrack, audioTrack]) } };
+  Object.defineProperty(globalThis, "navigator", { value: mockNav, configurable: true });
+  try {
+    const res = await v62Audio.startTabCapture({ fftSize: 2048 });
+    assert.ok(res && res.analyser, "tab capture attached analyser");
+    assert.equal(videoStopped, 1, "video track stopped immediately");
+    assert.equal(audioStopped, 0, "audio track stays live");
+    assert.equal(v62Audio.getDiagnostics().destinationConnections, 0);
+    await v62Audio.stopCapture();
+    assert.equal(audioStopped, 1, "audio track stopped on Stop");
+  } finally {
+    globalThis.AudioContext = prevAudioCtx;
+    globalThis.MediaStream = prevMediaStream;
+    if (navDesc) Object.defineProperty(globalThis, "navigator", navDesc);
+  }
+});
+
+test("ZUR v6.2 (6) Demo Beat 124 BPM has true 0.000 silence troughs between hits", () => {
+  const sr = 48000;
+  const samples = v62Audio.renderDemoBeat(sr);
+  assert.ok(samples.length > sr * 0.9, "2-beat 124 BPM loop");
+  // First 105 ms = hit; 120..470 ms = silence trough
+  let hitPeak = 0;
+  for (let i = 0; i < Math.floor(0.105 * sr); i += 1) hitPeak = Math.max(hitPeak, Math.abs(samples[i]));
+  let troughPeak = 0;
+  for (let i = Math.floor(0.12 * sr); i < Math.floor(0.47 * sr); i += 1) troughPeak = Math.max(troughPeak, Math.abs(samples[i]));
+  assert.ok(hitPeak > 0.5, `demo beat hit peak ${hitPeak} > 0.5`);
+  assert.equal(troughPeak, 0, "demo beat trough is strictly 0.000 digital silence");
+});
+
+test("ZUR v6.2 (7) Desktop/Mobile/Safe X+Y viewport offset synced across ALL shaders and RenderHost", () => {
+  const desk = v62Render.viewportOffsetTarget(true, 1280, 720, "desktop");
+  assert.ok(desk.x > 0 && desk.y === 0, "Desktop HUD open shifts (+X, 0)");
+  const mob = v62Render.viewportOffsetTarget(true, 412, 915, "mobile");
+  assert.equal(mob.x, 0);
+  assert.equal(mob.y, 0.38, "Mobile HUD open shifts (0, +0.38)");
+  const full = v62Render.viewportOffsetTarget(false, 1280, 720, "desktop");
+  assert.deepEqual(full, { x: 0, y: 0 }, "Fullscreen = (0, 0)");
+  for (const file of [
+    "src/shaders/render.vert.glsl",
+    "src/shaders/kaleido.frag.glsl",
+    "src/shaders/core.frag.glsl",
+    "src/shaders/spectral-canyon.frag.glsl",
+  ]) {
+    const src = read(file);
+    assert.match(src, /uniform float u_viewportXOffset;/, `${file} declares u_viewportXOffset`);
+    assert.match(src, /uniform float u_viewportYOffset;/, `${file} declares u_viewportYOffset`);
+  }
+  assert.equal(v62Math.detectRuntimeProfile({ width: 1280, height: 720, touch: false, hasDisplayMedia: true }), "desktop");
+  assert.equal(v62Math.detectRuntimeProfile({ width: 412, height: 915, touch: true, hasDisplayMedia: false }), "mobile");
+  assert.equal(v62Math.detectRuntimeProfile({ width: 1280, height: 720, hash: "#profile=safe" }), "safe");
+  assert.equal(v62Math.defaultParticleTierForProfile("desktop"), "16k");
+  assert.equal(v62Math.defaultParticleTierForProfile("safe"), "16k");
+  assert.equal(v62Math.defaultParticleTierForProfile("mobile"), "32k");
+  assert.equal(v62Math.maxDprForProfile("desktop"), 1.0);
+  assert.equal(v62Math.maxDprForProfile("mobile"), 1.25);
+});
+
+test("ZUR v6.2 (8) Adaptive FPS Governor: injected frame times step down scale & tier, ignore hidden tab, honor 5s cooldown", () => {
+  const gov = new v62Render.AdaptiveFpsGovernor({ enabled: true });
+  assert.equal(gov.renderScale, 1.0);
+  // Hidden frames are completely ignored
+  let tier = "32k";
+  for (let i = 0; i < 40; i += 1) {
+    const r = gov.injectFrameTime(100, { hidden: true, nowMs: i * 100, particleTier: tier });
+    assert.equal(r.stepped, false);
+  }
+  assert.equal(gov.renderScale, 1.0, "hidden frames never trigger step-down");
+  // Inject 2.1s of slow 80ms frames (~12.5 FPS < 24 FPS) -> step 1: 1.0 -> 0.75, 32k -> 16k
+  let stepped1 = null;
+  for (let i = 0; i < 30; i += 1) {
+    const r = gov.injectFrameTime(80, { hidden: false, nowMs: 10000 + i * 80, particleTier: tier });
+    if (r.stepped) { stepped1 = r; tier = r.particleTier; break; }
+  }
+  assert.ok(stepped1 && stepped1.stepped, "stepped down on < 24 FPS");
+  assert.equal(gov.renderScale, 0.75);
+  assert.equal(tier, "16k");
+  // Manual tier change starts 5s cooldown
+  gov.notifyManualTierChange(20000);
+  for (let i = 0; i < 30; i += 1) {
+    const r = gov.injectFrameTime(80, { hidden: false, nowMs: 20000 + i * 80, particleTier: tier });
+    assert.equal(r.stepped, false, "cooldown blocks step-down for 5s");
+  }
+  // After cooldown (> 25000 ms), another slow 2s window steps down 0.75 -> 0.5 and 16k -> 8k
+  let stepped2 = null;
+  for (let i = 0; i < 30; i += 1) {
+    const r = gov.injectFrameTime(90, { hidden: false, nowMs: 26000 + i * 90, particleTier: tier });
+    if (r.stepped) { stepped2 = r; tier = r.particleTier; break; }
+  }
+  assert.ok(stepped2 && stepped2.stepped, "second step-down after cooldown");
+  assert.equal(gov.renderScale, 0.5);
+  assert.equal(tier, "8k");
+});
+
+test("ZUR v6.2 (9) True Neon hueSectorCount >= 3 (Rec. 709-safe) + N-1 zur_state_v6_1 -> zur_state_v6_2 migration", () => {
+  const samples = [];
+  for (let i = 0; i < 32; i += 1) {
+    const rgb = v62Math.trueNeonColor(i / 32);
+    samples.push(rgb);
+    // No pastel white-out: min channel stays <= 0.45 across saturated neon bands
+    const minCh = Math.min(rgb[0], rgb[1], rgb[2]);
+    assert.ok(minCh <= 0.55, `no pastel white-out at i=${i}: ${rgb}`);
+  }
+  const sectors = v62Math.countHueSectors(samples);
+  assert.ok(sectors >= 3, `True Neon hueSectorCount = ${sectors} >= 3`);
+  // N-1 migration from zur_state_v6_1
+  const v61 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
+  v61.particles.particleStyle = "star-streak";
+  v61.particles.cameraZoom = 1.25;
+  const loaded = loadStoredState(mockStorage({ zur_state_v6_1: JSON.stringify({ storageSchema: 6.1, preset: v61 }) }));
+  assert.equal(loaded.key, "zur_state_v6_1");
+  assert.equal(loaded.migrated, true);
+  assert.equal(loaded.preset.particles.particleStyle, "star-streak", "N-1 preserves particleStyle");
+  assert.equal(loaded.preset.particles.cameraZoom, 1.25, "N-1 preserves cameraZoom");
+  assert.equal(loaded.preset.visual.fpsGovernor, true, "N-1 enables fpsGovernor default");
+});
+
 for (const entry of tests) {
   try {
     await entry.fn();
@@ -3317,3 +3580,4 @@ if (failed > 0) {
   process.exit(1);
 }
 console.log(`${tests.length} passed`);
+

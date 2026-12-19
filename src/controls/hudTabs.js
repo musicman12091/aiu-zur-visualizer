@@ -58,7 +58,19 @@ export function normalizeOption(opt) {
 }
 
 export function normalizeOptions(options) {
-  return options.map(normalizeOption);
+  const seenValues = new Set();
+  const seenLabels = new Set();
+  const out = [];
+  for (const raw of options) {
+    const entry = normalizeOption(raw);
+    const valKey = entry.value.toLowerCase();
+    const labelKey = entry.label.toLowerCase();
+    if (seenValues.has(valKey) || seenLabels.has(labelKey)) continue;
+    seenValues.add(valKey);
+    seenLabels.add(labelKey);
+    out.push(entry);
+  }
+  return out;
 }
 
 /** Rebuilds a <select> from raw options through the shared normaliser; keeps the current value when still present. */

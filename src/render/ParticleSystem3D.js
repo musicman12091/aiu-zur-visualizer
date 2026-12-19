@@ -196,14 +196,14 @@ const RENDER_UNIFORMS = [
   "u_visibleThreshold", "u_exposure", "u_palette", "u_time", "u_high", "u_rms", "u_intensity",
   "u_radianceScale", "u_lightDir", "u_rimColor",
   "u_trailType", "u_trailLength", "u_densityScaleBoost", "u_pulseLayout", "u_bands",
-  "u_particleSize", "u_activeCount", "u_viewportYOffset", "u_trailEnergyNorm",
+  "u_particleSize", "u_activeCount", "u_viewportXOffset", "u_viewportYOffset", "u_trailEnergyNorm",
   "u_cameraZoom", "u_particleStyle", "u_colorPalette", "u_formationType", "u_reactivityGain",
   "u_bass", "u_onset", "u_treble", "u_spectralCentroid", "u_kineticMode", "u_megastructure",
   "u_reactivityMode", "u_highMid", "u_hueShift",
 ];
 const POST_UNIFORMS = [
   "u_scene", "u_resolution", "u_kaleidoSegments", "u_kaleidoAngle", "u_kaleidoZoom",
-  "u_exposure", "u_blackFloor", "u_viewportYOffset", "u_chromaticAberration", "u_godRays", "u_paletteHue", "u_coreSpecular", "u_colorPalette",
+  "u_exposure", "u_blackFloor", "u_viewportXOffset", "u_viewportYOffset", "u_chromaticAberration", "u_godRays", "u_paletteHue", "u_coreSpecular", "u_colorPalette",
 ];
 
 /**
@@ -273,7 +273,7 @@ export class ParticleSystem3D {
       this.postLoc = locations(gl, this.postProgram, POST_UNIFORMS);
       this.coreLoc = locations(gl, this.coreProgram, [
         "u_resolution", "u_eye", "u_forward", "u_right", "u_up", "u_palette", "u_time", "u_bass", "u_steps",
-        "u_cameraZoom", "u_colorPalette", "u_spectralCentroid", "u_viewportYOffset", "u_emission", "u_hueShift",
+        "u_cameraZoom", "u_colorPalette", "u_spectralCentroid", "u_viewportXOffset", "u_viewportYOffset", "u_emission", "u_hueShift",
       ]);
 
       // Ping-pong interleaved Float32 state: [a_pos vec4 | a_vel vec4] x MAX_PARTICLES.
@@ -473,6 +473,7 @@ export class ParticleSystem3D {
     const trailType = Math.max(0, TRAIL_TYPES.indexOf(particles.trailType));
     // ZUR-GH-007: logo-attractor clamps the effective trail decay (fade + capsule stretch) so glyphs stay sharp.
     const trailLength = effectiveTrailLength(particles.formationType, particles.trailLength);
+    const viewportXOffset = extras.viewportXOffset || 0;
     const viewportYOffset = extras.viewportYOffset || 0;
     const densityBoost = densityScaleBoost(count, particles.densityAutoScale);
     for (let i = 0; i < 5; i += 1) this.bands[i] = Math.max(0, extras.bands?.[i] || 0);
@@ -662,6 +663,7 @@ export class ParticleSystem3D {
       gl.uniform1f(C.u_spectralCentroid, centroid);
       gl.uniform1i(C.u_steps, visual?.qualityTier === "safe" ? 16 : 24);
       // ZUR-GH-007: core, swarm (u_viewportYOffset in render.vert) and kaleido fold share one optical centre.
+      gl.uniform1f(C.u_viewportXOffset, viewportXOffset);
       gl.uniform1f(C.u_viewportYOffset, viewportYOffset);
       gl.uniform1f(C.u_emission, emission);
       gl.uniform1f(C.u_hueShift, visual?.hueShift || 0);
@@ -704,6 +706,7 @@ export class ParticleSystem3D {
     gl.uniform1f(R.u_size, particles.particleSize);
     gl.uniform1f(R.u_particleSize, particles.particleSize);
     gl.uniform1f(R.u_activeCount, count);
+    gl.uniform1f(R.u_viewportXOffset, viewportXOffset);
     gl.uniform1f(R.u_viewportYOffset, viewportYOffset);
     gl.uniform1f(R.u_minRadiusPx, minRenderRadiusPx(1.6, this.height, 1));
     gl.uniform1ui(R.u_visibleThreshold, visibleThreshold(visual?.qualityTier === "safe" ? 0.75 : 1));
@@ -752,6 +755,7 @@ export class ParticleSystem3D {
     gl.uniform1f(P.u_kaleidoZoom, 1);
     gl.uniform1f(P.u_exposure, frame.gain ?? 1);
     gl.uniform1f(P.u_blackFloor, this.sceneFormat === "RGBA8" ? 3 / 255 : 0);
+    gl.uniform1f(P.u_viewportXOffset, viewportXOffset);
     gl.uniform1f(P.u_viewportYOffset, viewportYOffset);
     gl.uniform1f(P.u_chromaticAberration, visual?.chromaticAberration ?? 0.30);
     gl.uniform1f(P.u_godRays, visual?.godRays ?? 0.35);

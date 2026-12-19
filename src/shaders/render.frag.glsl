@@ -66,22 +66,28 @@ vec3 cosinePalette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
   return a + b * cos(TAU * (c * t + d));
 }
 
-// Continuous gradient coordinate: radius, depth, speed and the live spectral centroid. No angular term.
+// Continuous gradient coordinate: radius, depth, elevation, speed and spectral centroid. No angular term.
 float gradientT() {
   float radialNorm = clamp(length(v_worldPos) / 3.2, 0.0, 1.0);
   float depthNorm = clamp((v_worldPos.z + 3.2) / 6.4, 0.0, 1.0);
-  return 0.62 * radialNorm + 0.28 * depthNorm + 0.18 * v_speedNorm + 0.30 * u_spectralCentroid + v_hue + 0.18 * v_region
+  float yNorm = clamp((v_worldPos.y + 3.2) / 6.4, 0.0, 1.0);
+  return 0.85 * radialNorm + 0.45 * depthNorm + 0.55 * yNorm + 0.18 * v_speedNorm + 0.30 * u_spectralCentroid + v_hue + 0.18 * v_region
     + (v_band >= 0.0 ? v_band * 0.2 : 0.0);
 }
 
-// true-neon: smooth hue walk cyan #00F5FF -> magenta #FF007F -> violet #8A2BE2 -> green #00FF66 -> cyan, saturation 1.
+// true-neon (v6.2): 4 distinct simultaneous Rec. 709-safe neon bands (Cyan #00F5FF, Magenta #FF007F, Electric Lime #00FF66,
+// Royal Violet #8A2BE2) with crisp plateaus so additive particles never collapse into monochrome cyan-blue or pastel white-out.
 vec3 trueNeon(float t) {
   float g = fract(t) * 4.0;
-  float h = mix(0.5, 0.917, smoothstep(0.0, 1.0, clamp(g, 0.0, 1.0)));
-  h = mix(h, 0.75, smoothstep(0.0, 1.0, clamp(g - 1.0, 0.0, 1.0)));
-  h = mix(h, 0.40, smoothstep(0.0, 1.0, clamp(g - 2.0, 0.0, 1.0)));
-  h = mix(h, 0.50, smoothstep(0.0, 1.0, clamp(g - 3.0, 0.0, 1.0)));
-  return hsv2rgb(vec3(h, 1.0, 1.0));
+  vec3 c0 = vec3(0.00, 0.96, 1.00); // Cyan #00F5FF
+  vec3 c1 = vec3(1.00, 0.00, 0.50); // Magenta #FF007F
+  vec3 c2 = vec3(0.00, 1.00, 0.40); // Electric Lime #00FF66
+  vec3 c3 = vec3(0.54, 0.17, 0.89); // Royal Violet #8A2BE2
+  vec3 col = mix(c0, c1, smoothstep(0.65, 1.0, g));
+  col = mix(col, c2, smoothstep(1.65, 2.0, g));
+  col = mix(col, c3, smoothstep(2.65, 3.0, g));
+  col = mix(col, c0, smoothstep(3.65, 4.0, g));
+  return col;
 }
 
 // full-spectrum: rainbow cosine with a saturation lift (continuous, wraps cleanly at t = 1).

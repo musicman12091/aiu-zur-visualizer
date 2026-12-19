@@ -26,9 +26,12 @@ export const FLOW_LABELS = Object.freeze({
 });
 export const PARTICLE_SHAPES = Object.freeze(["dart", "capsule"]);
 export const KALEIDO_SEGMENTS = Object.freeze([0, 4, 6, 8, 12, 16]);
-/** ZUR-GH-009: five density tiers only (no 16k/32k or smaller). */
-export const COUNT_TIERS = Object.freeze(["64k", "96k", "128k", "160k", "256k"]);
+/** ZUR v6.2: lightweight 8k/16k/32k tiers alongside 64k..256k (boot defaults: 16k Desktop/Safe, 32k Mobile). */
+export const COUNT_TIERS = Object.freeze(["8k", "16k", "32k", "64k", "96k", "128k", "160k", "256k"]);
 export const COUNT_TIER_VALUES = Object.freeze({
+  "8k": 8192,
+  "16k": 16384,
+  "32k": 32768,
   "64k": 65536,
   "96k": 98304,
   "128k": 131072,
@@ -36,6 +39,9 @@ export const COUNT_TIER_VALUES = Object.freeze({
   "256k": 262144,
 });
 export const COUNT_TIER_LABELS = Object.freeze({
+  "8k": "8k (8,192)",
+  "16k": "16k (16,384)",
+  "32k": "32k (32,768)",
   "64k": "64k (65,536)",
   "96k": "96k (98,304)",
   "128k": "128k (131,072)",
@@ -120,8 +126,8 @@ export const OSCILLATION_SPEED_RANGE = Object.freeze([0.25, 4]);
 /** ZUR-GH-009: every TF / logo-target buffer is allocated at this capacity regardless of the active tier. */
 export const MAX_PARTICLES = 262144;
 export const MIN_PARTICLES = 4096;
-export const DESKTOP_PARTICLES = 65536;
-export const MOBILE_PARTICLES = 65536;
+export const DESKTOP_PARTICLES = 16384;
+export const MOBILE_PARTICLES = 32768;
 export const PARTICLE_SIZE_RANGE = Object.freeze([0.5, 4.0]);
 /** Bytes per agent: vec4 a_pos + vec4 a_vel, interleaved Float32. */
 export const BYTES_PER_AGENT = 32;
@@ -150,7 +156,7 @@ export const DEFAULT_PARTICLES = Object.freeze({
   particleSize: 1.0,
   kaleidoSegments: 0,
   kaleidoSpin: true,
-  particleCountTier: "64k",
+  particleCountTier: "16k",
   densityAutoScale: true,
   trailLength: 0.28,
   trailType: "comet",
@@ -301,9 +307,9 @@ export function kaleidoVignette(rawRadius) {
  * JS mirror of kaleidoFold() in kaleido.frag.glsl. Segments <= 1 is a 1:1 bypass.
  * centerY follows u_viewportYOffset: 0.5 + 0.5 * offset.
  */
-export function kaleidoFold(u, v, segments, angle, aspect, zoom = 1, centerY = 0.5) {
+export function kaleidoFold(u, v, segments, angle, aspect, zoom = 1, centerY = 0.5, centerX = 0.5) {
   if (!(segments > 1)) return [u, v];
-  const px = (u - 0.5) * aspect;
+  const px = (u - centerX) * aspect;
   const py = v - centerY;
   const rawRadius = Math.hypot(px, py) / Math.max(zoom, 0.25);
   const r = foldRadius(rawRadius);
@@ -311,7 +317,7 @@ export function kaleidoFold(u, v, segments, angle, aspect, zoom = 1, centerY = 0
   let a = Math.atan2(py, px) + angle;
   a -= wedge * Math.floor(a / wedge);
   a = Math.abs(a - wedge * 0.5);
-  return [mirrorRepeat((Math.cos(a) * r) / aspect + 0.5), mirrorRepeat(Math.sin(a) * r + centerY)];
+  return [mirrorRepeat((Math.cos(a) * r) / aspect + centerX), mirrorRepeat(Math.sin(a) * r + centerY)];
 }
 
 /** Reinhard x / (1 + x) per channel (Stage 2; kept for reference, no longer used by kaleido.frag.glsl). */
@@ -729,9 +735,10 @@ export function fractalCoreShellDirections(count) {
  * ZUR-GH-007: shared optical centre (uv) of the swarm, the raymarched core and the kaleidoscope fold.
  * NDC (0.0, u_viewportYOffset) -> uv (0.5, 0.5 + 0.5 * u_viewportYOffset).
  */
-export function opticalCenterUv(viewportYOffset = 0) {
-  const offset = Number.isFinite(viewportYOffset) ? viewportYOffset : 0;
-  return [0.5, 0.5 + 0.5 * offset];
+export function opticalCenterUv(viewportYOffset = 0, viewportXOffset = 0) {
+  const ox = Number.isFinite(viewportXOffset) ? viewportXOffset : 0;
+  const oy = Number.isFinite(viewportYOffset) ? viewportYOffset : 0;
+  return [0.5 + 0.5 * ox, 0.5 + 0.5 * oy];
 }
 
 // ---- ZUR-GH-009 pure mirrors of shader / input math (pinned by tests/verify-contracts.mjs) ----
@@ -1052,3 +1059,92 @@ export function crispDotDisc(r) {
 
 /** Pulse Field lattice node budgets (render.vert.glsl pulseLatticeNode); extra instances are culled. */
 export const PULSE_LATTICE = Object.freeze({ cloudGrid: 13, sphereNodes: 4000, waveGrid: 72 });
+
+// ---- ZUR v6.2 Runtime Profiles, DPR caps & True Neon spatial bands ----
+
+export const RUNTIME_PROFILES = Object.freeze(["desktop", "mobile", "safe"]);
+export const HUD_DESKTOP_X_OFFSET = 0.30;
+
+/** Parses #profile=desktop|mobile|safe from a URL hash string. */
+export function parseProfileHash(hash = "") {
+  const match = String(hash || "").match(/(?:^|[#&])profile=(desktop|mobile|safe)(?:&|$)/i);
+  return match ? match[1].toLowerCase() : null;
+}
+
+/** Auto-detects runtime profile on boot (URL hash override wins, then viewport + touch + getDisplayMedia). */
+export function detectRuntimeProfile({
+  width = 1280,
+  height = 720,
+  touch = false,
+  hasDisplayMedia = true,
+  hash = "",
+  userAgent = "",
+} = {}) {
+  const override = parseProfileHash(hash);
+  if (override) return override;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(String(userAgent || ""));
+  if (width <= 720 || (height > width && mobileUa) || (touch && !hasDisplayMedia)) return "mobile";
+  return "desktop";
+}
+
+/** Boot default particle tier per profile (never forces 64k on boot). */
+export function defaultParticleTierForProfile(profile = "desktop") {
+  return profile === "mobile" ? "32k" : "16k";
+}
+
+/** Max internal canvas DPR per profile (<= 1.0 Desktop/Safe, <= 1.25 Mobile). */
+export function maxDprForProfile(profile = "desktop") {
+  return profile === "mobile" ? 1.25 : 1.0;
+}
+
+/**
+ * Mirror of render.frag.glsl True Neon 4-band spatial palette (Rec. 709-safe, no pastel white-out):
+ * Cyan (#00F5FF), Magenta (#FF007F), Electric Lime (#00FF66), Royal Violet (#8A2BE2).
+ */
+export const TRUE_NEON_STOPS = Object.freeze([
+  Object.freeze([0.00, 0.96, 1.00]), // Cyan
+  Object.freeze([1.00, 0.00, 0.50]), // Magenta
+  Object.freeze([0.00, 1.00, 0.40]), // Electric Lime
+  Object.freeze([0.54, 0.17, 0.89]), // Royal Violet
+]);
+
+export function trueNeonColor(t) {
+  const frac = ((t % 1) + 1) % 1;
+  const g = frac * 4.0;
+  const idx = Math.floor(g) % 4;
+  const next = (idx + 1) % 4;
+  const f = g - Math.floor(g);
+  // Crisp band plateau with narrow 30% smooth transition so simultaneous bands never collapse into monochrome cyan-blue.
+  const blend = smoothstep(0.65, 1.0, f);
+  const a = TRUE_NEON_STOPS[idx];
+  const b = TRUE_NEON_STOPS[next];
+  return [
+    a[0] + (b[0] - a[0]) * blend,
+    a[1] + (b[1] - a[1]) * blend,
+    a[2] + (b[2] - a[2]) * blend,
+  ];
+}
+
+/** Classifies an RGB sample (0..1) into one of 6 hue sectors (0..5), or -1 if achromatic/dark. */
+export function hueSectorFromRgb([r, g, b]) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (max < 0.08 || d < 0.12) return -1;
+  let h = 0;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  if (h < 0) h += 6;
+  return Math.floor(h) % 6;
+}
+
+/** Counts distinct chromatic hue sectors across a list of [r, g, b] samples. */
+export function countHueSectors(samples) {
+  const sectors = new Set();
+  for (const rgb of samples) {
+    const s = hueSectorFromRgb(rgb);
+    if (s >= 0) sectors.add(s);
+  }
+  return sectors.size;
+}

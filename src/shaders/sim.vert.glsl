@@ -231,9 +231,12 @@ float cellularRidge(vec3 p) {
 }
 
 float physarumField(vec3 p) {
-  return cellularRidge(p * 0.65) * 0.57
-    + cellularRidge(p * 1.3 + 7.1) * 0.29
-    + cellularRidge(p * 2.6 - 3.4) * 0.14;
+  // ZUR v6.2: strictly O(1) analytical 2-octave ridge filament potential (zero Voronoi/neighbor loops).
+  vec3 q1 = p * 1.15 + vec3(sin(p.y * 0.9 + u_time * 0.25), cos(p.z * 0.9 - u_time * 0.2), sin(p.x * 0.9)) * 0.45;
+  float r1 = 1.0 - abs(sin(q1.x) * cos(q1.y) + sin(q1.y) * cos(q1.z) + sin(q1.z) * cos(q1.x)) * 0.66;
+  vec3 q2 = p * 2.3 + vec3(cos(q1.z * 1.4), sin(q1.x * 1.4), cos(q1.y * 1.4)) * 0.35;
+  float r2 = 1.0 - abs(sin(q2.x + q2.y) * cos(q2.y - q2.z)) * 0.9;
+  return clamp(r1 * r1 * 0.65 + r2 * r2 * 0.35, 0.0, 1.0);
 }
 
 float sdCore(vec3 p) {
@@ -701,10 +704,13 @@ vec3 ballPoint(uint key, float radius) {
 // Stage 3 formation target for one agent. free-3d returns pos (no pull).
 vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
   if (u_formationType == 1) {
-    // neon-tunnel: hex vortex in the camera-facing XY plane; agents revolve around Z and stream along +Z
+    // neon-tunnel (v6.2): 3D depth-tapered helical hex vortex with Z depth ribs; streams toward +Z
     vec3 local = tiltToFormation(pos);
-    float theta = atan(local.y, local.x) + 0.2 + 0.25 * u_rms;
-    float lane = 0.55 + 0.45 * seed;
+    float zNorm = clamp((local.z + VOLUME_WORLD) / (2.0 * VOLUME_WORLD), 0.0, 1.0);
+    float depthTaper = 0.42 + 0.78 * zNorm;
+    float rib = 1.0 + 0.10 * sin(local.z * 2.4 - u_time * 3.0);
+    float theta = atan(local.y, local.x) + 0.24 + 0.35 * local.z + 0.25 * u_rms;
+    float lane = (0.68 + 0.32 * seed) * depthTaper * rib;
     float ringRadius = polygonRadius(theta, 6.0, 4.6) * lane;
     vec3 target = local;
     target.xy = ringRadius * vec2(cos(theta), sin(theta));

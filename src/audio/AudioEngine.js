@@ -306,9 +306,11 @@ async function finishTabCapture(nextContext, resumePromise, capturePromise, fftS
     source = context.createMediaStreamSource(new MediaStream([audioTrack]));
     remember(source);
     attachAnalyser(context, source, fftSize, channelCount);
-    holdVideoTrack(capture);
+    // ZUR v6.2: release the captured tab's video track immediately so Chrome never composites a hidden video stream.
+    nextCapture.getVideoTracks().forEach((track) => track.stop());
+    releaseVideoSink();
     currentMode = "tab-capture";
-    for (const track of capture.getTracks()) {
+    for (const track of nextCapture.getAudioTracks()) {
       track.addEventListener("ended", () => {
         if (token === session) void stopCapture();
       }, { once: true });
@@ -396,68 +398,61 @@ async function finishMicCapture(nextContext, resumePromise, capturePromise, fftS
  * Built-in silent Demo Beat: 124 BPM kick + bass + synth oscillators that feed the analyser only. Nothing here is ever
  * connected to AudioContext.destination (connectNode refuses it), so the beat is analysed but never heard.
  */
+export const DEMO_BEAT_PERIOD_MS = Math.round(60000 / DEMO_BEAT_BPM); // 484 ms per beat at 124 BPM
+export const DEMO_BEAT_PATTERN_MS = Object.freeze([
+  Object.freeze({ kind: "kick", ms: 105 }),
+  Object.freeze({ kind: "silence", ms: DEMO_BEAT_PERIOD_MS - 105 }),
+  Object.freeze({ kind: "bass-synth", ms: 105 }),
+  Object.freeze({ kind: "silence", ms: DEMO_BEAT_PERIOD_MS - 105 }),
+]);
+export const DEMO_BEAT_LOOP_MS = DEMO_BEAT_PATTERN_MS.reduce((sum, step) => sum + step.ms, 0);
+
+/** Pure: renders one 124 BPM Demo Beat loop with true 0.000 silence troughs between hits (gates to black cleanly). */
+export function renderDemoBeat(sampleRate = 48000) {
+  const total = Math.round((DEMO_BEAT_LOOP_MS / 1000) * sampleRate);
+  const data = new Float32Array(total);
+  let offset = 0;
+  for (const step of DEMO_BEAT_PATTERN_MS) {
+    const n = Math.min(total - offset, Math.round((step.ms / 1000) * sampleRate));
+    if (step.kind === "kick") {
+      let phase = 0;
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sampleRate;
+        const env = Math.min(1, t / 0.003) * Math.exp(-t / 0.032) * Math.min(1, (n - i) / (sampleRate * 0.004));
+        const freq = 46 + 110 * Math.exp(-t / 0.018);
+        phase += (2 * Math.PI * freq) / sampleRate;
+        data[offset + i] = (0.85 * Math.sin(phase) + 0.15 * Math.sin(phase * 2.0)) * env;
+      }
+    } else if (step.kind === "bass-synth") {
+      const chord = [110, 220, 329.63, 440];
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sampleRate;
+        const env = Math.min(1, t / 0.003) * Math.exp(-t / 0.030) * Math.min(1, (n - i) / (sampleRate * 0.004));
+        let sum = 0;
+        for (const f of chord) sum += Math.sin(2 * Math.PI * f * t);
+        data[offset + i] = (sum / chord.length) * 0.85 * env;
+      }
+    }
+    // "silence" steps remain strictly 0.000 so RMS and all 5 bands drop below the noise gate floor.
+    offset += n;
+  }
+  return data;
+}
+
 function startDemoBeat(nextContext, fftSize) {
   context = nextContext;
+  const samples = renderDemoBeat(context.sampleRate);
+  const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+  buffer.copyToChannel(samples, 0);
+  const player = remember(context.createBufferSource());
+  player.buffer = buffer;
+  player.loop = true;
   const master = remember(context.createGain());
-  master.gain.value = 0.8;
+  master.gain.value = 0.9;
   master.channelCount = 1;
   master.channelCountMode = "explicit";
-  const voice = (type, frequency) => {
-    const osc = remember(context.createOscillator());
-    osc.type = type;
-    osc.frequency.value = frequency;
-    const gain = remember(context.createGain());
-    gain.gain.value = 0;
-    return { osc, gain };
-  };
-  const kick = voice("sine", 50);
-  const bass = voice("sawtooth", 55);
-  const bassFilter = remember(context.createBiquadFilter());
-  bassFilter.type = "lowpass";
-  bassFilter.frequency.value = 240;
-  const lead = voice("square", 220);
-  connectNode(kick.osc, kick.gain);
-  connectNode(kick.gain, master);
-  connectNode(bass.osc, bassFilter);
-  connectNode(bassFilter, bass.gain);
-  connectNode(bass.gain, master);
-  connectNode(lead.osc, lead.gain);
-  connectNode(lead.gain, master);
-  for (const part of [kick, bass, lead]) part.osc.start();
-
-  const sixteenth = 60 / DEMO_BEAT_BPM / 4;
-  const bassNotes = [55, 55, 73.42, 65.41];
-  const leadNotes = [220, 277.18, 329.63, 440, 329.63, 277.18, 246.94, 293.66];
-  let nextStep = 0;
-  let nextTime = context.currentTime + 0.05;
-  const pluck = (gain, t, peak, length) => {
-    gain.gain.cancelScheduledValues(t);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(peak, t + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0005, t + length);
-  };
-  const scheduleAhead = () => {
-    if (!context) return;
-    while (nextTime < context.currentTime + 1.2) {
-      const t = nextTime;
-      if (nextStep % 4 === 0) {
-        kick.osc.frequency.cancelScheduledValues(t);
-        kick.osc.frequency.setValueAtTime(150, t);
-        kick.osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-        pluck(kick.gain, t, 0.95, 0.38);
-      }
-      if (nextStep % 2 === 1) {
-        bass.osc.frequency.setValueAtTime(bassNotes[(nextStep >> 1) % bassNotes.length], t);
-        pluck(bass.gain, t, 0.5, sixteenth * 1.9);
-      }
-      lead.osc.frequency.setValueAtTime(leadNotes[nextStep % leadNotes.length], t);
-      pluck(lead.gain, t, 0.14, sixteenth * 0.9);
-      nextStep += 1;
-      nextTime += sixteenth;
-    }
-  };
-  scheduleAhead();
-  demoTimer = setInterval(scheduleAhead, 200);
+  connectNode(player, master);
+  player.start();
   demoBeat = { running: true, bpm: DEMO_BEAT_BPM };
   source = master;
   attachAnalyser(context, master, fftSize, 1);
@@ -469,7 +464,7 @@ function startDemoBeat(nextContext, fftSize) {
     analyser,
     micStage: "demo",
     label: MIC_STAGE_LABELS.demo,
-    audioSettings: { demoBeat: true, bpm: DEMO_BEAT_BPM },
+    audioSettings: { demoBeat: true, bpm: DEMO_BEAT_BPM, loopMs: DEMO_BEAT_LOOP_MS, pattern: DEMO_BEAT_PATTERN_MS },
   };
 }
 
@@ -552,6 +547,12 @@ async function finishTestBeat(nextContext, resumePromise, { fftSize }) {
     if (token !== session) {
       if (nextContext.state !== "closed") await nextContext.close();
       return null;
+    }
+    if (nextContext.state === "closed") {
+      nextContext = new AudioContext({ latencyHint: "interactive" });
+      await nextContext.resume();
+    } else if (nextContext.state === "suspended") {
+      await nextContext.resume();
     }
     context = nextContext;
     const samples = renderTestBeat(context.sampleRate);

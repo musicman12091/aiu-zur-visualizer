@@ -1,7 +1,8 @@
 import { clamp01, frameCleanGate } from "../audio/FeatureExtractor.js";
 import { universalPalette } from "../controls/palettes.js";
 import {
-  PARTICLE_SCENE_IDS, PULSE_SCENE_ID, normalizeParticles, reactivityEmission, resolveFboSize, spectralCentroidFromBands,
+  COUNT_TIERS, HUD_DESKTOP_X_OFFSET, PARTICLE_SCENE_IDS, PULSE_SCENE_ID, maxDprForProfile, normalizeParticles,
+  reactivityEmission, resolveFboSize, spectralCentroidFromBands,
 } from "./particleMath.js";
 import { TrailTransitionGuard, transitionSignature } from "./PostProcessPass.js";
 
@@ -45,29 +46,160 @@ export const QUALITY_TIERS = Object.freeze([
   }),
 ]);
 
-/** Portrait canvases (clientHeight > clientWidth) get a W/H-swapped, aspect-matched Pass 1 target. */
-export function resolveRenderSize(preset, canvas = null) {
+export const GOVERNOR_SCALES = Object.freeze([1.0, 0.75, 0.5]);
+export const GOVERNOR_MIN_FPS = 24;
+export const GOVERNOR_WINDOW_MS = 2000;
+export const GOVERNOR_MAX_DT_MS = 100;
+export const GOVERNOR_COOLDOWN_MS = 5000;
+
+/**
+ * Adaptive FPS Governor (ZUR v6.2):
+ * Tracks a rolling 2 s frame-time window (ignoring document.hidden frames, clamping dt <= 100 ms, 5 s cooldown after
+ * manual tier changes). When avg FPS < 24 while active, steps down renderScale (1.0 -> 0.75 -> 0.5) and particle tier
+ * down to "8k". Exposes injectFrameTime() for deterministic unit testing.
+ */
+export class AdaptiveFpsGovernor {
+  constructor({ enabled = true, onStepDown = null } = {}) {
+    this.enabled = Boolean(enabled);
+    this.onStepDown = onStepDown;
+    this.scaleIndex = 0;
+    this.windowMs = 0;
+    this.windowFrames = 0;
+    this.cooldownUntil = 0;
+    this.lastAvgFps = 60;
+    this.stepDownCount = 0;
+  }
+
+  get renderScale() {
+    return GOVERNOR_SCALES[this.scaleIndex] ?? 1.0;
+  }
+
+  setEnabled(enabled) {
+    this.enabled = Boolean(enabled);
+    if (!this.enabled) {
+      this.scaleIndex = 0;
+      this.resetWindow();
+    }
+  }
+
+  resetWindow() {
+    this.windowMs = 0;
+    this.windowFrames = 0;
+  }
+
+  notifyManualTierChange(nowMs = 0) {
+    this.cooldownUntil = (Number.isFinite(nowMs) ? nowMs : 0) + GOVERNOR_COOLDOWN_MS;
+    this.resetWindow();
+  }
+
+  /** Next lower particle tier down to "8k" (null if already at "8k"). */
+  static nextLowerTier(tier) {
+    const idx = COUNT_TIERS.indexOf(tier);
+    if (idx <= 0) return null;
+    return COUNT_TIERS[idx - 1];
+  }
+
+  /** Deterministic frame-time ingestion hook (also used by live rAF loop). */
+  injectFrameTime(dtMs, { hidden = false, nowMs = 0, particleTier = "16k" } = {}) {
+    if (!this.enabled || hidden || !(dtMs > 0)) return { stepped: false, renderScale: this.renderScale, particleTier };
+    const clamped = Math.min(GOVERNOR_MAX_DT_MS, dtMs);
+    if (nowMs < this.cooldownUntil) return { stepped: false, renderScale: this.renderScale, particleTier };
+    this.windowMs += clamped;
+    this.windowFrames += 1;
+    if (this.windowMs < GOVERNOR_WINDOW_MS) {
+      return { stepped: false, renderScale: this.renderScale, particleTier };
+    }
+    const avgFps = (this.windowFrames * 1000) / Math.max(this.windowMs, 1);
+    this.lastAvgFps = avgFps;
+    this.resetWindow();
+    if (avgFps >= GOVERNOR_MIN_FPS) {
+      return { stepped: false, avgFps, renderScale: this.renderScale, particleTier };
+    }
+    let stepped = false;
+    let nextTier = particleTier;
+    if (this.scaleIndex < GOVERNOR_SCALES.length - 1) {
+      this.scaleIndex += 1;
+      stepped = true;
+    }
+    const lower = AdaptiveFpsGovernor.nextLowerTier(particleTier);
+    if (lower) {
+      nextTier = lower;
+      stepped = true;
+    }
+    if (stepped) {
+      this.stepDownCount += 1;
+      this.onStepDown?.({ renderScale: this.renderScale, particleTier: nextTier, avgFps });
+    }
+    return { stepped, avgFps, renderScale: this.renderScale, particleTier: nextTier };
+  }
+}
+
+/**
+ * Portrait canvases (clientHeight > clientWidth) get a W/H-swapped, aspect-matched Pass 1 target.
+ * Caps internal DPR <= 1.0 on Desktop/Safe (<= 1.25 on Mobile), enforces max 720p when Mode A/B is active,
+ * and applies Adaptive FPS Governor renderScale.
+ */
+export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "desktop", renderScale = 1.0, devicePixelRatio = null } = {}) {
   const visual = preset?.visual || {};
   const tier = QUALITY_TIERS.find((item) => item.id === visual.qualityTier) || QUALITY_TIERS[0];
-  const fbo = resolveFboSize(visual.width || tier.width, visual.height || tier.height, canvas?.clientWidth, canvas?.clientHeight);
+  let targetW = visual.width || tier.width;
+  let targetH = visual.height || tier.height;
+  // Cap Mode A / Mode B strictly to 720p max.
+  const isModeAB = tier.id === "safe" || tier.id === "motion";
+  if (isModeAB) {
+    targetW = Math.min(targetW, 1280);
+    targetH = Math.min(targetH, 720);
+  }
+  const dprCap = maxDprForProfile(runtimeProfile);
+  const rawDpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : (globalThis.devicePixelRatio || 1);
+  const effectiveDpr = Math.min(Math.max(1, rawDpr), dprCap);
+  if (canvas?.clientWidth > 0 && canvas?.clientHeight > 0) {
+    const cssLong = Math.max(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
+    const cssShort = Math.min(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
+    targetW = Math.min(targetW, Math.max(320, Math.round(cssLong)));
+    targetH = Math.min(targetH, Math.max(180, Math.round(cssShort)));
+  }
+  const fbo = resolveFboSize(targetW, targetH, canvas?.clientWidth, canvas?.clientHeight);
+  const scale = Number.isFinite(renderScale) ? Math.max(0.5, Math.min(1.0, renderScale)) : 1.0;
+  const scaledW = Math.max(320, Math.round((fbo.width * scale) / 2) * 2);
+  const scaledH = Math.max(180, Math.round((fbo.height * scale) / 2) * 2);
   return {
-    width: fbo.width,
-    height: fbo.height,
+    width: scaledW,
+    height: scaledH,
     portrait: fbo.portrait,
     fps: visual.fps || tier.fps,
     complexity: visual.complexity ?? tier.complexity,
     tier,
+    renderScale: scale,
+    effectiveDpr,
   };
 }
 
 /** NDC lift applied to the swarm while the portrait HUD drawer covers the lower screen. */
 export const HUD_DRAWER_Y_OFFSET = 0.38;
-/** Exponential approach rate (1/s) for the u_viewportYOffset glide. */
+/** Exponential approach rate (1/s) for the u_viewportXOffset / u_viewportYOffset glide. */
 export const VIEWPORT_OFFSET_RATE = 7;
 
-/** Target u_viewportYOffset: lifted only when the drawer is open on a portrait canvas. */
-export function viewportYOffsetTarget(hudOpen, width, height) {
-  return hudOpen && height > width ? HUD_DRAWER_Y_OFFSET : 0;
+/** Target u_viewportYOffset: lifted only when the drawer is open on a mobile/portrait canvas. */
+export function viewportYOffsetTarget(hudOpen, width, height, runtimeProfile = null) {
+  if (!hudOpen) return 0;
+  if (runtimeProfile === "mobile") return HUD_DRAWER_Y_OFFSET;
+  return height > width ? HUD_DRAWER_Y_OFFSET : 0;
+}
+
+/** Target u_viewportXOffset: shifted right (+X) when the left-docked Desktop/Safe HUD is open. */
+export function viewportXOffsetTarget(hudOpen, width, height, runtimeProfile = "desktop") {
+  if (!hudOpen) return 0;
+  if (runtimeProfile === "mobile") return 0;
+  return width >= height ? HUD_DESKTOP_X_OFFSET : 0;
+}
+
+/** Unified X+Y viewport offset target: Desktop HUD -> (+X, 0); Mobile HUD -> (0, +0.38); Fullscreen -> (0, 0). */
+export function viewportOffsetTarget(hudOpen, width, height, runtimeProfile = "desktop") {
+  return {
+    x: viewportXOffsetTarget(hudOpen, width, height, runtimeProfile),
+    y: viewportYOffsetTarget(hudOpen, width, height, runtimeProfile),
+  };
 }
 
 /** Frame-rate independent glide toward the target; snaps once within 1e-3 so it settles exactly. */
@@ -82,7 +214,7 @@ export function shouldRenderFrame(elapsedMs, fps) {
 }
 
 export class RenderHost {
-  constructor({ canvas, shaderHost, extractor, getPreset, transition, onFrame, readAudio, isHudOpen }) {
+  constructor({ canvas, shaderHost, extractor, getPreset, transition, onFrame, readAudio, isHudOpen, getRuntimeProfile, onGovernorStepDown }) {
     this.canvas = canvas;
     this.shaderHost = shaderHost;
     this.extractor = extractor;
@@ -91,6 +223,9 @@ export class RenderHost {
     this.onFrame = onFrame;
     this.readAudio = readAudio;
     this.isHudOpen = isHudOpen;
+    this.getRuntimeProfile = getRuntimeProfile || (() => "desktop");
+    this.fpsGovernor = new AdaptiveFpsGovernor({ enabled: true, onStepDown: onGovernorStepDown });
+    this.viewportXOffset = 0;
     this.viewportYOffset = 0;
     this.running = false;
     this.pausedForContextLoss = false;
@@ -155,7 +290,10 @@ export class RenderHost {
   }
 
   applySize() {
-    const size = resolveRenderSize(this.getPreset(), this.canvas);
+    const size = resolveRenderSize(this.getPreset(), this.canvas, {
+      runtimeProfile: this.getRuntimeProfile(),
+      renderScale: this.fpsGovernor.renderScale,
+    });
     this.shaderHost.resize(size.width, size.height);
     this.particleSystem?.resize(size.width, size.height);
     this.spectralCanyon?.resize(size.width, size.height);
@@ -181,7 +319,11 @@ export class RenderHost {
     this._raf = requestAnimationFrame(this._loop);
     if (this.pausedForContextLoss) return;
     const preset = this.getPreset();
-    const size = resolveRenderSize(preset, this.canvas);
+    const runtimeProfile = this.getRuntimeProfile();
+    const size = resolveRenderSize(preset, this.canvas, {
+      runtimeProfile,
+      renderScale: this.fpsGovernor.renderScale,
+    });
     if (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height) {
       this.shaderHost.resize(size.width, size.height);
       this.particleSystem?.resize(size.width, size.height);
@@ -199,12 +341,20 @@ export class RenderHost {
     }
     this.lastStamp = now;
     this.framesThisSecond += 1;
+    if (this.displayedFps === 0 && deltaSeconds > 0) {
+      this.displayedFps = Math.max(1, Math.min(size.fps || 60, Math.round(1 / deltaSeconds)));
+    }
+    this.fpsGovernor.injectFrameTime(deltaSeconds * 1000, {
+      hidden: typeof document !== "undefined" && Boolean(document.hidden),
+      nowMs: now,
+      particleTier: preset.particles?.particleCountTier ?? "16k",
+    });
     if (now - this.fpsWindowStart >= 1000) {
-      this.displayedFps = this.framesThisSecond;
+      this.displayedFps = Math.max(1, this.framesThisSecond);
       this.framesThisSecond = 0;
       this.fpsWindowStart = now;
       if (PARTICLE_SCENE_IDS.includes(this.activeScene)) {
-        this.particleSystem?.reportFps(this.displayedFps, size.fps, preset.particles?.particleCountTier ?? "64k");
+        this.particleSystem?.reportFps(this.displayedFps, size.fps, preset.particles?.particleCountTier ?? "16k");
       }
     }
 
@@ -267,14 +417,12 @@ export class RenderHost {
     if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
     if (PARTICLE_SCENE_IDS.includes(scene) || scene === "spectral-canyon-3d") {
       const hudOpen = Boolean(this.isHudOpen?.());
-      this.viewportYOffset = stepViewportYOffset(
-        this.viewportYOffset,
-        viewportYOffsetTarget(hudOpen, this.canvas.clientWidth, this.canvas.clientHeight),
-        deltaSeconds,
-      );
+      const targetOffset = viewportOffsetTarget(hudOpen, this.canvas.clientWidth, this.canvas.clientHeight, runtimeProfile);
+      this.viewportXOffset = stepViewportYOffset(this.viewportXOffset, targetOffset.x, deltaSeconds);
+      this.viewportYOffset = stepViewportYOffset(this.viewportYOffset, targetOffset.y, deltaSeconds);
       if (scene === "spectral-canyon-3d") {
         this.spectralCanyon.render(
-          frame, this.shaderHost.palette, this.canvas.width, this.canvas.height, this.viewportYOffset, emission,
+          frame, this.shaderHost.palette, this.canvas.width, this.canvas.height, this.viewportYOffset, emission, this.viewportXOffset,
         );
       } else {
         const particles = preset.particles || this._defaultParticles || (this._defaultParticles = normalizeParticles(null));
@@ -289,6 +437,7 @@ export class RenderHost {
             pulse: scene === PULSE_SCENE_ID,
             megastructure: scene === "megastructure-3d",
             bands: [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble],
+            viewportXOffset: this.viewportXOffset,
             viewportYOffset: this.viewportYOffset,
             spectralCentroid: spectralCentroidFromBands(frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble),
             trailKeepCap: this.trailTransition.keepCap(now),

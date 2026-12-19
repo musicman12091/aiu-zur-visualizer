@@ -12,6 +12,7 @@ uniform float u_bass;
 uniform int u_steps;
 // ZUR-GH-007: same viewport-shifted optical centre (0.0, u_viewportYOffset) as kaleido.frag.glsl and
 // render.vert.glsl (gl_Position.y += u_viewportYOffset * w), so N-fold mirrors fold AROUND the core.
+uniform float u_viewportXOffset;
 uniform float u_viewportYOffset;
 uniform float u_cameraZoom;   // ZUR-GH-009: pinch / wheel zoom 0.35..3.50 (scales the raymarch FOV)
 uniform int u_colorPalette;   // 0 true-neon, 1 full-spectrum, 2 white-static, 3 crimson-pulse, 4 golden-cortex
@@ -62,7 +63,7 @@ vec3 coreNormal(vec3 p) {
 
 void main() {
   // NDC centre of the swarm is (0.0, u_viewportYOffset) -> uv centre (0.5, 0.5 + 0.5 * u_viewportYOffset).
-  vec2 opticalCenter = vec2(0.5, 0.5 + 0.5 * u_viewportYOffset);
+  vec2 opticalCenter = vec2(0.5 + 0.5 * u_viewportXOffset, 0.5 + 0.5 * u_viewportYOffset);
   vec2 screen = (gl_FragCoord.xy / u_resolution - opticalCenter) * vec2(u_resolution.x / u_resolution.y, 1.0);
   float zoomFov = 0.72 / max(u_cameraZoom, 0.1);
   vec3 ray = normalize(u_forward + u_right * screen.x * zoomFov + u_up * screen.y * zoomFov);

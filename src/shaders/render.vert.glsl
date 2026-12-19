@@ -32,6 +32,7 @@ uniform float u_trailLength;    // 0..1
 uniform float u_densityScaleBoost;
 uniform int u_pulseLayout;      // -1 = swarm scene, 0 band-clouds, 1 geodesic-sphere, 2 wave-grid
 uniform float u_bands[5];       // sub, bass, lowMid, highMid, treble
+uniform float u_viewportXOffset; // NDC horizontal shift (+X when the desktop left HUD is open)
 uniform float u_viewportYOffset; // NDC lift (+0.38 when the portrait HUD drawer is open)
 uniform float u_cameraZoom;     // pinch / wheel zoom 0.35..3.50
 uniform int u_particleStyle;    // 0 crisp-dot, 1 dart3d, 2 synapse-node, 3 star-streak
@@ -225,7 +226,7 @@ void main() {
   if (u_formationType == 8) {
     vec4 bhClip = u_viewProj * vec4(0.0, 0.0, 0.0, 1.0);
     float bhW = max(bhClip.w, 0.05);
-    vec2 bhNdc = bhClip.xy / bhW * u_cameraZoom + vec2(0.0, u_viewportYOffset);
+    vec2 bhNdc = bhClip.xy / bhW * u_cameraZoom + vec2(u_viewportXOffset, u_viewportYOffset);
     float bhPx = u_projScale * 0.5 * u_resolution.y / bhW * u_cameraZoom * (0.24 * HOLE_SCALE * 1.2);
     v_bh = vec3((bhNdc * 0.5 + 0.5) * u_resolution, bhPx);
   }
@@ -338,7 +339,8 @@ void main() {
     v_local = vec2(corner == 0 ? 0.0 : 1.0, 0.0);
     gl_Position = u_viewProj * vec4(world, 1.0);
     gl_Position.xy *= u_cameraZoom;
-    gl_Position.y += u_viewportYOffset * gl_Position.w;
+    gl_Position.x += u_viewportXOffset * gl_Position.w;
+  gl_Position.y += u_viewportYOffset * gl_Position.w;
     return;
   }
 
@@ -388,6 +390,6 @@ void main() {
     v_local = vec2(corner.x * halfL + centerShift, corner.y * headR);
     v_style = vec4(headR, tailPx, stretch, headR);
   }
-  vec2 quadNdc = ndc0 + offsetPx * 2.0 / u_resolution + vec2(0.0, u_viewportYOffset);
+  vec2 quadNdc = ndc0 + offsetPx * 2.0 / u_resolution + vec2(u_viewportXOffset, u_viewportYOffset);
   gl_Position = vec4(quadNdc * w, clipCenter.z, w);
 }

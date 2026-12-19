@@ -9,6 +9,7 @@ uniform float u_time;
 uniform float u_rms;
 uniform float u_silent;
 uniform vec2 u_resolution;
+uniform float u_viewportXOffset;
 uniform float u_viewportYOffset;
 uniform sampler2D u_waterfallTex;
 uniform vec3 u_palette[5];
@@ -114,6 +115,7 @@ vec3 skyColor(vec2 q, vec3 ray) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / u_resolution;
+  uv.x -= 0.5 * u_viewportXOffset;
   uv.y -= 0.5 * u_viewportYOffset; // lift the canyon with the portrait HUD drawer (matches gl_Position.y += offset)
   float aspect = u_resolution.x / max(u_resolution.y, 1.0);
   vec2 q = vec2((uv.x - 0.5) * aspect, uv.y - HORIZON_UV);

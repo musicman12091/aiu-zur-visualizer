@@ -79,6 +79,7 @@ export class SpectralCanyon3D {
     this.locations = {
       time: gl.getUniformLocation(this.program, "u_time"),
       resolution: gl.getUniformLocation(this.program, "u_resolution"),
+      viewportXOffset: gl.getUniformLocation(this.program, "u_viewportXOffset"),
       viewportYOffset: gl.getUniformLocation(this.program, "u_viewportYOffset"),
       waterfallTex: gl.getUniformLocation(this.program, "u_waterfallTex"),
       palette: gl.getUniformLocation(this.program, "u_palette"),
@@ -97,7 +98,7 @@ export class SpectralCanyon3D {
     this.height = Math.max(2, height);
   }
 
-  render(frame, palette, canvasWidth, canvasHeight, viewportYOffset = 0, emission = 1) {
+  render(frame, palette, canvasWidth, canvasHeight, viewportYOffset = 0, emission = 1, viewportXOffset = 0) {
     if (!this.ready) return;
     const gl = this.gl;
     this.time += Math.max(0, frame.delta || 0);
@@ -116,6 +117,7 @@ export class SpectralCanyon3D {
     gl.bindVertexArray(this.vao);
     gl.uniform1f(this.locations.time, this.time);
     gl.uniform2f(this.locations.resolution, canvasWidth, canvasHeight);
+    gl.uniform1f(this.locations.viewportXOffset, viewportXOffset);
     gl.uniform1f(this.locations.viewportYOffset, viewportYOffset);
     gl.uniform1f(this.locations.rms, frame.rms || 0);
     gl.uniform1f(this.locations.silent, silent ? 1 : 0);

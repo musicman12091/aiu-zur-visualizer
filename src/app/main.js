@@ -30,6 +30,7 @@ import {
   startFileTrack,
   startMicCapture,
   startTabCapture,
+  startTestBeat,
   startTestOscillator,
   stopCapture,
 } from "../audio/AudioEngine.js";
@@ -43,27 +44,45 @@ import { VJAutopilot, VJ_PHASES, autopilotPreset } from "./VJAutopilot.js";
 import {
   FLOW_MODES,
   KALEIDO_SEGMENTS,
+  RUNTIME_PROFILES,
   SCENE_IDS,
   decodePresetParam,
+  defaultParticleTierForProfile,
+  detectRuntimeProfile,
   encodePresetParam,
   isMobileAgent,
   normalizeParticles,
+  parseProfileHash,
   pinchZoom,
   wheelZoom,
 } from "../render/particleMath.js";
 
 // zur_state_v3_2: older keys (zur_state_v3 / v2, zur.preset.v2) migrate through loadStoredState.
+let runtimeProfile = detectRuntimeProfile({
+  width: window.innerWidth || 1280,
+  height: window.innerHeight || 720,
+  touch: (navigator.maxTouchPoints || 0) > 0,
+  hasDisplayMedia: Boolean(navigator.mediaDevices?.getDisplayMedia),
+  hash: location.hash,
+  userAgent: navigator.userAgent,
+});
+
 function loadStoredPreset() {
   try {
-    return loadStoredState(localStorage)?.preset || STAGE2_DEFAULT_PRESET;
+    return loadStoredState(localStorage)?.preset || null;
   } catch {
-    return STAGE2_DEFAULT_PRESET;
+    return null;
   }
 }
 
 /** Stored preset, then `?preset=` URL state on top (scene + particle controls). */
 function loadInitialPreset() {
-  const base = JSON.parse(JSON.stringify(loadStoredPreset()));
+  const stored = loadStoredPreset();
+  const base = JSON.parse(JSON.stringify(stored || STAGE2_DEFAULT_PRESET));
+  if (!stored) {
+    // Boot default tier per profile: 16k on Desktop/Safe, 32k on Mobile (never force 64k on boot).
+    base.particles = { ...(base.particles || {}), particleCountTier: defaultParticleTierForProfile(runtimeProfile) };
+  }
   base.particles = normalizeParticles(base.particles);
   const param = new URLSearchParams(location.search).get("preset");
   const decoded = decodePresetParam(param);
@@ -95,6 +114,7 @@ const transition = new TransitionController({
   sceneId: state.preset.sceneId,
 });
 const hud = new ControlHUD(document.getElementById("hud-root"), state);
+hud.setRuntimeProfile(runtimeProfile);
 const vjAutopilot = new VJAutopilot();
 setVideoSink(document.getElementById("capture-sink"));
 
@@ -158,6 +178,9 @@ function persist() {
 }
 
 function updateParticles(partial) {
+  if (partial && "particleCountTier" in partial) {
+    host?.fpsGovernor?.notifyManualTierChange(performance.now());
+  }
   // ZUR-GH-014: a formationType in the patch also lands on the 3D Particle Engine (no Megastructure photobombing).
   const result = state.replacePreset(applyParticlePatch(state.preset, partial));
   if (!result.ok) hud.setError(result.errors[0]);
@@ -183,9 +206,10 @@ function watchCapture(pending, mode) {
     if (mode === "microphone") void refreshDevices();
   }).catch((error) => {
     extractor.setAutoGain(false);
-    state.setStatus({ capture: "error" });
+    const cancelled = error?.name === "NotAllowedError" || error?.name === "AbortError";
+    state.setStatus({ capture: cancelled ? "idle" : "error" });
     hud.setMicStatus("");
-    hud.setError(error?.message || "Capture failed");
+    hud.setError(cancelled ? "Capture cancelled" : (error?.message || "Capture failed"));
     publishDiagnostics();
   });
 }
@@ -197,6 +221,22 @@ async function refreshDevices() {
 }
 
 let host;
+function setRuntimeProfile(nextProfile) {
+  const valid = RUNTIME_PROFILES.includes(nextProfile) ? nextProfile : "desktop";
+  runtimeProfile = valid;
+  hud.setRuntimeProfile(valid);
+  if (valid === "safe") {
+    host?.fpsGovernor?.setEnabled(true);
+    updateParticles({ particleCountTier: "16k" });
+  }
+  host?.applySize();
+}
+
+window.addEventListener("hashchange", () => {
+  const override = parseProfileHash(location.hash);
+  if (override && override !== runtimeProfile) setRuntimeProfile(override);
+});
+
 host = new RenderHost({
   canvas,
   shaderHost,
@@ -205,8 +245,15 @@ host = new RenderHost({
   getPreset: () => state.preset,
   readAudio: readSnapshot,
   isHudOpen: () => hud.isOpen(),
+  getRuntimeProfile: () => runtimeProfile,
+  onGovernorStepDown: ({ particleTier }) => {
+    if (particleTier && state.preset.particles?.particleCountTier !== particleTier) {
+      state.replacePreset(applyParticlePatch(state.preset, { particleCountTier: particleTier }));
+    }
+    host?.applySize();
+  },
   onFrame: ({ frame, fps, deltaSeconds }) => {
-    hud.setFrame(frame, fps);
+    hud.setFrame(frame, fps, performance.now());
     if (fps && state.status.fps !== fps) state.setStatus({ fps });
     const result = vjAutopilot.update(deltaSeconds, state.preset.visual.vjAutopilot);
     if (result.changed) {
@@ -284,8 +331,19 @@ hud.setHandlers({
     void acquireWakeLock();
     watchCapture(pending, "microphone");
   },
+  cycleProfile: () => {
+    const idx = RUNTIME_PROFILES.indexOf(runtimeProfile);
+    setRuntimeProfile(RUNTIME_PROFILES[(idx + 1) % RUNTIME_PROFILES.length]);
+  },
+  fpsGovernor: (enabled) => {
+    host.fpsGovernor.setEnabled(Boolean(enabled));
+    state.updatePreset((draft) => {
+      draft.visual.fpsGovernor = Boolean(enabled);
+    });
+    host.applySize();
+  },
   oscillator: () => {
-    const pending = startTestOscillator({ fftSize: state.preset.audio.fftSize || 2048 });
+    const pending = startTestBeat({ fftSize: state.preset.audio.fftSize || 2048 });
     void acquireWakeLock();
     watchCapture(pending, "oscillator");
   },
@@ -403,7 +461,10 @@ async function boot() {
       extractor,
       shaderHost,
       renderHost: host,
+      fpsGovernor: host.fpsGovernor,
       particleSystem,
+      getRuntimeProfile: () => runtimeProfile,
+      setRuntimeProfile,
       getDiagnostics,
       getMicState,
       getTrackState,

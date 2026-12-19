@@ -2,6 +2,14 @@
 
 Stage ledger for `musicman12091/aiu-zur-visualizer`.
 
+## 2026-12-19 — ZUR v6.2 (`zur-shell-v13` / `zur_state_v6_2`): Perf Profiles, Adaptive FPS Governor & 5 Locked Fixes
+- **Branch / Ship:** `feat/perf-profiles-and-audio-fixes` fast-forwarded to `main`.
+- **Hot-path & HUD Compositor Hygiene:** Zero per-frame `gl.getError()`/`gl.finish()`/`gl.readPixels()` in `src/`; removed `backdrop-filter` blur in favor of solid opaque `#0b0a10` HUD panel; throttled LIVE 5-BAND meters (`transform: scaleX`) & live numeric FPS badge (`<N> FPS`) to `<= 10 Hz`; capped internal canvas DPR `<= 1.0` Desktop/Safe and `<= 1.25` Mobile (720p max on Mode A/B).
+- **Lightweight Tiers & Adaptive FPS Governor:** Added `8k`/`16k`/`32k` tiers alongside `64k..256k` (boot defaults `16k` Desktop/Safe, `32k` Mobile); added toggleable `AdaptiveFpsGovernor` (default ON, 2 s rolling window, `dt <= 100 ms` clamp, `document.hidden` guard, 5 s manual tier cooldown, `1.0 -> 0.75 -> 0.5` scale + tier step-down to `8k`, deterministic `injectFrameTime()` hook).
+- **Unified Runtime Profiles & X+Y Framing:** Added `desktop | mobile | safe` auto-detection + header toggle + `#profile=` hash override; synced `u_viewportXOffset` + `u_viewportYOffset` across `render.vert`, `kaleido.frag`, `core.frag`, `spectral-canyon.frag`, `ParticleSystem3D`, `SpectralCanyon3D`, and `RenderHost` (Desktop HUD `(+0.30, 0)`, Mobile HUD `(0, +0.38)`, Fullscreen `(0, 0)`). Fixed quick-preset clipping (`Ferrofluid Rings`), single-line capture buttons, Desktop hero `Tab capture`, Mobile Tab-capture hiding, and hiding Oscillation sliders when `Off`.
+- **5 Locked Fixes:** (1) Unified `startTestBeat()` recreating/resuming closed AudioContext after Stop with `destinationConnections === 0`, plus immediate Tab capture video-track stop; (2) Staccato 124 BPM `renderDemoBeat()` with pure `0.000` silence troughs; (3) Mode A/B strictly set resolution + FPS ceiling without overwriting audio/visual/tier settings; (4) Deduplicated Trail Type options (0 duplicate `Electric`); (5) True Neon 4-band spatial palette (`hueSectorCount >= 3`, Rec. 709-safe, no white-out) + O(1) 2-octave analytical Physarum tendrils + 3D Neon Tunnel Vortex depth ribs.
+- **Verification:** `node tests/verify-contracts.mjs` **195/195 PASS**; headless Chrome (`ZUR_ANGLE=gl`) **1280x720 Desktop** & **412x915 Mobile** **PASS** (0 console/page/WebGL errors, True Neon `hueSectorCount = 6`).
+
 ## Stage 1 — ZUR-GH-001
 
 - status: squash-merged to `main`

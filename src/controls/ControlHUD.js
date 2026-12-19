@@ -72,6 +72,8 @@ export class ControlHUD {
     this.meters = {};
     this.controls = {};
     this.frameTick = 0;
+    this._lastFrameDomMs = -Infinity;
+    this.runtimeProfile = "desktop";
     this._build();
     // Status emits (FPS once a second, wake-lock on every pointerdown, capture) only touch the header pills and the
     // capture prompt. Rebuilding the visual controls on them detached the select / slider the user was touching.
@@ -117,15 +119,23 @@ export class ControlHUD {
     this.toggleButton.addEventListener("click", () => this.toggle());
     header.append(this.toggleButton);
 
+    this.profileButton = el("button", "pill", "Profile: Desktop");
+    this.profileButton.type = "button";
+    this.profileButton.id = "btn-profile-toggle";
+    this.profileButton.dataset.state = "active";
+    this.profileButton.title = "Switch runtime profile (Desktop / Mobile / Safe)";
+    this.profileButton.addEventListener("click", () => this.handlers.cycleProfile?.());
+
     this.pills = {
+      profile: this.profileButton,
       wakeLock: this._pill("status-wakelock", "Wake Lock"),
       capture: this._pill("status-capture", "Capture"),
       webgl: this._pill("status-webgl", "WebGL2"),
-      fps: this._pill("status-fps", "FPS"),
+      fps: this._pill("status-fps", "60 FPS"),
       particles: this._pill("status-particles", "Swarm"),
     };
     const pills = el("div", "pills");
-    pills.append(this.pills.wakeLock, this.pills.capture, this.pills.webgl, this.pills.fps, this.pills.particles);
+    pills.append(this.pills.profile, this.pills.wakeLock, this.pills.capture, this.pills.webgl, this.pills.fps, this.pills.particles);
     header.append(pills);
     panel.append(header);
 
@@ -140,11 +150,15 @@ export class ControlHUD {
     const promptHint = el("p", "audio-prompt-hint", "CAPTURE IDLE — tap to start audio");
     promptHint.id = "audio-prompt-hint";
     this.audioPrompt.append(promptHint);
+    this.btnTabPrompt = this._button("btn-tab-prompt", "Tab capture", () => this.handlers.tab?.());
+    this.btnTabPrompt.dataset.desktopOnly = "true";
     this.btnMicPrompt = this._button("btn-mic-prompt", "Mic / call speaker", () => this.handlers.mic?.());
-    this.btnOscPrompt = this._button("btn-oscillator-prompt", TEST_BEAT_LABEL, () => this.handlers.oscillator?.());
+    this.btnOscPrompt = this._button("btn-oscillator-prompt", "Test Beat", () => this.handlers.oscillator?.());
+    this.btnOscPrompt.title = TEST_BEAT_LABEL;
+    this.btnTabPrompt.classList.add("audio-prompt-btn");
     this.btnMicPrompt.classList.add("audio-prompt-btn");
     this.btnOscPrompt.classList.add("audio-prompt-btn");
-    this.audioPrompt.append(this.btnMicPrompt, this.btnOscPrompt);
+    this.audioPrompt.append(this.btnTabPrompt, this.btnMicPrompt, this.btnOscPrompt);
     this.body.append(this.audioPrompt);
 
     // ZUR-GH-012: mic fallback status (shared mode / silent Demo Beat) stays visible outside the tabs.
@@ -331,7 +345,9 @@ export class ControlHUD {
 
     const capture = section("Capture");
     const captureRow = el("div", "row");
-    captureRow.append(this._button("btn-tab", "Tab capture", () => this.handlers.tab?.()));
+    const tabBtn = this._button("btn-tab", "Tab capture", () => this.handlers.tab?.());
+    tabBtn.dataset.desktopOnly = "true";
+    captureRow.append(tabBtn);
     captureRow.append(this._button("btn-mic", "Mic / call speaker", () => this.handlers.mic?.()));
     captureRow.append(this._button("btn-oscillator", TEST_BEAT_LABEL, () => this.handlers.oscillator?.()));
     captureRow.append(this._button("btn-stop", "Stop", () => this.handlers.stop?.()));
@@ -396,7 +412,10 @@ export class ControlHUD {
     this.density = this._checkbox("chk-density", "Density auto-scale", (checked) => {
       this.handlers.particles?.({ densityAutoScale: checked });
     });
-    presets.append(this.preamp.wrap, this.gate.wrap, this.gain.wrap, this.fft.wrap, this.tier.wrap, this.density.wrap);
+    this.fpsGovernor = this._checkbox("chk-fps-governor", "Adaptive FPS Governor (< 24 FPS step-down)", (checked) => {
+      this.handlers.fpsGovernor?.(checked);
+    });
+    presets.append(this.preamp.wrap, this.gate.wrap, this.gain.wrap, this.fft.wrap, this.tier.wrap, this.density.wrap, this.fpsGovernor.wrap);
 
     const auto = section("VJ Autopilot");
     this.autopilot = el("button", "pill", "⚡ VJ Autopilot (Drop Detector)");
@@ -570,15 +589,33 @@ export class ControlHUD {
     this.diagnostics.textContent = JSON.stringify(diagnostics, null, 2);
   }
 
-  setFrame(frame, fps) {
+  setRuntimeProfile(profile) {
+    const p = profile === "mobile" || profile === "safe" ? profile : "desktop";
+    this.runtimeProfile = p;
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.dataset.profile = p;
+    }
+    this.root.dataset.profile = p;
+    const label = p === "mobile" ? "Profile: Mobile" : p === "safe" ? "Profile: Safe" : "Profile: Desktop";
+    if (this.profileButton.textContent !== label) this.profileButton.textContent = label;
+    this.profileButton.dataset.profile = p;
+  }
+
+  setFrame(frame, fps, nowMs = performance.now()) {
+    // ZUR v6.2: throttle LIVE 5-BAND meter & numeric FPS badge DOM writes to <= 10 Hz (transform: scaleX only).
+    if (nowMs - this._lastFrameDomMs < 100) return;
+    this._lastFrameDomMs = nowMs;
     for (const [key] of METERS) {
       const value = Number.isFinite(frame[key]) ? frame[key] : 0;
       const fill = this.meters[key];
       fill.style.setProperty("--level", String(value));
       fill.dataset.level = value.toFixed(4);
     }
-    this.pills.fps.dataset.state = fps ? "active" : "off";
-    this.pills.fps.textContent = fps ? `${fps} FPS` : "FPS";
+    const targetFps = this.state.preset?.visual?.fps || 30;
+    const numericFps = Number.isFinite(fps) && fps > 0 ? Math.round(fps) : targetFps;
+    this.pills.fps.dataset.state = numericFps > 0 ? "active" : "off";
+    const fpsText = `${numericFps} FPS`;
+    if (this.pills.fps.textContent !== fpsText) this.pills.fps.textContent = fpsText;
     this.frameTick += 1;
     if (this.particleSystem && this.frameTick % 30 === 0) {
       const active = PARTICLE_SCENE_IDS.includes(this.state.preset.sceneId) && this.particleSystem.ready;
@@ -717,6 +754,8 @@ export class ControlHUD {
     const tier = visual.qualityTier || "safe";
     this._setSelectValue(this.tier.select, tier);
     if (this.density.input.checked !== flat.densityAutoScale) this.density.input.checked = flat.densityAutoScale;
+    const govOn = visual.fpsGovernor !== false;
+    if (this.fpsGovernor.input.checked !== govOn) this.fpsGovernor.input.checked = govOn;
     this.autopilot.setAttribute("aria-pressed", String(Boolean(visual.vjAutopilot)));
     this.autopilot.dataset.state = visual.vjAutopilot ? "active" : "off";
     this.syncStatus();

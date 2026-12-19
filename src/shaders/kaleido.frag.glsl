@@ -12,6 +12,7 @@ uniform float u_kaleidoAngle;     // beat-synced rotation (radians)
 uniform float u_kaleidoZoom;
 uniform float u_exposure;
 uniform float u_blackFloor;     // RGBA8 fallback: removes 8-bit trail residue
+uniform float u_viewportXOffset; // NDC horizontal shift of the swarm (desktop HUD)
 uniform float u_viewportYOffset; // NDC lift of the swarm (portrait HUD drawer); the mirror centre follows it
 uniform float u_chromaticAberration; // 0..1, three radial RGB samples
 uniform float u_godRays; // 0..1, six additive radial samples
@@ -31,7 +32,7 @@ vec2 kaleidoFold(vec2 uv, out float vignette) {
   vignette = 1.0;
   if (u_kaleidoSegments <= 1.0) return uv;
   float aspect = u_resolution.x / max(u_resolution.y, 1.0);
-  vec2 center = vec2(0.5, 0.5 + 0.5 * u_viewportYOffset);
+  vec2 center = vec2(0.5 + 0.5 * u_viewportXOffset, 0.5 + 0.5 * u_viewportYOffset);
   vec2 p = (uv - center) * vec2(aspect, 1.0);
   float rawRadius = length(p) / max(u_kaleidoZoom, 0.25);
   vignette = smoothstep(1.12, 0.82, rawRadius);
@@ -86,7 +87,7 @@ vec3 linearToSRGB(vec3 c) {
 void main() {
   float vignette;
   vec2 uv = kaleidoFold(v_uv, vignette);
-  vec2 radial = uv - vec2(0.5, 0.5 + 0.5 * u_viewportYOffset);
+  vec2 radial = uv - vec2(0.5 + 0.5 * u_viewportXOffset, 0.5 + 0.5 * u_viewportYOffset);
   vec2 split = normalize(radial + vec2(1e-5)) * (0.004 * u_chromaticAberration);
   vec3 scene = vec3(
     texture(u_scene, clamp(uv + split, vec2(0.0), vec2(1.0))).r,
