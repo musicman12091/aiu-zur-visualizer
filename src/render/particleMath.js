@@ -128,7 +128,7 @@ export const MAX_PARTICLES = 262144;
 export const MIN_PARTICLES = 4096;
 export const DESKTOP_PARTICLES = 16384;
 export const MOBILE_PARTICLES = 32768;
-export const PARTICLE_SIZE_RANGE = Object.freeze([0.5, 4.0]);
+export const PARTICLE_SIZE_RANGE = Object.freeze([0.2, 4.0]);
 /** Bytes per agent: vec4 a_pos + vec4 a_vel, interleaved Float32. */
 export const BYTES_PER_AGENT = 32;
 export const FLOATS_PER_AGENT = 8;
@@ -153,7 +153,7 @@ export const FLOW_DAMPING_PER_STEP = Object.freeze({
 export const DEFAULT_PARTICLES = Object.freeze({
   flowMode: "murmuration",
   shape: "capsule",
-  particleSize: 1.0,
+  particleSize: 0.45,
   kaleidoSegments: 0,
   kaleidoSpin: true,
   particleCountTier: "16k",

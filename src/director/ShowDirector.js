@@ -44,7 +44,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "wormhole", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.6, oscillationSpeed: 1.0, particleSize: 1.0, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.6, oscillationSpeed: 1.0, particleSize: 0.45, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -53,7 +53,7 @@ export const CURATED_LOOKS = Object.freeze([
     vibe: "chill",
     sceneId: SPECTRAL_CANYON_SCENE_ID,
     visual: Object.freeze({ cameraMode: "orbit-3d", hueShift: 0.06, chromaticAberration: 0.18, godRays: 0.25 }),
-    particles: Object.freeze({ colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0 }),
+    particles: Object.freeze({ colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, particleSize: 0.44, kaleidoSegments: 0 }),
   }),
   Object.freeze({
     id: "chill-galaxy",
@@ -64,7 +64,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "living-galaxy", flowMode: "fluid", particleStyle: "crisp-dot", colorPalette: "golden-cortex",
       kineticMode: "off", trailType: "comet", trailLength: 0.16, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 0.9, particleSize: 1.05, cameraZoom: 1.05,
+      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 0.9, particleSize: 0.48, cameraZoom: 1.05,
     }),
   }),
   Object.freeze({
@@ -73,7 +73,7 @@ export const CURATED_LOOKS = Object.freeze([
     vibe: "chill",
     sceneId: AURORA_SCENE_ID,
     visual: Object.freeze({ cameraMode: "orbit-3d", hueShift: -0.08, chromaticAberration: 0.15, godRays: 0.25 }),
-    particles: Object.freeze({ colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0 }),
+    particles: Object.freeze({ colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, particleSize: 0.42, kaleidoSegments: 0 }),
   }),
   Object.freeze({
     id: "chill-pulse",
@@ -82,7 +82,7 @@ export const CURATED_LOOKS = Object.freeze([
     sceneId: PULSE_SCENE_ID,
     visual: Object.freeze({ cameraMode: "orbit-3d", hueShift: 0.0, chromaticAberration: 0.20, godRays: 0.28 }),
     particles: Object.freeze({
-      pulseLayout: "band-clouds", colorPalette: "true-neon", trailType: "comet", trailLength: 0.14,
+      pulseLayout: "band-clouds", colorPalette: "true-neon", trailType: "comet", trailLength: 0.14, particleSize: 0.46,
       kaleidoSegments: 0, kaleidoSpin: false, cameraZoom: 1.0,
     }),
   }),
@@ -97,7 +97,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "neon-tunnel", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.18, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.8, oscillationSpeed: 1.2, particleSize: 1.05, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.8, oscillationSpeed: 1.2, particleSize: 0.50, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -109,7 +109,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "harmonic-ferrofluid", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "electric", trailLength: 0.16, kaleidoSegments: 6, kaleidoSpin: true,
-      oscillationType: "off", oscillationAmount: 0.7, oscillationSpeed: 1.2, particleSize: 1.0, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.7, oscillationSpeed: 1.2, particleSize: 0.52, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -121,7 +121,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "neural-brain", flowMode: "physarum", particleStyle: "synapse-node", colorPalette: "golden-cortex",
       kineticMode: "synapse-cascade", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 1.0, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 0.46, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -133,7 +133,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "supermassive-blackhole", flowMode: "fluid", particleStyle: "crisp-dot", colorPalette: "crimson-pulse",
       kineticMode: "accretion-warp", trailType: "comet", trailLength: 0.16, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 1.0, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 0.48, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -145,7 +145,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "fractal-core", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 1.0, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 0.50, cameraZoom: 1.0,
     }),
   }),
 
@@ -159,7 +159,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "neon-tunnel", flowMode: "physarum", particleStyle: "star-streak", colorPalette: "full-spectrum",
       kineticMode: "off", trailType: "electric", trailLength: 0.22, kaleidoSegments: 8, kaleidoSpin: true,
-      oscillationType: "wave", oscillationAmount: 0.9, oscillationSpeed: 1.6, particleSize: 1.1, cameraZoom: 1.05,
+      oscillationType: "wave", oscillationAmount: 0.9, oscillationSpeed: 1.6, particleSize: 0.62, cameraZoom: 1.05,
     }),
   }),
   Object.freeze({
@@ -171,7 +171,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "supernova-shell", flowMode: "gas", particleStyle: "star-streak", colorPalette: "crimson-pulse",
       kineticMode: "shock-shatter", trailType: "strobe", trailLength: 0.20, kaleidoSegments: 6, kaleidoSpin: true,
-      oscillationType: "pulse", oscillationAmount: 1.1, oscillationSpeed: 1.8, particleSize: 1.1, cameraZoom: 1.0,
+      oscillationType: "pulse", oscillationAmount: 1.1, oscillationSpeed: 1.8, particleSize: 0.65, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -183,7 +183,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "neural-brain", flowMode: "physarum", particleStyle: "synapse-node", colorPalette: "crimson-pulse",
       kineticMode: "synapse-cascade", trailType: "electric", trailLength: 0.18, kaleidoSegments: 4, kaleidoSpin: true,
-      oscillationType: "off", oscillationAmount: 0.6, oscillationSpeed: 1.2, particleSize: 1.05, cameraZoom: 1.0,
+      oscillationType: "off", oscillationAmount: 0.6, oscillationSpeed: 1.2, particleSize: 0.58, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -195,7 +195,7 @@ export const CURATED_LOOKS = Object.freeze([
     particles: Object.freeze({
       formationType: "polygon-rings", flowMode: "murmuration", particleStyle: "dart3d", colorPalette: "full-spectrum",
       kineticMode: "off", trailType: "ribbon", trailLength: 0.20, kaleidoSegments: 12, kaleidoSpin: true,
-      oscillationType: "helix", oscillationAmount: 0.85, oscillationSpeed: 1.5, particleSize: 1.05, cameraZoom: 1.0,
+      oscillationType: "helix", oscillationAmount: 0.85, oscillationSpeed: 1.5, particleSize: 0.60, cameraZoom: 1.0,
     }),
   }),
   Object.freeze({
@@ -205,7 +205,7 @@ export const CURATED_LOOKS = Object.freeze([
     sceneId: PULSE_SCENE_ID,
     visual: Object.freeze({ cameraMode: "beat-bank", hueShift: 0.0, chromaticAberration: 0.38, godRays: 0.40 }),
     particles: Object.freeze({
-      pulseLayout: "wave-grid", colorPalette: "true-neon", trailType: "electric", trailLength: 0.18,
+      pulseLayout: "wave-grid", colorPalette: "true-neon", trailType: "electric", trailLength: 0.18, particleSize: 0.56,
       kaleidoSegments: 6, kaleidoSpin: true, cameraZoom: 1.0,
     }),
   }),

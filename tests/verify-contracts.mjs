@@ -429,7 +429,7 @@ test("preset schema accepts the blueprint example and both hardware modes", () =
     assert.equal(result.ok, true, result.errors?.join("; "));
   }
   assert.equal(MODE_A_PRESET.audio.inputMode, "tab-capture");
-  assert.equal(MODE_A_PRESET.audio.suppressLocalAudio, true);
+  assert.equal(MODE_A_PRESET.audio.suppressLocalAudio, false);
   assert.equal(MODE_A_PRESET.audio.includeSystemAudio, false);
   assert.equal(MODE_A_PRESET.audio.preAmpGain, 1);
   assert.equal(MODE_A_PRESET.visual.width, 1280);
@@ -1089,8 +1089,8 @@ const frag32 = () => stripComments(read("src/shaders/render.frag.glsl"));
 const sim32 = () => stripComments(read("src/shaders/sim.vert.glsl"));
 
 test("ZUR-GH-014 storage key and schema are zur_state_v6_1 / 6.1 (v6.0, v5.3, v5.2, v5.1, v5.0 + v4 keys kept as legacy)", () => {
-  assert.equal(STORAGE_KEY, "zur_state_v6_3");
-  assert.equal(STORAGE_SCHEMA, 6.3);
+  assert.equal(STORAGE_KEY, "zur_state_v6_4");
+  assert.equal(STORAGE_SCHEMA, 6.4);
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v6_0"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_3"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
@@ -1269,7 +1269,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v14"/);
+  assert.match(sw, /const CACHE = "zur-shell-v15"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1914,9 +1914,9 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v14"/);
-  assert.equal(STORAGE_KEY, "zur_state_v6_3");
-  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 8), ["zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v15"/);
+  assert.equal(STORAGE_KEY, "zur_state_v6_4");
+  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 9), ["zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
   old.particles = { ...old.particles, particleCountTier: "16k", particleStyle: "orb" };
   const loaded = loadStoredState(mockStorage({ zur_state_v4_0: JSON.stringify({ storageSchema: 4.0, preset: old }) }));
@@ -2581,7 +2581,7 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
   assert.equal(b.sceneId, "particle-swarm-3d");
   assert.equal(b.particles.formationType, "wormhole");
   assert.equal(b.particles.particleCountTier, gh012App.STAGE2_DEFAULT_PRESET.particles.particleCountTier);
-  assert.equal(b.particles.particleSize, 1.0);
+  assert.equal(b.particles.particleSize, 0.45);
   assert.equal(validatePreset(b).ok, true);
   const styled = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
   styled.particles.particleStyle = "star-streak";
@@ -2591,8 +2591,8 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
 });
 
 test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 crisp-dot + wormhole, hud deleted", () => {
-  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_3");
-  assert.equal(gh012App.STORAGE_SCHEMA, 6.3);
+  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_4");
+  assert.equal(gh012App.STORAGE_SCHEMA, 6.4);
   assert.ok(gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_3") && gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
   assert.equal(typeof gh012App.upgradeToV60, "function");
   const blood = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2622,7 +2622,7 @@ test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 cri
   assert.equal(kept.preset.particles.formationType, "neural-brain");
   assert.equal(kept.preset.hud, undefined);
   const serialized = JSON.parse(serializeStoredState(kept.preset));
-  assert.equal(serialized.storageSchema, 6.3);
+  assert.equal(serialized.storageSchema, 6.4);
 });
 
 test("ZUR-GH-012 one transform-feedback step per frame: planSimStep, MAX_STEPS_PER_FRAME 1, simSteps stat", () => {
@@ -2754,7 +2754,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v14"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v15"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3566,7 +3566,7 @@ test("ZUR v6.2 (9) True Neon hueSectorCount >= 3 (Rec. 709-safe) + N-1 zur_state
 });
 
 
-// ---------------------------------------------------------------- ZUR v6.3 (zur-shell-v14 / zur_state_v6_3)
+// ---------------------------------------------------------------- ZUR v6.4 (zur-shell-v15 / zur_state_v6_3)
 // Scripted Light Show Director, Stage-First HUD, #embed=stage postMessage bridge, #diag=1 QA JSON.
 
 const v63Dir = await import("../src/director/ShowDirector.js");
@@ -3695,9 +3695,9 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
   assert.equal(v63Dir.parseBridgeCommand({ type: "zur:command", action: "eval", value: "1" }), null);
 });
 
-test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v14 precaches ShowDirector.js", () => {
+test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v15 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v14"/);
+  assert.match(sw, /const CACHE = "zur-shell-v15"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3707,6 +3707,64 @@ test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-sh
   assert.equal(loaded.migrated, true);
   assert.equal(loaded.preset.particles.particleCountTier, "32k");
   assert.equal(loaded.preset.particles.particleStyle, "synapse-node");
+});
+
+
+test("ZUR v6.4 (1) Tab Capture suppressLocalAudio defaults to false, N-1 migration resets true -> false, destinationConnections === 0", async () => {
+  const {
+    MODE_A_PRESET: ma, MODE_B_PRESET: mb, STAGE2_DEFAULT_PRESET: defP,
+    STORAGE_KEY: sk, STORAGE_SCHEMA: ss, LEGACY_STORAGE_KEYS: lsk, loadStoredState: load,
+  } = await import("../src/app/AppState.js");
+  assert.equal(ma.audio.suppressLocalAudio, false);
+  assert.equal(mb.audio.suppressLocalAudio, false);
+  assert.equal(defP.audio.suppressLocalAudio, false);
+  assert.equal(sk, "zur_state_v6_4");
+  assert.equal(ss, 6.4);
+  assert.ok(lsk.includes("zur_state_v6_3"), "zur_state_v6_3 in LEGACY_STORAGE_KEYS");
+  const audioSrc = read("src/audio/AudioEngine.js");
+  assert.match(audioSrc, /suppressLocalAudio = false/);
+  assert.match(audioSrc, /suppressLocalAudioPlayback:\s*Boolean\(suppressLocalAudio\)/);
+  assert.match(audioSrc, /getVideoTracks\(\)\.forEach/);
+  // Simulate cached v6.3 PC save with suppressLocalAudio: true -> must migrate to false
+  const cachedV63 = structuredClone(defP);
+  cachedV63.audio.suppressLocalAudio = true;
+  const loaded = load(mockStorage({ zur_state_v6_3: JSON.stringify({ storageSchema: 6.3, preset: cachedV63 }) }));
+  assert.ok(loaded, "migrated v6.3 save loaded");
+  assert.equal(loaded.migrated, true);
+  assert.equal(loaded.preset.audio.suppressLocalAudio, false, "migration resets suppressLocalAudio to false");
+  // Verify destinationConnections === 0 in AudioEngine
+  const ae = await import("../src/audio/AudioEngine.js");
+  assert.equal(ae.getDiagnostics().destinationConnections, 0);
+});
+
+test("ZUR v6.4 (2) Crisp Pinpoint Core + 0.20x particleSize floor, 0.45x default, 2.50x HUD max, ShowDirector 0.40..0.70", async () => {
+  const pm = await import("../src/render/particleMath.js");
+  const app = await import("../src/app/AppState.js");
+  const sd = await import("../src/director/ShowDirector.js");
+  assert.ok(pm.PARTICLE_SIZE_RANGE[0] <= 0.25 && pm.PARTICLE_SIZE_RANGE[0] === 0.2, "particleSize floor is 0.20x");
+  assert.equal(app.PARTICLE_SIZE_HUD_MAX, 2.5, "HUD slider max is 2.50x");
+  assert.ok(pm.DEFAULT_PARTICLES.particleSize <= 0.50 && pm.DEFAULT_PARTICLES.particleSize === 0.45, "default particleSize is 0.45x");
+  assert.equal(pm.normalizeParticles({ particleSize: 0.2 }).particleSize, 0.2);
+  assert.equal(pm.normalizeParticles({ particleSize: 0.05 }).particleSize, 0.2);
+  for (const look of sd.CURATED_LOOKS) {
+    const sz = look.particles?.particleSize;
+    assert.ok(typeof sz === "number" && sz >= 0.40 && sz <= 0.70, `${look.id} particleSize ${sz} must be in [0.40, 0.70]`);
+  }
+});
+
+test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, mix(1.0,0.15,t), exp(-t*3.2)) + dart3d preserved", () => {
+  const vert = read("src/shaders/render.vert.glsl");
+  const frag = read("src/shaders/render.frag.glsl");
+  assert.match(vert, /out vec2 v_uv;/);
+  assert.match(vert, /float stepTail =/);
+  assert.match(vert, /u_shape == 0 && u_particleStyle == 1/, "dart3d cone preserved");
+  assert.match(frag, /in vec2 v_uv;/);
+  assert.match(frag, /exp\(-r2 \* 36\.0\)/, "crisp pinpoint core");
+  assert.match(frag, /exp\(-r \* 6\.5\)/, "tight exponential glow halo");
+  assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
+  assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
+  assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v15";/);
 });
 
 for (const entry of tests) {

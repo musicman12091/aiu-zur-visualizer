@@ -13,6 +13,7 @@ uniform float u_trailEnergyNorm; // ZUR-GH-008: clamp((1 - keepFactor) / (1 - 0.
 uniform vec3 u_lightDir;
 
 in vec2 v_local;
+in vec2 v_uv;
 flat in vec3 v_normal;
 in vec3 v_view;
 flat in float v_seed;
@@ -144,27 +145,41 @@ void shade() {
   float energyNorm = clamp(u_trailEnergyNorm, 0.18, 1.0);
 
   if (u_shape == 1) {
-    // Crisp quads: crisp-dot, synapse-node, star-streak. Head = exp(-r2 * 16) core with a hard cutoff at r = 1.
+    // ZUR v6.4: Crisp pinpoint core + continuously anchored tapered capsule SDF trail (head anchored at v_uv.y = 0).
     float exposure = clamp(pow(16384.0 / max(float(u_activeCount), 1.0), 0.52), 0.16, 1.0);
     if (logo) exposure = 1.0;
-    float headR = max(v_style.x, 1.0);
+    float headR = max(v_style.x, 0.65);
     float tailPx = v_style.y;
     float stretch = max(v_style.z, 1.0);
     vec2 p = v_local / headR;                    // head-normalised, +x = travel direction
     float r2 = dot(p, p);
     float head = r2 < 1.0 ? exp(-r2 * 16.0) : 0.0;
-    // ZUR-GH-014 crisp-dot (and the pulse lattice nodes): anti-aliased pinpoint disc, no Gaussian fog skirt.
     bool disc = u_particleStyle == 0 || v_band >= 0.0;
-    if (disc) head = smoothstep(1.0, 0.50, sqrt(r2)) * (v_band >= 0.0 ? PULSE_NODE_GAIN : CRISP_DISC_GAIN);
-    float tail = 0.0;
-    if (!disc && tailPx > 0.5 && p.x < 0.0) {
-      float along = clamp(-v_local.x / tailPx, 0.0, 1.0);
-      float across = p.y / 0.6;
-      tail = (1.0 - along) * (1.0 - along) * exp(-across * across * 16.0) * step(-v_local.x, tailPx);
+    // Crisp pinpoint core + tight exponential glow halo (no wide blurry Gaussian disc at 0.45x or 1.0x).
+    float r = sqrt(r2);
+    float pinpointCore = r2 < 1.0 ? exp(-r2 * 36.0) : 0.0;
+    float tightHalo = exp(-r * 6.5) * smoothstep(1.0, 0.50, sqrt(r2));
+    float headShape = disc
+      ? (pinpointCore * 2.4 + tightHalo * 0.85) * (v_band >= 0.0 ? PULSE_NODE_GAIN * 1.2 : CRISP_DISC_GAIN * 2.4)
+      : (pinpointCore * 2.0 + head * 0.55);
+    // Continuous tapered capsule SDF anchored directly at particle head (v_uv.y = 0):
+    // tapers width smoothly toward tail tip (width *= mix(1.0, 0.15, t)) with exp(-t * 3.2) fade-out.
+    float capsule = 0.0;
+    if (tailPx > 0.25) {
+      float projX = clamp(v_local.x, -tailPx, 0.0);
+      float t = clamp(-projX / tailPx, 0.0, 1.0);
+      float width = headR * mix(1.0, 0.15, t);
+      vec2 delta = vec2(v_local.x - projX, v_local.y);
+      float dNorm = length(delta) / max(width, 0.25);
+      float d2 = dNorm * dNorm;
+      float trailCore = exp(-d2 * 28.0);
+      float trailHalo = exp(-dNorm * 5.5) * smoothstep(1.0, 0.15, dNorm);
+      float tailFade = exp(-t * 3.2);
+      capsule = (trailCore * 1.85 + trailHalo * 0.65) * tailFade * step(dNorm, 1.0);
     }
     // energy-conserving stretch: the streak spreads the same energy as the resting dot
     float conserve = 1.0 / (1.0 + 0.35 * (stretch - 1.0));
-    float shape = max(head, tail) * conserve;
+    float shape = max(headShape, capsule) * conserve;
     vec3 base = palettePick(sqrt(min(r2, 1.0)));
     float lum = v_tint * u_radianceScale * exposure * energyNorm * paletteBoost * logoBoost * CRISP_DOT_GAIN;
     if (cortexSoma) lum *= CORTEX_SOMA_ALPHA * 1.6;
@@ -176,7 +191,7 @@ void shade() {
       outC = mix(base, flashC, 0.6) * shape * lum * sparkGate * 1.6;
     }
     // pinpoint hot centre (tiny white core, no blow-out)
-    if (!disc) outC += vec3(1.0) * exp(-r2 * 64.0) * step(r2, 1.0) * lum * 0.18 * sizeNorm * (v_spark > 0.5 ? 0.0 : 1.0);
+    outC += vec3(1.0) * exp(-r2 * 64.0) * step(r2, 1.0) * lum * (disc ? 0.32 : 0.24) * sizeNorm * (v_spark > 0.5 ? 0.0 : 1.0);
     if (max(max(outC.r, outC.g), outC.b) < 1e-4) discard;
     fragColor = vec4(outC, 1.0);
     return;

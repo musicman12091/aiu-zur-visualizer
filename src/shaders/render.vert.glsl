@@ -46,6 +46,7 @@ uniform int u_kineticMode;      // 0 off, 1 synapse-cascade, 2 accretion-warp, 3
 uniform int u_reactivityMode;   // ZUR-GH-013: 0 true-gate (silence = black), 1 ember-floor (0.06), 2 ambient-vj
 
 out vec2 v_local;               // style quad coords (px along / across the screen direction)
+out vec2 v_uv;                  // normalized capsule trail UV (v_uv.y = 0 at head, 1 at tail tip)
 flat out vec3 v_normal;
 out vec3 v_view;
 flat out float v_seed;          // per-agent random 0..1
@@ -337,6 +338,7 @@ void main() {
     v_normal = normalize(frame * cross(b - a, c - a));
     v_view = normalize(u_camPos - world);
     v_local = vec2(corner == 0 ? 0.0 : 1.0, 0.0);
+    v_uv = vec2(0.0);
     gl_Position = u_viewProj * vec4(world, 1.0);
     gl_Position.xy *= u_cameraZoom;
     gl_Position.x += u_viewportXOffset * gl_Position.w;
@@ -365,13 +367,12 @@ void main() {
     v_local = corner;
     v_style = vec4(halfL, halfW, 1.0, halfW);
   } else {
-    // crisp-dot head shared by every quad style: razor pinpoint radius (exp(-r2 * 16) core, hard cutoff at r = 1)
+    // ZUR v6.4 crisp-dot head + anchored fluid capsule trail (0.20x floor, razor pinpoint core).
     float headR = clamp(radius * 1.5, 2.5, CRISP_DOT_MAX_PX);
     if (u_particleStyle == 0 || pulse) {
-      // ZUR-GH-014 true pinpoint: 1.4 px @ 64k -> 0.95 px @ 256k (x Particle Size, +1 px AA rim on the quad);
-      // the pulse lattice uses the same pinpoint nodes (1.6x so the sparse lattice stays legible).
+      // ZUR-GH-014/v6.4 true pinpoint: 1.4 px @ 64k -> 0.95 px @ 256k (x Particle Size); 0.65 px floor for 0.20x sharpness.
       float base = crispDotRadiusPx(u_activeCount) * u_size * (pulse ? 2.0 + 0.6 * bandLevel : 1.0);
-      headR = clamp(base * mix(0.9, 1.15, clamp(sizePulse - 1.0, 0.0, 1.0)), 0.8, CRISP_DOT_MAX_PX);
+      headR = clamp(base * mix(0.9, 1.15, clamp(sizePulse - 1.0, 0.0, 1.0)), 0.65, CRISP_DOT_MAX_PX);
     }
     if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5);
     bool spark = u_particleStyle == 2 && sparkHash < SYNAPSE_SPARK_FRACTION;
@@ -383,12 +384,20 @@ void main() {
       stretch = min(stretch + 2.5 * (u_bass + u_rms) * cleanGate, 19.0);  // sustained bass / RMS -> streak stretch
       if (spark) stretch = 1.0 + clamp(length(vScreen) * 40.0 + 8.0 * u_onset, 0.0, 18.0);
     }
-    float tailPx = headR * (stretch - 1.0);
+    float streakTail = headR * (stretch - 1.0);
+    // Bridge frame-step distance smoothly along -normalize(vel) so trails anchor directly to the head.
+    float stepTail = (!pulse && u_trailType != 4 && u_trailLength > 0.01)
+      ? clamp(length(vScreen) * (0.45 + 1.85 * u_trailLength), 0.0, headR * (2.5 + 12.0 * u_trailLength))
+      : 0.0;
+    float tailPx = max(streakTail, stepTail);
     float halfL = headR + tailPx * 0.5;
-    float centerShift = -tailPx * 0.5;                   // tail trails behind the head
-    offsetPx = dir * (corner.x * halfL + centerShift) + perp * corner.y * headR;
-    v_local = vec2(corner.x * halfL + centerShift, corner.y * headR);
-    v_style = vec4(headR, tailPx, stretch, headR);
+    float centerShift = -tailPx * 0.5;                   // tail trails behind the head along -normalize(vel)
+    float localX = corner.x * halfL + centerShift;
+    float localY = corner.y * headR;
+    offsetPx = dir * localX + perp * localY;
+    v_local = vec2(localX, localY);
+    v_uv = vec2(corner.y, tailPx > 0.25 ? clamp(-localX / tailPx, 0.0, 1.0) : 0.0);
+    v_style = vec4(headR, tailPx, max(stretch, 1.0 + tailPx / max(headR, 1.0)), headR);
   }
   vec2 quadNdc = ndc0 + offsetPx * 2.0 / u_resolution + vec2(u_viewportXOffset, u_viewportYOffset);
   gl_Position = vec4(quadNdc * w, clipCenter.z, w);

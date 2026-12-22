@@ -265,7 +265,7 @@ export async function stopCapture() {
 }
 
 export function startTabCapture({
-  suppressLocalAudio = true,
+  suppressLocalAudio = false,
   includeSystemAudio = false,
   fftSize = 2048,
 } = {}) {

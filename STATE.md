@@ -1,3 +1,8 @@
+## 2026-12-22 — ZUR v6.4 (`zur-shell-v15` / `zur_state_v6_4`): Crisp Pinpoint Core, Anchored Tapered Capsule Trails & Tab Audio Default OFF
+- **Tab Capture Audio:** Defaulted `suppressLocalAudio` to `false` in `AppState`, `AudioEngine.startTabCapture`, and `ControlHUD`, and reset `suppressLocalAudio = false` on `N-1 -> N` (`zur_state_v6_3` → `zur_state_v6_4`) localStorage migration so cached PC sessions never mute speakers while keeping `destinationConnections === 0`.
+- **Crisp Pinpoint Particles:** Tightened `render.frag.glsl` radial falloff to a sharp pinpoint core (`exp(-r2 * 36.0)`) + tight exponential glow halo (`exp(-r * 6.5)`); lowered `DEFAULT_PARTICLES.particleSize` to `0.45` (`PARTICLE_SIZE_RANGE = [0.2, 4.0]`, HUD `0.20x–2.50x`); tuned all 15 `ShowDirector` looks to `0.42–0.65`.
+- **Anchored Fluid Trails:** Unified particle head + velocity-stretched trail into one continuous tapered capsule SDF anchored at `v_uv.y = 0` (`width = headR * mix(1.0, 0.15, t)`, `exp(-t * 3.2)` fade-out, bridging frame-step distance along `-normalize(vel)`), preserving `dart3d`.
+
 # ZUR STATE
 
 Stage ledger for `musicman12091/aiu-zur-visualizer`.

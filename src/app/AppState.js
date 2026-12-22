@@ -46,7 +46,7 @@ export const BLUEPRINT_EXAMPLE_PRESET = {
   sceneVersion: 1,
   audio: {
     inputMode: "tab-capture",
-    suppressLocalAudio: true,
+    suppressLocalAudio: false,
     includeSystemAudio: false,
     preAmpGain: 1.0,
     masterGain: 1.0,
@@ -81,7 +81,7 @@ export const MODE_A_PRESET = {
   name: "Mode A — PC Silent Monitor",
   audio: {
     inputMode: "tab-capture",
-    suppressLocalAudio: true,
+    suppressLocalAudio: false,
     includeSystemAudio: false,
     preAmpGain: 1.0,
     masterGain: 1.0,
@@ -123,7 +123,7 @@ export const MODE_B_PRESET = {
   name: "Mode B — A57 Call Speaker",
   audio: {
     inputMode: "microphone",
-    suppressLocalAudio: true,
+    suppressLocalAudio: false,
     includeSystemAudio: false,
     preAmpGain: 10.0,
     masterGain: 1.0,
@@ -361,15 +361,15 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_3";
-export const STORAGE_SCHEMA = 6.3;
+export const STORAGE_KEY = "zur_state_v6_4";
+export const STORAGE_SCHEMA = 6.4;
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */
@@ -528,6 +528,14 @@ export function migrateStoredPayload(raw) {
       },
       particles: normalizeParticles(preset.particles),
     };
+  }
+  if (schema < STORAGE_SCHEMA) {
+    // ZUR v6.4 (N-1 -> N): reset suppressLocalAudio to false so cached PC sessions never mute speakers.
+    preset = {
+      ...preset,
+      audio: { ...preset.audio, suppressLocalAudio: false },
+    };
+    migrated = true;
   }
   return { preset, migrated, forcedNeon, blood };
 }
