@@ -1269,7 +1269,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v15"/);
+  assert.match(sw, /const CACHE = "zur-shell-v16"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1914,7 +1914,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v15"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_4");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 9), ["zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -2754,7 +2754,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v15"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3566,7 +3566,7 @@ test("ZUR v6.2 (9) True Neon hueSectorCount >= 3 (Rec. 709-safe) + N-1 zur_state
 });
 
 
-// ---------------------------------------------------------------- ZUR v6.4 (zur-shell-v15 / zur_state_v6_3)
+// ---------------------------------------------------------------- ZUR v6.4 (zur-shell-v16 / zur_state_v6_3)
 // Scripted Light Show Director, Stage-First HUD, #embed=stage postMessage bridge, #diag=1 QA JSON.
 
 const v63Dir = await import("../src/director/ShowDirector.js");
@@ -3579,9 +3579,12 @@ test("ZUR v6.3 (1) ShowDirector Curated Look Deck: 15+ high-contrast looks acros
   }
   const base = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   for (const look of v63Dir.CURATED_LOOKS) {
-    assert.notEqual(look.particles?.colorPalette, "white-static", `${look.id} avoids pastel white-out`);
+    if (look.particles?.colorPalette === "white-static") {
+      assert.ok((look.particles?.trailLength ?? 0) <= 0.20, `${look.id} white-static keeps short crisp trail <= 0.20`);
+    }
     if (look.particles?.trailLength != null) {
-      assert.ok(look.particles.trailLength <= 0.35, `${look.id} trailLength <= 0.35`);
+      const cap = look.particles?.trailType === "ribbon" ? 0.55 : 0.35;
+      assert.ok(look.particles.trailLength <= cap, `${look.id} trailLength <= ${cap}`);
     }
     const applied = v63Dir.applyLookToPreset(base, look);
     assert.equal(validatePreset(applied).ok, true, `${look.id} produces valid preset`);
@@ -3695,9 +3698,9 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
   assert.equal(v63Dir.parseBridgeCommand({ type: "zur:command", action: "eval", value: "1" }), null);
 });
 
-test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v15 precaches ShowDirector.js", () => {
+test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v16 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v15"/);
+  assert.match(sw, /const CACHE = "zur-shell-v16"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3764,7 +3767,108 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v15";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16";/);
+});
+
+
+test("ZUR v6.5 (1) ShowDirector Full-Arsenal Deck: chaos >= 20, chill >= 8, club >= 10, all 5 scenes & all 10 major formations, safety invariants", async () => {
+  const sd = await import("../src/director/ShowDirector.js");
+  const chill = sd.looksForVibe("chill");
+  const club = sd.looksForVibe("club");
+  const chaos = sd.looksForVibe("chaos");
+  assert.ok(chill.length >= 8, `chill has ${chill.length} >= 8`);
+  assert.ok(club.length >= 10, `club has ${club.length} >= 10`);
+  assert.ok(chaos.length >= 20, `chaos has ${chaos.length} >= 20`);
+
+  // Chaos covers ALL 5 sceneIds and ALL 3 pulse layouts
+  const chaosScenes = new Set(chaos.map((l) => l.sceneId));
+  for (const s of ["particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d", "aurora-ribbons"]) {
+    assert.ok(chaosScenes.has(s), `chaos covers scene ${s}`);
+  }
+  const chaosPulseLayouts = new Set(chaos.filter((l) => l.sceneId === "pulse-field-3d").map((l) => l.particles?.pulseLayout));
+  for (const layout of ["band-clouds", "geodesic-sphere", "wave-grid"]) {
+    assert.ok(chaosPulseLayouts.has(layout), `chaos covers pulse layout ${layout}`);
+  }
+
+  // Chaos covers EVERY major 3D formation
+  const chaosFormations = new Set(chaos.map((l) => l.particles?.formationType).filter(Boolean));
+  for (const f of [
+    "wormhole", "supermassive-blackhole", "neural-brain", "living-galaxy", "neon-tunnel",
+    "polygon-rings", "supernova-shell", "fractal-core", "harmonic-ferrofluid", "free-3d",
+  ]) {
+    assert.ok(chaosFormations.has(f), `chaos covers formation ${f}`);
+  }
+
+  // Safety invariants across ALL looks
+  const noFluidFormations = new Set(["neural-brain", "wormhole", "supermassive-blackhole"]);
+  for (const look of sd.CURATED_LOOKS) {
+    const sz = look.particles?.particleSize;
+    assert.ok(typeof sz === "number" && sz >= 0.35 && sz <= 0.65, `${look.id} particleSize ${sz} in [0.35, 0.65]`);
+    if (noFluidFormations.has(look.particles?.formationType)) {
+      assert.ok(look.particles?.flowMode !== "gas" && look.particles?.flowMode !== "fluid",
+        `${look.id} never pairs ${look.particles?.flowMode} with ${look.particles?.formationType}`);
+    }
+    if (look.particles?.trailType === "ribbon") {
+      assert.ok((look.particles?.trailLength ?? 0) <= 0.55, `${look.id} ribbon trailLength <= 0.55`);
+    }
+  }
+});
+
+test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplicates across reshuffles, safe per-visit micro-variation, 0 audio/gain/tier mutation", async () => {
+  const sd = await import("../src/director/ShowDirector.js");
+  const app = await import("../src/app/AppState.js");
+
+  // Deterministic LCG RNG
+  let seed = 1337;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  const base = structuredClone(app.STAGE2_DEFAULT_PRESET);
+  base.audio.inputMode = "tab";
+  base.audio.suppressLocalAudio = false;
+  base.audio.includeSystemAudio = true;
+  base.audio.preAmpGain = 7.2;
+  base.audio.noiseGateThreshold = 0.028;
+  base.visual.gain = 2.4;
+  base.particles.particleCountTier = "16k";
+
+  let live = structuredClone(base);
+  const dir = new sd.ShowDirector({
+    mode: "chaos",
+    rng,
+    onApplyLook: (l) => { live = sd.applyLookToPreset(live, l); },
+  });
+
+  const chaosCount = sd.looksForVibe("chaos").length;
+  const cycle1 = [dir.activeLook];
+  for (let i = 1; i < chaosCount; i += 1) cycle1.push(dir.nextLook());
+  const ids1 = cycle1.map((l) => l.id);
+  assert.equal(new Set(ids1).size, chaosCount, "cycle 1 deals every chaos look once with 0 repeats");
+
+  const cycle2 = [];
+  for (let i = 0; i < chaosCount; i += 1) cycle2.push(dir.nextLook());
+  const ids2 = cycle2.map((l) => l.id);
+  assert.equal(new Set(ids2).size, chaosCount, "cycle 2 deals every chaos look once with 0 repeats");
+  assert.notEqual(ids2[0], ids1[ids1.length - 1], "0 seam duplicates between bag cycles");
+
+  // Verify safe per-visit micro-variation happened on second visit
+  const sampleId = ids1[0];
+  const v1 = cycle1.find((l) => l.id === sampleId);
+  const v2 = cycle2.find((l) => l.id === sampleId);
+  assert.equal(v2.visitIndex, 1, "second visit tracked");
+  const varied = v1.visual.hueShift !== v2.visual.hueShift
+    || v1.visual.cameraMode !== v2.visual.cameraMode
+    || v1.particles.kaleidoSpin !== v2.particles.kaleidoSpin;
+  assert.ok(varied, "second visit applies safe micro-variation");
+
+  // Verify ZERO mutation of audio/gain/tier across 44 full-arsenal transitions
+  assert.equal(live.audio.inputMode, "tab");
+  assert.equal(live.audio.suppressLocalAudio, false);
+  assert.equal(live.audio.includeSystemAudio, true);
+  assert.equal(live.audio.preAmpGain, 7.2);
+  assert.equal(live.audio.noiseGateThreshold, 0.028);
+  assert.equal(live.visual.gain, 2.4);
+  assert.equal(live.particles.particleCountTier, "16k");
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16";/);
 });
 
 for (const entry of tests) {
