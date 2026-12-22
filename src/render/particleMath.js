@@ -12,12 +12,13 @@ export const SPECTRAL_CANYON_SCENE_ID = "spectral-canyon-3d";
 export const POLAR_TUNNEL_SCENE_ID = "polar-waveform-tunnel";
 export const DOMAIN_PLASMA_SCENE_ID = "domain-warp-plasma";
 export const SDF_MANDALA_SCENE_ID = "sdf-oscilloscope-mandala";
+export const RIBBON_TUNNEL_SCENE_ID = "waveform-ribbon-tunnel";
 export const SINGLE_PASS_SCENE_IDS = Object.freeze([
   AURORA_SCENE_ID, POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID,
 ]);
 export const SCENE_IDS = Object.freeze([
   PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID, SPECTRAL_CANYON_SCENE_ID, AURORA_SCENE_ID,
-  POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID,
+  POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID, RIBBON_TUNNEL_SCENE_ID,
 ]);
 /** Scenes drawn by the transform-feedback ParticleSystem3D. */
 export const PARTICLE_SCENE_IDS = Object.freeze([PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID]);
@@ -604,6 +605,7 @@ const SCENE_SHORT = {
   [POLAR_TUNNEL_SCENE_ID]: "polar",
   [DOMAIN_PLASMA_SCENE_ID]: "plasma",
   [SDF_MANDALA_SCENE_ID]: "mandala",
+  [RIBBON_TUNNEL_SCENE_ID]: "ribbon",
 };
 
 /** `?preset=scene:particles_flow:fish_shape:dart_size:1.5_k:6_spin:1_count:auto` */
@@ -657,6 +659,7 @@ export function decodePresetParam(value) {
       else if (raw === "polar") result.sceneId = POLAR_TUNNEL_SCENE_ID;
       else if (raw === "plasma") result.sceneId = DOMAIN_PLASMA_SCENE_ID;
       else if (raw === "mandala") result.sceneId = SDF_MANDALA_SCENE_ID;
+      else if (raw === "ribbon") result.sceneId = RIBBON_TUNNEL_SCENE_ID;
     } else if (key === "flow") result.particles.flowMode = raw;
     else if (key === "shape") result.particles.shape = raw;
     else if (key === "size") result.particles.particleSize = Number(raw);

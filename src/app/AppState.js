@@ -11,6 +11,7 @@ import {
   AURORA_SCENE_ID,
   DOMAIN_PLASMA_SCENE_ID,
   POLAR_TUNNEL_SCENE_ID,
+  RIBBON_TUNNEL_SCENE_ID,
   SDF_MANDALA_SCENE_ID,
   NOISE_GATE_DEFAULT,
   NOISE_GATE_RANGE,
@@ -186,6 +187,7 @@ export const ENGINES = Object.freeze([
   Object.freeze({ id: "polar-tunnel", sceneId: POLAR_TUNNEL_SCENE_ID, label: "Polar Waveform Tunnel" }),
   Object.freeze({ id: "domain-plasma", sceneId: DOMAIN_PLASMA_SCENE_ID, label: "Domain Warp Plasma" }),
   Object.freeze({ id: "sdf-mandala", sceneId: SDF_MANDALA_SCENE_ID, label: "SDF Oscilloscope Mandala" }),
+  Object.freeze({ id: "ribbon-tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, label: "Waveform Ribbon Tunnel" }),
 ]);
 export const ENGINE_IDS = Object.freeze(ENGINES.map((engine) => engine.id));
 export function engineForScene(sceneId) {
@@ -367,15 +369,15 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_5";
-export const STORAGE_SCHEMA = 6.5;
+export const STORAGE_KEY = "zur_state_v6_6";
+export const STORAGE_SCHEMA = 6.6;
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */

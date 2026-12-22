@@ -112,6 +112,9 @@ export const CURATED_LOOKS = Object.freeze([
   look("chill-sdf-mandala", "chill", "Sacred Scope Mandala", "sdf-oscilloscope-mandala",
     { cameraMode: "orbit-3d", hueShift: 0.10, chromaticAberration: 0.10, godRays: 0.15 },
     { colorPalette: "true-neon", trailType: "comet", trailLength: 0.10, kaleidoSegments: 8, kaleidoSpin: false, particleSize: 0.40 }),
+  look("chill-ribbon-tunnel", "chill", "Midnight Ribbon Tunnel", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, chromaticAberration: 0.12, godRays: 0.20 },
+    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
 
   // ==================== CLUB (12 looks: 20-35s) ====================
   look("club-tunnel", "club", "Neon Vortex", "particle-swarm-3d",
@@ -178,6 +181,9 @@ export const CURATED_LOOKS = Object.freeze([
   look("club-sdf-mandala", "club", "Laser Oscilloscope Mandala", "sdf-oscilloscope-mandala",
     { cameraMode: "beat-bank", hueShift: 0.22, chromaticAberration: 0.18, godRays: 0.20 },
     { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.12, kaleidoSegments: 8, kaleidoSpin: true, particleSize: 0.46 }),
+  look("club-ribbon-tunnel", "club", "Synthwave Ribbon Tunnel", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, chromaticAberration: 0.20, godRays: 0.28 },
+    { colorPalette: "true-neon", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
 
   // ==================== CHAOS (22 looks: 12-22s — FULL ARSENAL) ====================
   look("chaos-wormhole-vortex", "chaos", "Wormhole Hyper-Rift", "particle-swarm-3d",
@@ -293,6 +299,12 @@ export const CURATED_LOOKS = Object.freeze([
   look("chaos-mandala-16x", "chaos", "16x Hyper Scope Mandala", "sdf-oscilloscope-mandala",
     { cameraMode: "beat-bank", hueShift: -0.22, chromaticAberration: 0.24, godRays: 0.20 },
     { colorPalette: "true-neon", trailType: "strobe", trailLength: 0.14, kaleidoSegments: 16, kaleidoSpin: true, particleSize: 0.48 }),
+  look("chaos-ribbon-centerpiece", "chaos", "Hyper Waveform Ribbon Tunnel", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, chromaticAberration: 0.25, godRays: 0.30 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.18, kaleidoSegments: 0, particleSize: 0.48 }),
+  look("chaos-ribbon-violet-drive", "chaos", "Ultraviolet Ribbon Overdrive", "waveform-ribbon-tunnel",
+    { cameraMode: "beat-bank", hueShift: 0.14, chromaticAberration: 0.30, godRays: 0.32 },
+    { colorPalette: "crimson-pulse", trailType: "strobe", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
 ]);
 
 export function looksForVibe(vibe) {

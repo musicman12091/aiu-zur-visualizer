@@ -38,6 +38,7 @@ import {
 import { ShaderHost } from "../render/ShaderHost.js";
 import { RenderHost } from "../render/RenderHost.js";
 import { SpectralCanyon3D } from "../render/SpectralCanyon3D.js";
+import { WaveformRibbonTunnel } from "../render/WaveformRibbonTunnel.js";
 import { TransitionController } from "../render/TransitionController.js";
 import { ControlHUD } from "../controls/ControlHUD.js";
 import { ParticleSystem3D, loadParticleShaders } from "../render/ParticleSystem3D.js";
@@ -607,6 +608,11 @@ async function boot() {
       } catch (error) {
         hud.setError(`Spectral canyon unavailable: ${error?.message || error}`);
       }
+    }
+    try {
+      host.setWaveformTunnel(new WaveformRibbonTunnel(shaderHost.gl));
+    } catch (error) {
+      hud.setError(`Waveform ribbon tunnel unavailable: ${error?.message || error}`);
     }
   }
   hud.setParticleStatus?.(particleSystem);

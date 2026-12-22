@@ -242,6 +242,7 @@ export class RenderHost {
     this._raf = 0;
     this.particleSystem = null;
     this.spectralCanyon = null;
+    this.waveformTunnel = null;
     this.particleError = "";
     this.activeScene = "";
     // ZUR-GH-008: sceneId / formationType / flowMode changes open a 250 ms trail decay window (keep <= 0.45).
@@ -268,6 +269,14 @@ export class RenderHost {
           this.spectralCanyon.ready = false;
         }
       }
+      if (this.waveformTunnel) {
+        try {
+          this.waveformTunnel.gl = this.shaderHost.gl;
+          this.waveformTunnel.init();
+        } catch {
+          this.waveformTunnel.ready = false;
+        }
+      }
       this.applySize();
     };
   }
@@ -287,10 +296,18 @@ export class RenderHost {
     }
   }
 
+  setWaveformTunnel(scenePlugin) {
+    this.waveformTunnel = scenePlugin;
+    if (scenePlugin && this.shaderHost.width) {
+      scenePlugin.resize(this.shaderHost.width, this.shaderHost.height);
+    }
+  }
+
   /** Scene actually drawn this frame: particles when requested and ready, else aurora. */
   resolveScene(preset) {
     if (PARTICLE_SCENE_IDS.includes(preset?.sceneId) && this.particleSystem?.ready) return preset.sceneId;
     if (preset?.sceneId === "spectral-canyon-3d" && this.spectralCanyon?.ready) return preset.sceneId;
+    if (preset?.sceneId === "waveform-ribbon-tunnel" && this.waveformTunnel?.ready) return preset.sceneId;
     if (SINGLE_PASS_SCENE_IDS.includes(preset?.sceneId) && this.shaderHost?.scenePrograms?.has(preset.sceneId)) return preset.sceneId;
     return "aurora-ribbons";
   }
@@ -435,7 +452,7 @@ export class RenderHost {
       this.activeScene = scene;
     }
     if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
-    if (SINGLE_PASS_SCENE_IDS.includes(scene)) {
+    if (SINGLE_PASS_SCENE_IDS.includes(scene) || scene === "waveform-ribbon-tunnel") {
       this.shaderHost.setActiveSceneId(scene);
       const analyser = this.getAnalyser?.() ?? null;
       this.shaderHost.updateAudioTexture({
@@ -445,7 +462,21 @@ export class RenderHost {
         isSilent: Boolean(frame.isSilent) || gate <= 0.001,
       });
     }
-    if (PARTICLE_SCENE_IDS.includes(scene) || scene === "spectral-canyon-3d") {
+    if (scene === "waveform-ribbon-tunnel") {
+      this.waveformTunnel.render({
+        audioData: this.shaderHost.audioPacker.data,
+        audioTexture: this.shaderHost.audioTexture,
+        frame: this.shaderHost.frame,
+        width: this.canvas.width,
+        height: this.canvas.height,
+        viewportXOffset: this.viewportXOffset,
+        viewportYOffset: this.viewportYOffset,
+        emission,
+        cleanGate: gate,
+        hueShift: visual.hueShift || 0,
+        gain: visual.gain ?? 1,
+      });
+    } else if (PARTICLE_SCENE_IDS.includes(scene) || scene === "spectral-canyon-3d") {
       if (scene === "spectral-canyon-3d") {
         this.spectralCanyon.render(
           frame, this.shaderHost.palette, this.canvas.width, this.canvas.height, this.viewportYOffset, emission, this.viewportXOffset,
