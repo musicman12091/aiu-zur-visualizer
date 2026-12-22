@@ -361,15 +361,15 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_2";
-export const STORAGE_SCHEMA = 6.2;
+export const STORAGE_KEY = "zur_state_v6_3";
+export const STORAGE_SCHEMA = 6.3;
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */
@@ -714,6 +714,9 @@ export function validatePreset(input) {
       }
       if (deck.runtimeProfile != null && !RUNTIME_PROFILES.includes(deck.runtimeProfile)) {
         errors.push(`deck.runtimeProfile must be one of ${RUNTIME_PROFILES.join(", ")}`);
+      }
+      if (deck.directorMode != null && !["chill", "club", "chaos", "manual"].includes(deck.directorMode)) {
+        errors.push('deck.directorMode must be "chill", "club", "chaos", or "manual"');
       }
     }
   }

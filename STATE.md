@@ -2,6 +2,13 @@
 
 Stage ledger for `musicman12091/aiu-zur-visualizer`.
 
+## 2026-12-21 — ZUR v6.3 (`zur-shell-v14` / `zur_state_v6_3`): Scripted Light Show Director, Stage-First HUD & `#embed=stage` Bridge
+- **Branch / Ship:** `feat/light-show-director-stage` fast-forwarded to `main`.
+- **Scripted Light Show Director (`src/director/ShowDirector.js`):** Curated 15-look high-contrast deck (5 each in `chill` 35–55 s, `club` 20–35 s, `chaos` 12–22 s; zero pastel white-out trails). Audio-driven beat-window & `>= 1.8 s` track-change silence-gap transitions respecting True Gate (Silence = Black). Complete no-op guards on `mode === "manual"`, `hold === true`, and `document.hidden === true`. Look transitions never overwrite audio capture source, System audio, Pre-Amp Gain, Noise Gate, Visual Gain, or Particle Tier.
+- **Stage-First HUD & `#diag=1` / Copy QA JSON:** Top always-visible 0-scroll strip with `Chill | Club | Chaos | Manual` pills, active look readout, `Auto-Director` / `Hold Look` / `Next Look` / `Copy QA JSON`, and Audio Quick-Bar (Desktop: Tab capture, Mic, Test Beat, Stop; Mobile: hides Tab capture, prioritizes Mic + Audio Track). Collapsed-by-default `Advanced / Manual Controls` drawer holds all sliders/dropdowns. `#diag=1` and Copy QA JSON dump GPU renderer, DPR, FPS, p95 frame ms, active look/mode, audio state, and console errors.
+- **Graft-Ready `#embed=stage` Bridge:** Hides HUD chrome, sets viewport offset `(0, 0)`, boots `club` @ `16k` + Adaptive FPS Governor, and listens to `window.postMessage` for `{ type: "zur:command", action: "setMode"|"nextLook"|"hold"|"stop", value }` with strict origin allowlist (`https://musicman12091.github.io` and `localhost`/`127.0.0.1` only).
+- **Verification:** `node tests/verify-contracts.mjs` **200/200 PASS**; headless Chrome (`ZUR_ANGLE=gl`) **1280×720 Desktop**, **412×915 Mobile**, and **`#embed=stage` + `#diag=1`** **PASS** (0 console/page/WebGL errors, `destinationConnections === 0`).
+
 ## 2026-12-19 — ZUR v6.2 (`zur-shell-v13` / `zur_state_v6_2`): Perf Profiles, Adaptive FPS Governor & 5 Locked Fixes
 - **Branch / Ship:** `feat/perf-profiles-and-audio-fixes` fast-forwarded to `main`.
 - **Hot-path & HUD Compositor Hygiene:** Zero per-frame `gl.getError()`/`gl.finish()`/`gl.readPixels()` in `src/`; removed `backdrop-filter` blur in favor of solid opaque `#0b0a10` HUD panel; throttled LIVE 5-BAND meters (`transform: scaleX`) & live numeric FPS badge (`<N> FPS`) to `<= 10 Hz`; capped internal canvas DPR `<= 1.0` Desktop/Safe and `<= 1.25` Mobile (720p max on Mode A/B).

@@ -42,6 +42,14 @@ import { ControlHUD } from "../controls/ControlHUD.js";
 import { ParticleSystem3D, loadParticleShaders } from "../render/ParticleSystem3D.js";
 import { VJAutopilot, VJ_PHASES, autopilotPreset } from "./VJAutopilot.js";
 import {
+  ShowDirector,
+  applyLookToPreset,
+  isAllowedBridgeOrigin,
+  isDiagMode,
+  isEmbedStageMode,
+  parseBridgeCommand,
+} from "../director/ShowDirector.js";
+import {
   FLOW_MODES,
   KALEIDO_SEGMENTS,
   RUNTIME_PROFILES,
@@ -58,6 +66,8 @@ import {
 } from "../render/particleMath.js";
 
 // zur_state_v3_2: older keys (zur_state_v3 / v2, zur.preset.v2) migrate through loadStoredState.
+const embedStage = isEmbedStageMode(location.search, location.hash);
+const diagEnabled = isDiagMode(location.search, location.hash);
 let runtimeProfile = detectRuntimeProfile({
   width: window.innerWidth || 1280,
   height: window.innerHeight || 720,
@@ -65,6 +75,21 @@ let runtimeProfile = detectRuntimeProfile({
   hasDisplayMedia: Boolean(navigator.mediaDevices?.getDisplayMedia),
   hash: location.hash,
   userAgent: navigator.userAgent,
+});
+if (embedStage && document.documentElement) {
+  document.documentElement.dataset.embed = "stage";
+}
+
+const capturedConsoleErrors = [];
+const origConsoleError = console.error.bind(console);
+console.error = (...args) => {
+  capturedConsoleErrors.push(args.map((a) => (a instanceof Error ? a.message : String(a))).join(" "));
+  if (capturedConsoleErrors.length > 50) capturedConsoleErrors.shift();
+  origConsoleError(...args);
+};
+window.addEventListener("error", (ev) => {
+  capturedConsoleErrors.push(String(ev.message || "window error"));
+  if (capturedConsoleErrors.length > 50) capturedConsoleErrors.shift();
 });
 
 function loadStoredPreset() {
@@ -79,7 +104,11 @@ function loadStoredPreset() {
 function loadInitialPreset() {
   const stored = loadStoredPreset();
   const base = JSON.parse(JSON.stringify(stored || STAGE2_DEFAULT_PRESET));
-  if (!stored) {
+  if (embedStage) {
+    // Graft-Ready #embed=stage: boot in club mode @ 16k + Adaptive FPS Governor.
+    base.particles = { ...(base.particles || {}), particleCountTier: "16k" };
+    base.visual = { ...(base.visual || {}), fpsGovernor: true };
+  } else if (!stored) {
     // Boot default tier per profile: 16k on Desktop/Safe, 32k on Mobile (never force 64k on boot).
     base.particles = { ...(base.particles || {}), particleCountTier: defaultParticleTierForProfile(runtimeProfile) };
   }
@@ -115,6 +144,23 @@ const transition = new TransitionController({
 });
 const hud = new ControlHUD(document.getElementById("hud-root"), state);
 hud.setRuntimeProfile(runtimeProfile);
+if (embedStage) hud.setHidden(true);
+
+const initialDirectorMode = embedStage ? "club" : (state.preset.deck?.directorMode || "club");
+let lastAutoVibe = initialDirectorMode === "manual" ? "club" : initialDirectorMode;
+const showDirector = new ShowDirector({
+  mode: initialDirectorMode,
+  hold: false,
+  onApplyLook: (look) => {
+    const next = applyLookToPreset(state.preset, look);
+    state.replacePreset(next);
+  },
+  onStatusChange: (status) => {
+    if (status.mode !== "manual") lastAutoVibe = status.mode;
+    hud.setDirectorStatus(status);
+  },
+});
+hud.setDirectorStatus(showDirector.getStatus());
 const vjAutopilot = new VJAutopilot();
 setVideoSink(document.getElementById("capture-sink"));
 
@@ -221,6 +267,47 @@ async function refreshDevices() {
 }
 
 let host;
+let lastDiagWriteMs = 0;
+
+function getGpuRenderer() {
+  const gl = shaderHost.gl;
+  if (!gl) return "unavailable";
+  try {
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (ext) return String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "unknown");
+    return String(gl.getParameter(gl.RENDERER) || "unknown");
+  } catch {
+    return "unknown";
+  }
+}
+
+function buildQaJson() {
+  return {
+    timestamp: new Date().toISOString(),
+    version: "v6.3",
+    gpuRenderer: getGpuRenderer(),
+    dpr: window.devicePixelRatio || 1,
+    canvas: { width: canvas.width, height: canvas.height },
+    fps: host?.displayedFps || 0,
+    p95FrameMs: host?.p95FrameMs || 0,
+    runtimeProfile,
+    embedStage,
+    particleTier: state.preset.particles?.particleCountTier || "16k",
+    renderScale: host?.fpsGovernor?.renderScale ?? 1.0,
+    director: showDirector.getStatus(),
+    audio: getDiagnostics(),
+    consoleErrors: [...capturedConsoleErrors],
+  };
+}
+
+function renderDiagOverlay() {
+  const overlay = document.getElementById("diag-overlay");
+  const pre = document.getElementById("diag-json");
+  if (!overlay || !pre) return;
+  overlay.hidden = !diagEnabled;
+  if (diagEnabled) pre.textContent = JSON.stringify(buildQaJson(), null, 2);
+}
+if (diagEnabled) renderDiagOverlay();
 function setRuntimeProfile(nextProfile) {
   const valid = RUNTIME_PROFILES.includes(nextProfile) ? nextProfile : "desktop";
   runtimeProfile = valid;
@@ -231,6 +318,22 @@ function setRuntimeProfile(nextProfile) {
   }
   host?.applySize();
 }
+
+window.addEventListener("message", (event) => {
+  if (!embedStage) return;
+  if (!isAllowedBridgeOrigin(event.origin)) return;
+  const cmd = parseBridgeCommand(event.data);
+  if (!cmd) return;
+  if (cmd.action === "setMode") {
+    showDirector.setMode(cmd.value, { applyImmediately: cmd.value !== "manual" });
+  } else if (cmd.action === "nextLook") {
+    showDirector.nextLook({ reason: "bridge" });
+  } else if (cmd.action === "hold") {
+    showDirector.setHold(Boolean(cmd.value));
+  } else if (cmd.action === "stop") {
+    hud.handlers.stop?.();
+  }
+});
 
 window.addEventListener("hashchange", () => {
   const override = parseProfileHash(location.hash);
@@ -253,8 +356,21 @@ host = new RenderHost({
     host?.applySize();
   },
   onFrame: ({ frame, fps, deltaSeconds }) => {
-    hud.setFrame(frame, fps, performance.now());
+    const nowMs = performance.now();
+    hud.setFrame(frame, fps, nowMs);
     if (fps && state.status.fps !== fps) state.setStatus({ fps });
+    showDirector.tick({
+      deltaSeconds,
+      rms: frame.rms || 0,
+      onset: frame.onset || 0,
+      beat: frame.beat || 0,
+      noiseGateThreshold: state.preset.audio?.noiseGateThreshold ?? 0.015,
+      hidden: document.hidden === true,
+    });
+    if (diagEnabled && nowMs - lastDiagWriteMs >= 250) {
+      lastDiagWriteMs = nowMs;
+      renderDiagOverlay();
+    }
     const result = vjAutopilot.update(deltaSeconds, state.preset.visual.vjAutopilot);
     if (result.changed) {
       const phaseIndex = VJ_PHASES.indexOf(result.phase);
@@ -331,6 +447,38 @@ hud.setHandlers({
     void acquireWakeLock();
     watchCapture(pending, "microphone");
   },
+  directorMode: (mode) => {
+    showDirector.setMode(mode, { applyImmediately: mode !== "manual" });
+    state.updatePreset((draft) => {
+      draft.deck = { ...(draft.deck || {}), directorMode: mode };
+    });
+  },
+  directorToggleAuto: () => {
+    const cur = showDirector.getStatus().mode;
+    const next = cur === "manual" ? lastAutoVibe : "manual";
+    showDirector.setMode(next, { applyImmediately: next !== "manual" });
+  },
+  directorHold: () => {
+    showDirector.setHold(!showDirector.getStatus().hold);
+  },
+  directorNext: () => {
+    showDirector.nextLook({ reason: "button" });
+  },
+  copyQaJson: () => {
+    const text = JSON.stringify(buildQaJson(), null, 2);
+    const btn = document.getElementById("btn-copy-qa");
+    const flash = () => {
+      if (!btn) return;
+      btn.textContent = "QA Copied";
+      setTimeout(() => { btn.textContent = "Copy QA JSON"; }, 1200);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(flash).catch(flash);
+    } else {
+      flash();
+    }
+    return text;
+  },
   cycleProfile: () => {
     const idx = RUNTIME_PROFILES.indexOf(runtimeProfile);
     setRuntimeProfile(RUNTIME_PROFILES[(idx + 1) % RUNTIME_PROFILES.length]);
@@ -396,6 +544,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "1") hud.handlers.modeA?.();
   if (event.key === "2") hud.handlers.modeB?.();
   if (event.key === "t" || event.key === "T") hud.handlers.oscillator?.();
+  if (event.key === "n" || event.key === "N") showDirector.nextLook({ reason: "key" });
   if (event.key === "Escape") hud.toggle(true);
   if (event.key === "p" || event.key === "P") {
     const current = ENGINE_IDS.indexOf(engineForScene(state.preset.sceneId));
@@ -462,6 +611,9 @@ async function boot() {
       shaderHost,
       renderHost: host,
       fpsGovernor: host.fpsGovernor,
+      showDirector,
+      buildQaJson,
+      embedStage,
       particleSystem,
       getRuntimeProfile: () => runtimeProfile,
       setRuntimeProfile,
@@ -479,7 +631,7 @@ async function boot() {
 // A double-tap toggles twice (net no-op) and resets zoom; clicks that end a pinch are swallowed.
 let suppressClickUntil = 0;
 canvas.addEventListener("click", (event) => {
-  if (event.target !== canvas || performance.now() < suppressClickUntil) return;
+  if (embedStage || event.target !== canvas || performance.now() < suppressClickUntil) return;
   hud.toggleHidden();
 });
 

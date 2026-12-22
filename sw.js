@@ -1,4 +1,4 @@
-const CACHE = "zur-shell-v13";
+const CACHE = "zur-shell-v14";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "./src/app/main.js",
   "./src/app/AppState.js",
   "./src/app/VJAutopilot.js",
+  "./src/director/ShowDirector.js",
   "./src/audio/AudioEngine.js",
   "./src/audio/FeatureExtractor.js",
   "./src/render/RenderHost.js",

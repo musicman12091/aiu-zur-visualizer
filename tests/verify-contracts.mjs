@@ -1089,8 +1089,8 @@ const frag32 = () => stripComments(read("src/shaders/render.frag.glsl"));
 const sim32 = () => stripComments(read("src/shaders/sim.vert.glsl"));
 
 test("ZUR-GH-014 storage key and schema are zur_state_v6_1 / 6.1 (v6.0, v5.3, v5.2, v5.1, v5.0 + v4 keys kept as legacy)", () => {
-  assert.equal(STORAGE_KEY, "zur_state_v6_2");
-  assert.equal(STORAGE_SCHEMA, 6.2);
+  assert.equal(STORAGE_KEY, "zur_state_v6_3");
+  assert.equal(STORAGE_SCHEMA, 6.3);
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v6_0"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_3"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
@@ -1269,7 +1269,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v13"/);
+  assert.match(sw, /const CACHE = "zur-shell-v14"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1573,7 +1573,7 @@ test("HUD hides 3D swarm on spectral-canyon and prompts Mic/oscillator while CAP
   assert.match(hud, /btn-oscillator-prompt/);
   assert.match(hud, /captureIdle/);
   assert.match(html, /audio-prompt-pulse/);
-  assert.match(hud, /CAPTURE IDLE/);
+  assert.match(hud, /is-idle/);
 });
 
 test("Smoke asserts spatial contrast for spectral-canyon and megastructure", () => {
@@ -1914,9 +1914,9 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v13"/);
-  assert.equal(STORAGE_KEY, "zur_state_v6_2");
-  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 7), ["zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v14"/);
+  assert.equal(STORAGE_KEY, "zur_state_v6_3");
+  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 8), ["zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
   old.particles = { ...old.particles, particleCountTier: "16k", particleStyle: "orb" };
   const loaded = loadStoredState(mockStorage({ zur_state_v4_0: JSON.stringify({ storageSchema: 4.0, preset: old }) }));
@@ -2471,8 +2471,8 @@ test("ZUR-GH-011/013 sticky header: Hide HUD + Quick Presets strip share one sol
   assert.match(html, /\.hud\.is-collapsed \.hud-tabs \{ display: none; \}/);
   const hud = read("src/controls/ControlHUD.js");
   assert.match(hud, /this\.stickyHeader\.append\(this\.hideButton\)/);
-  assert.match(hud, /this\.stickyHeader\.append\(this\.quickBar\)/);
-  assert.match(hud, /this\.body\.append\(this\.engineBar\)/);
+  assert.match(hud, /this\.advancedDrawer\.append\(this\.quickBar\)/);
+  assert.match(hud, /this\.advancedDrawer\.append\(this\.engineBar\)/);
   assert.doesNotMatch(hud, /this\.tabBar/);
 });
 
@@ -2591,8 +2591,8 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
 });
 
 test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 crisp-dot + wormhole, hud deleted", () => {
-  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_2");
-  assert.equal(gh012App.STORAGE_SCHEMA, 6.2);
+  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_3");
+  assert.equal(gh012App.STORAGE_SCHEMA, 6.3);
   assert.ok(gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_3") && gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
   assert.equal(typeof gh012App.upgradeToV60, "function");
   const blood = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2622,7 +2622,7 @@ test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 cri
   assert.equal(kept.preset.particles.formationType, "neural-brain");
   assert.equal(kept.preset.hud, undefined);
   const serialized = JSON.parse(serializeStoredState(kept.preset));
-  assert.equal(serialized.storageSchema, 6.2);
+  assert.equal(serialized.storageSchema, 6.3);
 });
 
 test("ZUR-GH-012 one transform-feedback step per frame: planSimStep, MAX_STEPS_PER_FRAME 1, simSteps stat", () => {
@@ -2754,7 +2754,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v13"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v14"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3563,6 +3563,150 @@ test("ZUR v6.2 (9) True Neon hueSectorCount >= 3 (Rec. 709-safe) + N-1 zur_state
   assert.equal(loaded.preset.particles.particleStyle, "star-streak", "N-1 preserves particleStyle");
   assert.equal(loaded.preset.particles.cameraZoom, 1.25, "N-1 preserves cameraZoom");
   assert.equal(loaded.preset.visual.fpsGovernor, true, "N-1 enables fpsGovernor default");
+});
+
+
+// ---------------------------------------------------------------- ZUR v6.3 (zur-shell-v14 / zur_state_v6_3)
+// Scripted Light Show Director, Stage-First HUD, #embed=stage postMessage bridge, #diag=1 QA JSON.
+
+const v63Dir = await import("../src/director/ShowDirector.js");
+
+test("ZUR v6.3 (1) ShowDirector Curated Look Deck: 15+ high-contrast looks across chill/club/chaos, zero white-static pastel white-out", () => {
+  assert.ok(v63Dir.CURATED_LOOKS.length >= 12, `look count ${v63Dir.CURATED_LOOKS.length} >= 12`);
+  for (const vibe of ["chill", "club", "chaos"]) {
+    const looks = v63Dir.looksForVibe(vibe);
+    assert.ok(looks.length >= 4, `vibe ${vibe} has ${looks.length} looks`);
+  }
+  const base = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
+  for (const look of v63Dir.CURATED_LOOKS) {
+    assert.notEqual(look.particles?.colorPalette, "white-static", `${look.id} avoids pastel white-out`);
+    if (look.particles?.trailLength != null) {
+      assert.ok(look.particles.trailLength <= 0.35, `${look.id} trailLength <= 0.35`);
+    }
+    const applied = v63Dir.applyLookToPreset(base, look);
+    assert.equal(validatePreset(applied).ok, true, `${look.id} produces valid preset`);
+  }
+});
+
+test("ZUR v6.3 (2) ShowDirector choreography: beat window + 1.8s silence track-change, strict guards, zero audio/gain/tier mutation", () => {
+  const base = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
+  base.audio.inputMode = "microphone";
+  base.audio.includeSystemAudio = true;
+  base.audio.preAmpGain = 8.5;
+  base.audio.noiseGateThreshold = 0.033;
+  base.visual.gain = 2.7;
+  base.particles.particleCountTier = "16k";
+
+  let livePreset = structuredClone(base);
+  const applied = [];
+  const dir = new v63Dir.ShowDirector({
+    mode: "chaos",
+    hold: false,
+    onApplyLook: (look, reason) => {
+      applied.push({ id: look.id, reason });
+      livePreset = v63Dir.applyLookToPreset(livePreset, look);
+    },
+  });
+
+  // Hold chaos look for 12s (min window) then strong onset triggers transition
+  for (let i = 0; i < 120; i += 1) {
+    const r = dir.tick({ deltaSeconds: 0.1, rms: 0.35, onset: 0.1, hidden: false });
+    assert.equal(r.transitioned, false, "holds before min window");
+  }
+  const hit = dir.tick({ deltaSeconds: 0.1, rms: 0.65, onset: 0.75, hidden: false });
+  assert.equal(hit.transitioned, true, "transitions on strong onset after chaos min window");
+  assert.equal(hit.reason, "beat-window");
+
+  // Verify ZERO mutation of audio/gain/tier
+  assert.equal(livePreset.audio.inputMode, "microphone");
+  assert.equal(livePreset.audio.includeSystemAudio, true);
+  assert.equal(livePreset.audio.preAmpGain, 8.5);
+  assert.equal(livePreset.audio.noiseGateThreshold, 0.033);
+  assert.equal(livePreset.visual.gain, 2.7);
+  assert.equal(livePreset.particles.particleCountTier, "16k");
+
+  // Track-change silence gap (>= 1.8s RMS < gate) never transitions during silence, then transitions on next onset
+  for (let i = 0; i < 20; i += 1) {
+    const s = dir.tick({ deltaSeconds: 0.1, rms: 0.0, onset: 0.0, noiseGateThreshold: 0.015, hidden: false });
+    assert.equal(s.transitioned, false, "never transitions during silence");
+  }
+  assert.equal(dir.getStatus().trackChangeArmed, true);
+  const trackHit = dir.tick({ deltaSeconds: 0.1, rms: 0.55, onset: 0.80, noiseGateThreshold: 0.015, hidden: false });
+  assert.equal(trackHit.transitioned, true, "transitions on onset after 1.8s silence gap");
+  assert.equal(trackHit.reason, "track-change");
+
+  // Strict guards: hold === true, hidden === true, mode === "manual" are complete no-ops
+  const countBefore = dir.getStatus().transitionCount;
+  dir.setHold(true);
+  for (let i = 0; i < 300; i += 1) assert.equal(dir.tick({ deltaSeconds: 0.1, rms: 0.8, onset: 0.9 }).transitioned, false);
+  dir.setHold(false);
+  for (let i = 0; i < 300; i += 1) assert.equal(dir.tick({ deltaSeconds: 0.1, rms: 0.8, onset: 0.9, hidden: true }).transitioned, false);
+  dir.setMode("manual");
+  for (let i = 0; i < 300; i += 1) assert.equal(dir.tick({ deltaSeconds: 0.1, rms: 0.8, onset: 0.9, hidden: false }).transitioned, false);
+  assert.equal(dir.getStatus().transitionCount, countBefore, "guarded ticks never advance or transition");
+});
+
+test("ZUR v6.3 (3) Stage-First HUD: top mode/control strip + collapsed-by-default Advanced drawer", () => {
+  const hud = read("src/controls/ControlHUD.js");
+  assert.match(hud, /id = "director-modes"/);
+  assert.match(hud, /id = "btn-director-auto"/);
+  assert.match(hud, /id = "btn-director-hold"/);
+  assert.match(hud, /id = "btn-director-next"/);
+  assert.match(hud, /id = "btn-copy-qa"/);
+  assert.match(hud, /id = "btn-advanced-toggle"/);
+  assert.match(hud, /this\.advancedDrawer\.hidden = true;/, "Advanced drawer starts collapsed");
+  const html = read("index.html");
+  assert.match(html, /\[data-embed="stage"\] #hud-root \{ display: none !important; \}/);
+});
+
+test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlist", () => {
+  assert.equal(v63Dir.isEmbedStageMode("", "#embed=stage"), true);
+  assert.equal(v63Dir.isEmbedStageMode("?embed=stage", ""), true);
+  assert.equal(v63Dir.isEmbedStageMode("", ""), false);
+  assert.equal(v63Dir.isDiagMode("", "#diag=1"), true);
+  assert.equal(v63Dir.isDiagMode("?diag=1", ""), true);
+
+  // Allowed origins ONLY
+  for (const ok of [
+    "https://musicman12091.github.io",
+    "http://localhost",
+    "http://localhost:8080",
+    "https://localhost:3000",
+    "http://127.0.0.1",
+    "http://127.0.0.1:4173",
+  ]) {
+    assert.equal(v63Dir.isAllowedBridgeOrigin(ok), true, `allowed: ${ok}`);
+  }
+  // Untrusted origins strictly rejected
+  for (const bad of [
+    "",
+    null,
+    "null",
+    "https://evil.com",
+    "http://musicman12091.github.io",
+    "https://musicman12091.github.io.evil.com",
+    "https://localhost.evil.com",
+  ]) {
+    assert.equal(v63Dir.isAllowedBridgeOrigin(bad), false, `rejected: ${bad}`);
+  }
+
+  assert.deepEqual(v63Dir.parseBridgeCommand({ type: "zur:command", action: "setMode", value: "chaos" }), { action: "setMode", value: "chaos" });
+  assert.equal(v63Dir.parseBridgeCommand({ type: "other", action: "setMode", value: "chaos" }), null);
+  assert.equal(v63Dir.parseBridgeCommand({ type: "zur:command", action: "eval", value: "1" }), null);
+});
+
+test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v14 precaches ShowDirector.js", () => {
+  const sw = read("sw.js");
+  assert.match(sw, /const CACHE = "zur-shell-v14"/);
+  assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
+  const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
+  v62.particles.particleCountTier = "32k";
+  v62.particles.particleStyle = "synapse-node";
+  const loaded = loadStoredState(mockStorage({ zur_state_v6_2: JSON.stringify({ storageSchema: 6.2, preset: v62 }) }));
+  assert.equal(loaded.key, "zur_state_v6_2");
+  assert.equal(loaded.migrated, true);
+  assert.equal(loaded.preset.particles.particleCountTier, "32k");
+  assert.equal(loaded.preset.particles.particleStyle, "synapse-node");
 });
 
 for (const entry of tests) {

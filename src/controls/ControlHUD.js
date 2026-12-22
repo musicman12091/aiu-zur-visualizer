@@ -142,41 +142,114 @@ export class ControlHUD {
     this.body = el("div", "hud-body");
     this.body.id = "hud-body";
 
-    // Capture prompt + status stay outside the tabs.
+    // ---- ZUR v6.3 Stage-First Top Always-Visible Strip (0 scrolling) ----
+    // 1. Show Mode pills: Chill | Club | Chaos | Manual
+    this.directorModeBar = el("div", "director-modes");
+    this.directorModeBar.id = "director-modes";
+    this.directorModeBar.setAttribute("role", "radiogroup");
+    this.directorModeBar.setAttribute("aria-label", "Show Director Mode");
+    this.directorModeButtons = {};
+    for (const [modeId, label] of [["chill", "Chill"], ["club", "Club"], ["chaos", "Chaos"], ["manual", "Manual"]]) {
+      const btn = el("button", "director-mode-btn", label);
+      btn.type = "button";
+      btn.id = `btn-mode-${modeId}`;
+      btn.dataset.directorMode = modeId;
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", modeId === "club" ? "true" : "false");
+      if (modeId === "club") btn.classList.add("is-active");
+      btn.addEventListener("click", () => this.handlers.directorMode?.(modeId));
+      this.directorModeButtons[modeId] = btn;
+      this.directorModeBar.append(btn);
+    }
+    this.body.append(this.directorModeBar);
+
+    // 2. Active Look label + Auto-Director / Hold Look / Next Look / Copy QA JSON
+    this.lookBar = el("div", "director-look-bar");
+    this.lookBar.id = "director-look-bar";
+    this.lookNameEl = el("span", "director-look-name", "Neon Vortex");
+    this.lookNameEl.id = "status-look";
+    this.lookMetaEl = el("span", "director-look-meta", "AUTO · CLUB");
+    this.lookMetaEl.id = "status-look-meta";
+    this.lookBar.append(this.lookNameEl, this.lookMetaEl);
+    this.body.append(this.lookBar);
+
+    this.directorControls = el("div", "director-controls");
+    this.directorControls.id = "director-controls";
+    this.btnDirectorAuto = el("button", "director-ctrl-btn is-active", "Auto-Director");
+    this.btnDirectorAuto.type = "button";
+    this.btnDirectorAuto.id = "btn-director-auto";
+    this.btnDirectorAuto.setAttribute("aria-pressed", "true");
+    this.btnDirectorAuto.addEventListener("click", () => this.handlers.directorToggleAuto?.());
+
+    this.btnDirectorHold = el("button", "director-ctrl-btn", "Hold Look");
+    this.btnDirectorHold.type = "button";
+    this.btnDirectorHold.id = "btn-director-hold";
+    this.btnDirectorHold.setAttribute("aria-pressed", "false");
+    this.btnDirectorHold.addEventListener("click", () => this.handlers.directorHold?.());
+
+    this.btnDirectorNext = el("button", "director-ctrl-btn", "Next Look");
+    this.btnDirectorNext.type = "button";
+    this.btnDirectorNext.id = "btn-director-next";
+    this.btnDirectorNext.addEventListener("click", () => this.handlers.directorNext?.());
+
+    this.btnCopyQa = el("button", "director-ctrl-btn", "Copy QA JSON");
+    this.btnCopyQa.type = "button";
+    this.btnCopyQa.id = "btn-copy-qa";
+    this.btnCopyQa.addEventListener("click", () => this.handlers.copyQaJson?.());
+
+    this.directorControls.append(this.btnDirectorAuto, this.btnDirectorHold, this.btnDirectorNext, this.btnCopyQa);
+    this.body.append(this.directorControls);
+
+    // 3. Compact Audio Quick-Bar (Desktop: Tab, Mic, Test Beat, Stop; Mobile: Mic, Track, Test Beat, Stop)
     this.audioPrompt = el("div", "row audio-prompt is-idle");
     this.audioPrompt.id = "audio-prompt";
     this.audioPrompt.setAttribute("role", "group");
-    this.audioPrompt.setAttribute("aria-label", "Start audio capture");
-    const promptHint = el("p", "audio-prompt-hint", "CAPTURE IDLE — tap to start audio");
-    promptHint.id = "audio-prompt-hint";
-    this.audioPrompt.append(promptHint);
+    this.audioPrompt.setAttribute("aria-label", "Audio Quick-Bar");
     this.btnTabPrompt = this._button("btn-tab-prompt", "Tab capture", () => this.handlers.tab?.());
     this.btnTabPrompt.dataset.desktopOnly = "true";
-    this.btnMicPrompt = this._button("btn-mic-prompt", "Mic / call speaker", () => this.handlers.mic?.());
+    this.btnMicPrompt = this._button("btn-mic-prompt", "Mic", () => this.handlers.mic?.());
+    this.btnTrackQuick = this._button("btn-track-quick", "Audio Track", () => this.trackFile?.click());
+    this.btnTrackQuick.dataset.mobileOnly = "true";
     this.btnOscPrompt = this._button("btn-oscillator-prompt", "Test Beat", () => this.handlers.oscillator?.());
     this.btnOscPrompt.title = TEST_BEAT_LABEL;
+    this.btnStopQuick = this._button("btn-stop-quick", "Stop", () => this.handlers.stop?.());
     this.btnTabPrompt.classList.add("audio-prompt-btn");
     this.btnMicPrompt.classList.add("audio-prompt-btn");
+    this.btnTrackQuick.classList.add("audio-prompt-btn");
     this.btnOscPrompt.classList.add("audio-prompt-btn");
-    this.audioPrompt.append(this.btnTabPrompt, this.btnMicPrompt, this.btnOscPrompt);
+    this.btnStopQuick.classList.add("audio-prompt-stop");
+    this.audioPrompt.append(this.btnTabPrompt, this.btnMicPrompt, this.btnTrackQuick, this.btnOscPrompt, this.btnStopQuick);
     this.body.append(this.audioPrompt);
 
-    // ZUR-GH-012: mic fallback status (shared mode / silent Demo Beat) stays visible outside the tabs.
+    // ZUR-GH-012: mic fallback status (shared mode / silent Demo Beat) stays visible outside the drawer.
     this.micStatus = el("p", "mic-status", "");
     this.micStatus.id = "mic-status";
     this.micStatus.setAttribute("role", "status");
     this.micStatus.hidden = true;
     this.body.append(this.micStatus);
 
-    this.title = el("p", "preset-name", "");
-    this.body.append(this.title);
-
     this.error = el("p", "hud-error");
     this.error.id = "hud-error";
     this.error.setAttribute("role", "status");
     this.body.append(this.error);
 
-    // (a) Quick Presets strip: sticky, horizontally scrollable, one-tap non-locking patches.
+    // ---- Collapsed-by-default "Advanced / Manual Controls" Drawer ----
+    this.advancedToggle = el("button", "hud-advanced-toggle", "▸ Advanced / Manual Controls");
+    this.advancedToggle.type = "button";
+    this.advancedToggle.id = "btn-advanced-toggle";
+    this.advancedToggle.setAttribute("aria-expanded", "false");
+    this.advancedToggle.addEventListener("click", () => this.setAdvancedOpen(this.advancedDrawer.hidden));
+    this.body.append(this.advancedToggle);
+
+    this.advancedDrawer = el("div", "hud-advanced-body");
+    this.advancedDrawer.id = "advanced-drawer";
+    this.advancedDrawer.hidden = true;
+    this.body.append(this.advancedDrawer);
+
+    this.title = el("p", "preset-name", "");
+    this.advancedDrawer.append(this.title);
+
+    // (a) Quick Presets strip inside Advanced drawer.
     this.quickBar = el("div", "hud-tabs hud-quick-presets");
     this.quickBar.id = "hud-quick-presets";
     this.quickBar.setAttribute("role", "toolbar");
@@ -191,7 +264,7 @@ export class ControlHUD {
       this.quickButtons[entry.id] = button;
       this.quickBar.append(button);
     }
-    this.stickyHeader.append(this.quickBar);
+    this.advancedDrawer.append(this.quickBar);
 
     // (b) Engine Selector.
     this.engineBar = el("div", "hud-subpills hud-engines");
@@ -209,22 +282,22 @@ export class ControlHUD {
       this.engineButtons[engine.id] = button;
       this.engineBar.append(button);
     }
-    this.body.append(this.engineBar);
+    this.advancedDrawer.append(this.engineBar);
 
-    // (c) Unlocked deck: every row is built once and always visible.
+    // (c) Unlocked deck: every row is built once inside the Advanced drawer.
     const visual = el("div", "hud-visual");
     visual.id = "hud-visual-controls";
     this.visual = visual;
     this._buildVisualControls();
-    this.body.append(visual);
+    this.advancedDrawer.append(visual);
 
     this.rig = el("div", "hud-rig");
     this.rig.id = "hud-audio-rig";
     this._buildRig();
-    this.body.append(this.rig);
+    this.advancedDrawer.append(this.rig);
 
-    this.hint = el("p", "hint", "H hides the panel. 1 / 2 load Mode A / B. T starts the silent Test Beat (silence + hits). P cycles engines, F cycles flow mode, K cycles kaleidoscope.");
-    this.body.append(this.hint);
+    this.hint = el("p", "hint", "H hides HUD. 1/2 Mode A/B. T Test Beat. N Next Look. P engines, F flow, K kaleido.");
+    this.advancedDrawer.append(this.hint);
     panel.append(this.body);
     this.root.append(panel);
     this.panel = panel;
@@ -548,6 +621,35 @@ export class ControlHUD {
     return !this.panel.classList.contains("is-collapsed") && !this.panel.classList.contains("is-hidden");
   }
 
+  setAdvancedOpen(open) {
+    const isOpen = Boolean(open);
+    this.advancedDrawer.hidden = !isOpen;
+    this.advancedToggle.setAttribute("aria-expanded", String(isOpen));
+    this.advancedToggle.textContent = isOpen ? "▾ Advanced / Manual Controls" : "▸ Advanced / Manual Controls";
+  }
+
+  setDirectorStatus(status) {
+    if (!status) return;
+    for (const [modeId, btn] of Object.entries(this.directorModeButtons || {})) {
+      const active = modeId === status.mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", String(active));
+    }
+    const isAuto = status.mode !== "manual";
+    this.btnDirectorAuto.classList.toggle("is-active", isAuto);
+    this.btnDirectorAuto.setAttribute("aria-pressed", String(isAuto));
+    this.btnDirectorHold.classList.toggle("is-active", Boolean(status.hold));
+    this.btnDirectorHold.setAttribute("aria-pressed", String(Boolean(status.hold)));
+    const lookText = status.activeLookName || "Manual";
+    if (this.lookNameEl.textContent !== lookText) this.lookNameEl.textContent = lookText;
+    const metaText = status.mode === "manual"
+      ? "MANUAL"
+      : status.hold
+        ? `HOLD · ${status.vibe.toUpperCase()}`
+        : `AUTO · ${status.vibe.toUpperCase()}`;
+    if (this.lookMetaEl.textContent !== metaText) this.lookMetaEl.textContent = metaText;
+  }
+
   setHidden(hidden) {
     this.panel.classList.toggle("is-hidden", hidden);
     this.root.classList.toggle("is-hidden", hidden);
@@ -765,7 +867,6 @@ export class ControlHUD {
   syncStatus() {
     const captureIdle = (this.state.status.capture || "idle") === "idle";
     this.audioPrompt.classList.toggle("is-idle", captureIdle);
-    this._setHidden(this.audioPrompt, !captureIdle);
     this._setPill(this.pills.wakeLock, this.state.status.wakeLock, `Wake ${this.state.status.wakeLock}`);
     const capture = this.state.status.capture;
     this._setPill(this.pills.capture, capture, capture === "oscillator" ? "Test Beat" : `Capture ${capture}`);

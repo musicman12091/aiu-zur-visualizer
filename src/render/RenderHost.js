@@ -234,6 +234,8 @@ export class RenderHost {
     this.framesThisSecond = 0;
     this.fpsWindowStart = 0;
     this.displayedFps = 0;
+    this._frameTimesMs = [];
+    this.p95FrameMs = 0;
     this._raf = 0;
     this.particleSystem = null;
     this.spectralCanyon = null;
@@ -344,7 +346,14 @@ export class RenderHost {
     if (this.displayedFps === 0 && deltaSeconds > 0) {
       this.displayedFps = Math.max(1, Math.min(size.fps || 60, Math.round(1 / deltaSeconds)));
     }
-    this.fpsGovernor.injectFrameTime(deltaSeconds * 1000, {
+    const frameMs = deltaSeconds * 1000;
+    this._frameTimesMs.push(frameMs);
+    if (this._frameTimesMs.length > 120) this._frameTimesMs.shift();
+    if (this._frameTimesMs.length >= 5) {
+      const sorted = [...this._frameTimesMs].sort((a, b) => a - b);
+      this.p95FrameMs = Number(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))].toFixed(2));
+    }
+    this.fpsGovernor.injectFrameTime(frameMs, {
       hidden: typeof document !== "undefined" && Boolean(document.hidden),
       nowMs: now,
       particleTier: preset.particles?.particleCountTier ?? "16k",
