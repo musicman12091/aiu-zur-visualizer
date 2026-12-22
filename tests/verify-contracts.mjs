@@ -861,6 +861,7 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   });
   assert.deepEqual([...SCENE_IDS], [
     "particle-swarm-3d", "pulse-field-3d", "megastructure-3d", "spectral-canyon-3d", "aurora-ribbons",
+    "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala",
   ]);
   assert.equal(MEGASTRUCTURE_SCENE_ID, "megastructure-3d");
   assert.equal(SPECTRAL_CANYON_SCENE_ID, "spectral-canyon-3d");
@@ -1089,8 +1090,8 @@ const frag32 = () => stripComments(read("src/shaders/render.frag.glsl"));
 const sim32 = () => stripComments(read("src/shaders/sim.vert.glsl"));
 
 test("ZUR-GH-014 storage key and schema are zur_state_v6_1 / 6.1 (v6.0, v5.3, v5.2, v5.1, v5.0 + v4 keys kept as legacy)", () => {
-  assert.equal(STORAGE_KEY, "zur_state_v6_4");
-  assert.equal(STORAGE_SCHEMA, 6.4);
+  assert.equal(STORAGE_KEY, "zur_state_v6_5");
+  assert.equal(STORAGE_SCHEMA, 6.5);
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v6_0"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_3"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
@@ -1269,7 +1270,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v16"/);
+  assert.match(sw, /const CACHE = "zur-shell-v17"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1914,9 +1915,9 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16"/);
-  assert.equal(STORAGE_KEY, "zur_state_v6_4");
-  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 9), ["zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v17"/);
+  assert.equal(STORAGE_KEY, "zur_state_v6_5");
+  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 10), ["zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
   old.particles = { ...old.particles, particleCountTier: "16k", particleStyle: "orb" };
   const loaded = loadStoredState(mockStorage({ zur_state_v4_0: JSON.stringify({ storageSchema: 4.0, preset: old }) }));
@@ -2158,8 +2159,8 @@ test("ZUR-GH-013 unlocked deck: no HUD tabs, no enforceTabConstraints, every con
 
 test("ZUR-GH-013 Quick Presets strip + Engine Selector: ids, labels, scene routing, never touch particleStyle", () => {
   assert.deepEqual(gh010.QUICK_PRESETS.map((q) => q.label), ["Wormhole", "3D Brain", "Gargantua", "Ferrofluid Rings", "Spiral Galaxy", "Logo Text", "Megastructure", "Spectral Canyon"]);
-  assert.deepEqual(gh010.ENGINES.map((e) => e.label), ["3D Particle Engine", "Megastructure", "Spectral Canyon", "3D Pulse Field", "Aurora Ribbons"]);
-  assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), ["particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d", "aurora-ribbons"]);
+  assert.deepEqual(gh010.ENGINES.map((e) => e.label), ["3D Particle Engine", "Megastructure", "Spectral Canyon", "3D Pulse Field", "Aurora Ribbons", "Polar Waveform Tunnel", "Domain Warp Plasma", "SDF Oscilloscope Mandala"]);
+  assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), ["particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d", "aurora-ribbons", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala"]);
   for (const style of ["crisp-dot", "dart3d", "synapse-node", "star-streak"]) {
     let preset = structuredClone(gh010.STAGE2_DEFAULT_PRESET);
     preset.particles.particleStyle = style;
@@ -2566,7 +2567,7 @@ const gh012App = await import("../src/app/AppState.js");
 const gh012Math = await import("../src/render/particleMath.js");
 
 test("ZUR-GH-013 sceneId is derived from the Engine Selector for every engine", () => {
-  const expected = { particles: "particle-swarm-3d", megastructure: "megastructure-3d", canyon: "spectral-canyon-3d", pulse: "pulse-field-3d", aurora: "aurora-ribbons" };
+  const expected = { particles: "particle-swarm-3d", megastructure: "megastructure-3d", canyon: "spectral-canyon-3d", pulse: "pulse-field-3d", aurora: "aurora-ribbons", "polar-tunnel": "polar-waveform-tunnel", "domain-plasma": "domain-warp-plasma", "sdf-mandala": "sdf-oscilloscope-mandala" };
   assert.deepEqual([...gh012App.ENGINE_IDS], Object.keys(expected));
   for (const [engine, scene] of Object.entries(expected)) {
     assert.equal(gh012App.sceneForEngine(engine), scene, engine);
@@ -2591,8 +2592,8 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
 });
 
 test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 crisp-dot + wormhole, hud deleted", () => {
-  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_4");
-  assert.equal(gh012App.STORAGE_SCHEMA, 6.4);
+  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_5");
+  assert.equal(gh012App.STORAGE_SCHEMA, 6.5);
   assert.ok(gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_3") && gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
   assert.equal(typeof gh012App.upgradeToV60, "function");
   const blood = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2622,7 +2623,7 @@ test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 cri
   assert.equal(kept.preset.particles.formationType, "neural-brain");
   assert.equal(kept.preset.hud, undefined);
   const serialized = JSON.parse(serializeStoredState(kept.preset));
-  assert.equal(serialized.storageSchema, 6.4);
+  assert.equal(serialized.storageSchema, 6.5);
 });
 
 test("ZUR-GH-012 one transform-feedback step per frame: planSimStep, MAX_STEPS_PER_FRAME 1, simSteps stat", () => {
@@ -2754,7 +2755,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v17"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3566,7 +3567,7 @@ test("ZUR v6.2 (9) True Neon hueSectorCount >= 3 (Rec. 709-safe) + N-1 zur_state
 });
 
 
-// ---------------------------------------------------------------- ZUR v6.4 (zur-shell-v16 / zur_state_v6_3)
+// ---------------------------------------------------------------- ZUR v6.5 (zur-shell-v17 / zur_state_v6_3)
 // Scripted Light Show Director, Stage-First HUD, #embed=stage postMessage bridge, #diag=1 QA JSON.
 
 const v63Dir = await import("../src/director/ShowDirector.js");
@@ -3698,9 +3699,9 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
   assert.equal(v63Dir.parseBridgeCommand({ type: "zur:command", action: "eval", value: "1" }), null);
 });
 
-test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v16 precaches ShowDirector.js", () => {
+test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v17 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v16"/);
+  assert.match(sw, /const CACHE = "zur-shell-v17"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3721,8 +3722,8 @@ test("ZUR v6.4 (1) Tab Capture suppressLocalAudio defaults to false, N-1 migrati
   assert.equal(ma.audio.suppressLocalAudio, false);
   assert.equal(mb.audio.suppressLocalAudio, false);
   assert.equal(defP.audio.suppressLocalAudio, false);
-  assert.equal(sk, "zur_state_v6_4");
-  assert.equal(ss, 6.4);
+  assert.equal(sk, "zur_state_v6_5");
+  assert.equal(ss, 6.5);
   assert.ok(lsk.includes("zur_state_v6_3"), "zur_state_v6_3 in LEGACY_STORAGE_KEYS");
   const audioSrc = read("src/audio/AudioEngine.js");
   assert.match(audioSrc, /suppressLocalAudio = false/);
@@ -3767,7 +3768,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v17";/);
 });
 
 
@@ -3868,7 +3869,137 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v16";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v17";/);
+});
+
+
+test("ZUR v6.6 (1) Velocity-PC Low-GPU context { antialias: false, depth: false }, <= 720p Desktop / <= 540p Safe caps, <= 36 raymarch steps", () => {
+  const sh = read("src/render/ShaderHost.js");
+  assert.match(sh, /antialias:\s*false/);
+  assert.match(sh, /depth:\s*false/);
+  assert.match(sh, /alpha:\s*false/);
+  assert.match(sh, /powerPreference:\s*"high-performance"/);
+
+  // Resolution caps: Desktop <= 1280x720, Safe <= 960x540 even on a 4K canvas / High tier
+  const highPreset = structuredClone(MODE_B_PRESET);
+  highPreset.visual.width = 1920;
+  highPreset.visual.height = 1080;
+  highPreset.visual.qualityTier = "high";
+  const desk = resolveRenderSize(highPreset, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "desktop", devicePixelRatio: 2 });
+  assert.ok(desk.width <= 1280 && desk.height <= 720, `Desktop cap: ${desk.width}x${desk.height}`);
+  const safe = resolveRenderSize(highPreset, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "safe", devicePixelRatio: 2 });
+  assert.ok(safe.width <= 960 && safe.height <= 540, `Safe cap: ${safe.width}x${safe.height}`);
+
+  // Raymarch loops capped <= 36 steps with if (d < 0.01) break intact
+  const canyon = read("src/shaders/spectral-canyon.frag.glsl");
+  assert.match(canyon, /for \(int i = 0; i < 36; i\+\+\)/);
+  assert.match(canyon, /if \(d < 0\.01\) \{ hit = true; break; \}/);
+  const core = read("src/shaders/core.frag.glsl");
+  assert.match(core, /for \(int stepIndex = 0; stepIndex < 24; stepIndex\+\+\)/);
+  assert.match(core, /if \(d < 0\.01 \|\| travel > 20\.0\) break;/);
+});
+
+test("ZUR v6.6 (2) Pre-baked 256x256 Noise LUT (TEXTURE4) & zero-GC 512x2 R8 Live Audio Texture (TEXTURE3) with 512/1024/2048 resampling & flat 128 silence", async () => {
+  const vm = await import("../src/render/VelocityMedia.js");
+  const ae = await import("../src/audio/AudioEngine.js");
+  assert.equal(vm.NOISE_LUT_SIZE, 256);
+  assert.equal(vm.AUDIO_TEX_WIDTH, 512);
+  assert.equal(vm.AUDIO_TEX_HEIGHT, 2);
+  assert.equal(vm.AUDIO_TEX_UNIT, 3);
+  assert.equal(vm.NOISE_TEX_UNIT, 4);
+
+  const lut = vm.generateTileableNoiseLut(256);
+  assert.equal(lut.length, 256 * 256 * 4);
+  let minV = 255, maxV = 0;
+  for (let i = 0; i < lut.length; i += 4) {
+    if (lut[i] < minV) minV = lut[i];
+    if (lut[i] > maxV) maxV = lut[i];
+  }
+  assert.ok(maxV - minV > 120, "Noise LUT has full dynamic range");
+
+  const vmSrc = read("src/render/VelocityMedia.js");
+  assert.match(vmSrc, /UNPACK_ALIGNMENT, 1/);
+  assert.match(vmSrc, /gl\.R8/);
+  assert.match(vmSrc, /texSubImage2D/);
+  assert.match(vmSrc, /gl\.REPEAT/);
+
+  // Zero-GC AudioTexturePacker: same Uint8Array(1024) buffer reused across fftSize 512 / 1024 / 2048
+  const packer = new vm.AudioTexturePacker();
+  const bufRef = packer.data;
+  assert.equal(bufRef.length, 1024);
+  for (const fftSize of [512, 1024, 2048]) {
+    const bins = fftSize / 2;
+    const freq = new Uint8Array(bins).map((_, i) => Math.round((i / (bins - 1)) * 255));
+    const wave = new Uint8Array(fftSize).map((_, i) => Math.round(128 + 100 * Math.sin((i / fftSize) * Math.PI * 4)));
+    const out = packer.packBytes(freq, wave, { isSilent: false });
+    assert.strictEqual(out, bufRef, `fftSize ${fftSize} reuses single Uint8Array(1024)`);
+    assert.equal(out[0], 0);
+    assert.equal(out[511], 255);
+    let waveSpread = 0;
+    for (let i = 512; i < 1024; i += 1) waveSpread = Math.max(waveSpread, Math.abs(out[i] - 128));
+    assert.ok(waveSpread >= 90, `fftSize ${fftSize} waveform resampled cleanly`);
+  }
+
+  // Test Beat / synthetic beat: non-flat Row 0/1 during hits, exact 0 / flat 128 in silence troughs
+  const hit = packer.packSyntheticBeat({ active: true, phase: 0.4, bass: 0.9, mid: 0.6, high: 0.4 });
+  assert.ok(hit[4] > 150, "Test Beat hit populates Row 0 FFT");
+  let hitWaveDiff = 0;
+  for (let i = 512; i < 1024; i += 1) hitWaveDiff = Math.max(hitWaveDiff, Math.abs(hit[i] - 128));
+  assert.ok(hitWaveDiff > 50, "Test Beat hit populates non-flat Row 1 waveform");
+
+  const sil = packer.packSyntheticBeat({ active: false, phase: 0.4, bass: 0, mid: 0, high: 0 });
+  for (let i = 0; i < 512; i += 1) assert.equal(sil[i], 0, "Silence Row 0 === 0");
+  for (let i = 512; i < 1024; i += 1) assert.equal(sil[i], 128, "Silence Row 1 === flat 128");
+  assert.equal(ae.getDiagnostics().destinationConnections, 0);
+});
+
+test("ZUR v6.6 (3) 3 new single-pass scenes + ShowDirector 8-scene full arsenal (chaos >= 24, chill >= 10, club >= 12) + N-1 zur_state_v6_4 -> zur_state_v6_5", async () => {
+  const sd = await import("../src/director/ShowDirector.js");
+  const app = await import("../src/app/AppState.js");
+  const all8 = [
+    "particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d",
+    "aurora-ribbons", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala",
+  ];
+  for (const id of ["polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala"]) {
+    const src = read(`src/scenes/${id}.glsl`);
+    assert.match(src, /u_audioTex/, `${id} samples u_audioTex`);
+    assert.match(src, /u_noiseTex/, `${id} samples u_noiseTex`);
+    assert.match(src, /u_viewportXOffset/, `${id} honors u_viewportXOffset`);
+    assert.match(src, /u_viewportYOffset/, `${id} honors u_viewportYOffset`);
+    assert.match(src, /u_cleanGate/, `${id} gates to black in silence`);
+  }
+
+  const chill = sd.looksForVibe("chill");
+  const club = sd.looksForVibe("club");
+  const chaos = sd.looksForVibe("chaos");
+  assert.ok(chill.length >= 10, `chill ${chill.length} >= 10`);
+  assert.ok(club.length >= 12, `club ${club.length} >= 12`);
+  assert.ok(chaos.length >= 24, `chaos ${chaos.length} >= 24`);
+  const chaosScenes = new Set(chaos.map((l) => l.sceneId));
+  for (const s of all8) assert.ok(chaosScenes.has(s), `chaos covers scene ${s}`);
+
+  // Full 2-cycle shuffle bag check: 0 repeats per cycle, 0 seam duplicates
+  let seed = 4242;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const dir = new sd.ShowDirector({ mode: "chaos", rng });
+  const c1 = [dir.activeLook.id];
+  for (let i = 1; i < chaos.length; i += 1) c1.push(dir.nextLook().id);
+  assert.equal(new Set(c1).size, chaos.length, "0 repeats in cycle 1");
+  const c2First = dir.nextLook().id;
+  assert.notEqual(c2First, c1[c1.length - 1], "0 seam duplicate across reshuffle");
+
+  // N-1 migration zur_state_v6_4 -> zur_state_v6_5 + sw.js zur-shell-v17
+  const v64 = structuredClone(app.STAGE2_DEFAULT_PRESET);
+  v64.sceneId = "polar-waveform-tunnel";
+  const loaded = loadStoredState(mockStorage({ zur_state_v6_4: JSON.stringify({ storageSchema: 6.4, preset: v64 }) }));
+  assert.ok(loaded && loaded.migrated === true);
+  assert.equal(loaded.preset.sceneId, "polar-waveform-tunnel");
+  const sw = read("sw.js");
+  assert.match(sw, /const CACHE = "zur-shell-v17";/);
+  assert.match(sw, /VelocityMedia\.js/);
+  assert.match(sw, /polar-waveform-tunnel\.glsl/);
+  assert.match(sw, /domain-warp-plasma\.glsl/);
+  assert.match(sw, /sdf-oscilloscope-mandala\.glsl/);
 });
 
 for (const entry of tests) {

@@ -1,7 +1,7 @@
 import { clamp01, frameCleanGate } from "../audio/FeatureExtractor.js";
 import { universalPalette } from "../controls/palettes.js";
 import {
-  COUNT_TIERS, HUD_DESKTOP_X_OFFSET, PARTICLE_SCENE_IDS, PULSE_SCENE_ID, maxDprForProfile, normalizeParticles,
+  COUNT_TIERS, HUD_DESKTOP_X_OFFSET, PARTICLE_SCENE_IDS, PULSE_SCENE_ID, SINGLE_PASS_SCENE_IDS, maxDprForProfile, normalizeParticles,
   reactivityEmission, resolveFboSize, spectralCentroidFromBands,
 } from "./particleMath.js";
 import { TrailTransitionGuard, transitionSignature } from "./PostProcessPass.js";
@@ -144,9 +144,11 @@ export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "des
   const tier = QUALITY_TIERS.find((item) => item.id === visual.qualityTier) || QUALITY_TIERS[0];
   let targetW = visual.width || tier.width;
   let targetH = visual.height || tier.height;
-  // Cap Mode A / Mode B strictly to 720p max.
-  const isModeAB = tier.id === "safe" || tier.id === "motion";
-  if (isModeAB) {
+  // ZUR v6.6 Velocity-PC internal resolution cap: <= 1280x720 Desktop, <= 960x540 Safe profile (CSS upscales free).
+  if (runtimeProfile === "safe") {
+    targetW = Math.min(targetW, 960);
+    targetH = Math.min(targetH, 540);
+  } else if (runtimeProfile === "desktop" || tier.id === "safe" || tier.id === "motion") {
     targetW = Math.min(targetW, 1280);
     targetH = Math.min(targetH, 720);
   }
@@ -222,6 +224,7 @@ export class RenderHost {
     this.transition = transition;
     this.onFrame = onFrame;
     this.readAudio = readAudio;
+    this.getAnalyser = null;
     this.isHudOpen = isHudOpen;
     this.getRuntimeProfile = getRuntimeProfile || (() => "desktop");
     this.fpsGovernor = new AdaptiveFpsGovernor({ enabled: true, onStepDown: onGovernorStepDown });
@@ -288,6 +291,7 @@ export class RenderHost {
   resolveScene(preset) {
     if (PARTICLE_SCENE_IDS.includes(preset?.sceneId) && this.particleSystem?.ready) return preset.sceneId;
     if (preset?.sceneId === "spectral-canyon-3d" && this.spectralCanyon?.ready) return preset.sceneId;
+    if (SINGLE_PASS_SCENE_IDS.includes(preset?.sceneId) && this.shaderHost?.scenePrograms?.has(preset.sceneId)) return preset.sceneId;
     return "aurora-ribbons";
   }
 
@@ -411,7 +415,16 @@ export class RenderHost {
       isSilent: Boolean(frame.isSilent),
       cleanGate: gate,
       emission,
+      chromaticAberration: visual.chromaticAberration ?? 0.3,
+      kaleidoSegments: preset.particles?.kaleidoSegments ?? 0,
     });
+    const hudOpen = Boolean(this.isHudOpen?.());
+    const targetOffset = viewportOffsetTarget(hudOpen, this.canvas.clientWidth, this.canvas.clientHeight, runtimeProfile);
+    this.viewportXOffset = stepViewportYOffset(this.viewportXOffset, targetOffset.x, deltaSeconds);
+    this.viewportYOffset = stepViewportYOffset(this.viewportYOffset, targetOffset.y, deltaSeconds);
+    this.shaderHost.frame.viewportXOffset = this.viewportXOffset;
+    this.shaderHost.frame.viewportYOffset = this.viewportYOffset;
+
     const scene = this.resolveScene(preset);
     this.trailTransition.observe(
       transitionSignature(preset?.sceneId, preset?.particles?.formationType, preset?.particles?.flowMode),
@@ -421,14 +434,18 @@ export class RenderHost {
       if (PARTICLE_SCENE_IDS.includes(scene) && this.particleSystem) this.particleSystem.resetAuto();
       this.activeScene = scene;
     }
-    // ZUR-GH-014: spectral-canyon-3d / aurora-ribbons pause ParticleSystem3D completely (no sim step, no draw);
-    // pulse-field-3d keeps only the analytic lattice draw (its swarm simulation is paused inside ParticleSystem3D).
     if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
+    if (SINGLE_PASS_SCENE_IDS.includes(scene)) {
+      this.shaderHost.setActiveSceneId(scene);
+      const analyser = this.getAnalyser?.() ?? null;
+      this.shaderHost.updateAudioTexture({
+        analyser,
+        frequencyDb: snapshot?.frequencyDb || null,
+        waveform: snapshot?.waveform || null,
+        isSilent: Boolean(frame.isSilent) || gate <= 0.001,
+      });
+    }
     if (PARTICLE_SCENE_IDS.includes(scene) || scene === "spectral-canyon-3d") {
-      const hudOpen = Boolean(this.isHudOpen?.());
-      const targetOffset = viewportOffsetTarget(hudOpen, this.canvas.clientWidth, this.canvas.clientHeight, runtimeProfile);
-      this.viewportXOffset = stepViewportYOffset(this.viewportXOffset, targetOffset.x, deltaSeconds);
-      this.viewportYOffset = stepViewportYOffset(this.viewportYOffset, targetOffset.y, deltaSeconds);
       if (scene === "spectral-canyon-3d") {
         this.spectralCanyon.render(
           frame, this.shaderHost.palette, this.canvas.width, this.canvas.height, this.viewportYOffset, emission, this.viewportXOffset,

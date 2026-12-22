@@ -103,6 +103,15 @@ export const CURATED_LOOKS = Object.freeze([
     { cameraMode: "orbit-3d", hueShift: -0.10, chromaticAberration: 0.18, godRays: 0.32 },
     { pulseLayout: "geodesic-sphere", colorPalette: "golden-cortex", trailType: "comet", trailLength: 0.14,
       kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "off", particleSize: 0.46, cameraZoom: 1.0 }),
+  look("chill-polar-tunnel", "chill", "Velvet Polar Tunnel", "polar-waveform-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.04, chromaticAberration: 0.18, godRays: 0.25 },
+    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chill-domain-plasma", "chill", "Liquid Nebula Plasma", "domain-warp-plasma",
+    { cameraMode: "orbit-3d", hueShift: -0.06, chromaticAberration: 0.16, godRays: 0.24 },
+    { colorPalette: "golden-cortex", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chill-sdf-mandala", "chill", "Sacred Scope Mandala", "sdf-oscilloscope-mandala",
+    { cameraMode: "orbit-3d", hueShift: 0.10, chromaticAberration: 0.10, godRays: 0.15 },
+    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.10, kaleidoSegments: 8, kaleidoSpin: false, particleSize: 0.40 }),
 
   // ==================== CLUB (12 looks: 20-35s) ====================
   look("club-tunnel", "club", "Neon Vortex", "particle-swarm-3d",
@@ -160,6 +169,15 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "supernova-shell", flowMode: "fish", particleStyle: "star-streak", colorPalette: "crimson-pulse",
       kineticMode: "shock-shatter", trailType: "comet", trailLength: 0.18, kaleidoSegments: 6, kaleidoSpin: true,
       oscillationType: "pulse", oscillationAmount: 0.8, oscillationSpeed: 1.35, particleSize: 0.54, cameraZoom: 1.0 }),
+  look("club-polar-tunnel", "club", "Neon Polar Waveform Tunnel", "polar-waveform-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.12, chromaticAberration: 0.28, godRays: 0.34 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("club-domain-plasma", "club", "Bass-Warp Plasma Surge", "domain-warp-plasma",
+    { cameraMode: "beat-bank", hueShift: -0.10, chromaticAberration: 0.34, godRays: 0.32 },
+    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("club-sdf-mandala", "club", "Laser Oscilloscope Mandala", "sdf-oscilloscope-mandala",
+    { cameraMode: "beat-bank", hueShift: 0.22, chromaticAberration: 0.18, godRays: 0.20 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.12, kaleidoSegments: 8, kaleidoSpin: true, particleSize: 0.46 }),
 
   // ==================== CHAOS (22 looks: 12-22s — FULL ARSENAL) ====================
   look("chaos-wormhole-vortex", "chaos", "Wormhole Hyper-Rift", "particle-swarm-3d",
@@ -263,6 +281,18 @@ export const CURATED_LOOKS = Object.freeze([
   look("chaos-aurora-storm", "chaos", "16x Aurora Plasma Storm", "aurora-ribbons",
     { cameraMode: "beat-bank", hueShift: 0.40, chromaticAberration: 0.44, godRays: 0.46 },
     { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.20, kaleidoSegments: 16, kaleidoSpin: true, particleSize: 0.46 }),
+  look("chaos-polar-hyperdrive", "chaos", "Polar Waveform Hyperdrive", "polar-waveform-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.18, chromaticAberration: 0.42, godRays: 0.38 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.20, kaleidoSegments: 0, particleSize: 0.48 }),
+  look("chaos-polar-crimson", "chaos", "Crimson Polar Vortex", "polar-waveform-tunnel",
+    { cameraMode: "beat-bank", hueShift: 0.0, chromaticAberration: 0.48, godRays: 0.40 },
+    { colorPalette: "crimson-pulse", trailType: "strobe", trailLength: 0.18, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("chaos-plasma-shatter", "chaos", "Chromatic Domain Warp", "domain-warp-plasma",
+    { cameraMode: "beat-bank", hueShift: 0.30, chromaticAberration: 0.55, godRays: 0.42 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.48 }),
+  look("chaos-mandala-16x", "chaos", "16x Hyper Scope Mandala", "sdf-oscilloscope-mandala",
+    { cameraMode: "beat-bank", hueShift: -0.22, chromaticAberration: 0.24, godRays: 0.20 },
+    { colorPalette: "true-neon", trailType: "strobe", trailLength: 0.14, kaleidoSegments: 16, kaleidoSpin: true, particleSize: 0.48 }),
 ]);
 
 export function looksForVibe(vibe) {

@@ -128,14 +128,14 @@ void main() {
   float prevTravel = travel;
   float audio = 0.0;
   bool hit = false;
-  for (int i = 0; i < 88; i++) {
+  for (int i = 0; i < 36; i++) {
     vec3 p = origin + ray * travel;
     float h = canyonHeight(p.x, p.z + zScroll, audio);
     float d = p.y - h;
-    if (d < 0.002) { hit = true; break; }
+    if (d < 0.01) { hit = true; break; }
     if (travel > MAX_TRAVEL) break;
     prevTravel = travel;
-    travel += max(d * 0.38, 0.012 + travel * 0.006);
+    travel += max(d * 0.52, 0.024 + travel * 0.014);
   }
   if (hit) {
     float a = prevTravel;
@@ -143,7 +143,9 @@ void main() {
     for (int j = 0; j < 5; j++) {
       float m = 0.5 * (a + b);
       vec3 p = origin + ray * m;
-      if (p.y - canyonHeight(p.x, p.z + zScroll, audio) < 0.0) b = m; else a = m;
+      float under = step(p.y - canyonHeight(p.x, p.z + zScroll, audio), 0.0);
+      b = mix(b, m, under);
+      a = mix(m, a, under);
     }
     travel = b;
   }

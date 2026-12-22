@@ -734,3 +734,11 @@ export function getDiagnostics() {
     trackCount: capture?.getTracks?.().length ?? 0,
   };
 }
+
+export function getAnalyser() {
+  return analyser;
+}
+
+export function getCurrentMode() {
+  return currentMode;
+}

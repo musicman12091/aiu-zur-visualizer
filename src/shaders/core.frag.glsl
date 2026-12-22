@@ -79,7 +79,8 @@ void main() {
       if (travel > nearBound + 2.7) break;
     }
     distanceToCore = mandelbulbDistance(point);
-    if (distanceToCore < 0.003 || travel > 20.0) break;
+    float d = distanceToCore;
+    if (d < 0.01 || travel > 20.0) break;
     travel += max(distanceToCore * 0.72, 0.008);
   }
   if (travel > 20.0 || distanceToCore > 0.025 || length(point) > 1.5) {

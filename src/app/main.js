@@ -16,6 +16,7 @@ import {
 } from "./AppState.js";
 import { FeatureExtractor, autoGainEnabledFor } from "../audio/FeatureExtractor.js";
 import {
+  getAnalyser,
   getAudioContext,
   getDiagnostics,
   getMicState,
@@ -568,9 +569,24 @@ async function boot() {
     webgl: shaderHost.gl ? "webgl2" : "unavailable",
     capture: "idle",
   });
-  const response = await fetch(new URL("../scenes/aurora-ribbons.glsl", import.meta.url));
-  if (!response.ok) throw new Error("Could not load aurora-ribbons.glsl");
-  shaderHost.setSceneSource(await response.text());
+  const sceneFiles = [
+    ["aurora-ribbons", "../scenes/aurora-ribbons.glsl"],
+    ["polar-waveform-tunnel", "../scenes/polar-waveform-tunnel.glsl"],
+    ["domain-warp-plasma", "../scenes/domain-warp-plasma.glsl"],
+    ["sdf-oscilloscope-mandala", "../scenes/sdf-oscilloscope-mandala.glsl"],
+  ];
+  const fetchedScenes = await Promise.all(
+    sceneFiles.map(async ([id, path]) => {
+      const res = await fetch(new URL(path, import.meta.url));
+      if (!res.ok) throw new Error(`Could not load ${path}`);
+      return [id, await res.text()];
+    }),
+  );
+  for (const [id, src] of fetchedScenes) {
+    if (id === "aurora-ribbons") shaderHost.setSceneSource(src);
+    else shaderHost.registerSceneSource(id, src);
+  }
+  host.getAnalyser = getAnalyser;
   let particleSystem = null;
   if (shaderHost.gl) {
     let sources = null;

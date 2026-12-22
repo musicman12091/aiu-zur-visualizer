@@ -1,3 +1,8 @@
+import {
+  AUDIO_TEX_UNIT, NOISE_TEX_UNIT, AudioTexturePacker,
+  createAudioR8Texture, createNoiseLutTexture, uploadAudioR8Texture,
+} from "./VelocityMedia.js";
+
 const VERTEX_SOURCE = `#version 300 es
 void main() {
   vec2 pos = vec2(
@@ -26,7 +31,14 @@ uniform float u_gain;
 uniform float u_complexity;
 uniform float u_trailHalfLifeMs;
 uniform float u_cameraShake;
+uniform float u_viewportXOffset;
+uniform float u_viewportYOffset;
+uniform float u_cleanGate;
+uniform float u_chromaticAberration;
+uniform float u_kaleidoSegments;
 uniform sampler2D u_history;
+uniform sampler2D u_audioTex;
+uniform sampler2D u_noiseTex;
 out vec4 fragColor;
 `;
 
@@ -112,6 +124,12 @@ export class ShaderHost {
     this.onContextLost = onContextLost;
     this.onContextRestored = onContextRestored;
     this.sceneSource = "";
+    this.sceneSources = new Map();
+    this.scenePrograms = new Map();
+    this.activeSceneId = "aurora-ribbons";
+    this.audioPacker = new AudioTexturePacker();
+    this.audioTexture = null;
+    this.noiseTexture = null;
     this.gl = null;
     this.lost = false;
     this.ready = false;
@@ -139,6 +157,11 @@ export class ShaderHost {
       cameraShake: 0,
       bloom: 0.35,
       emission: 1,
+      viewportXOffset: 0,
+      viewportYOffset: 0,
+      cleanGate: 1,
+      chromaticAberration: 0.3,
+      kaleidoSegments: 0,
     };
     this._onLost = (event) => {
       event.preventDefault();
@@ -150,7 +173,9 @@ export class ShaderHost {
       this.lost = false;
       try {
         this._createContext();
-        if (this.sceneSource) this.setSceneSource(this.sceneSource);
+        for (const [sid, src] of this.sceneSources.entries()) this.registerSceneSource(sid, src);
+        if (this.sceneSource && !this.sceneSources.size) this.setSceneSource(this.sceneSource);
+        this.setActiveSceneId(this.activeSceneId);
         if (this.width && this.height) this.resize(this.width, this.height);
         this.onContextRestored?.();
       } catch (error) {
@@ -187,12 +212,14 @@ export class ShaderHost {
     this.canvas.dataset.webgl = "webgl2";
     this.present = null;
     this.composite = null;
+    this.scenePrograms = new Map();
     this.targets = [];
+    // ZUR v6.6 Velocity-PC: pre-bake 256x256 tileable RGBA8 Noise LUT once on TEXTURE4 + 512x2 R8 audio tex on TEXTURE3
+    this.noiseTexture = createNoiseLutTexture(gl);
+    this.audioTexture = createAudioR8Texture(gl, this.audioPacker.data);
   }
 
-  setSceneSource(source) {
-    this.sceneSource = source;
-    if (!this.gl || this.lost) return;
+  _compileSceneProgram(source) {
     if (!source.includes("vec3 renderScene")) {
       throw new Error("Scene must implement vec3 renderScene(vec2 uv)");
     }
@@ -205,41 +232,93 @@ void main() {
   float decay = pow(0.5, (u_delta * 1000.0) / halfLife);
   vec3 history = texture(u_history, uv).rgb;
   vec3 scene = renderScene(uv + shake);
-  // decay is the previous frame's remaining weight after one half-life step.
-  // mix keeps a static scene at its own brightness while old motion fades.
   vec3 color = mix(scene, history, decay);
   fragColor = vec4(min(color, vec3(1.0)), 1.0);
 }
 `;
     const gl = this.gl;
-    this.composite = link(gl, VERTEX_SOURCE, fragment);
-    this.present = link(gl, VERTEX_SOURCE, PRESENT_SOURCE);
-    this.compositeLoc = {
-      time: gl.getUniformLocation(this.composite, "u_time"),
-      delta: gl.getUniformLocation(this.composite, "u_delta"),
-      resolution: gl.getUniformLocation(this.composite, "u_resolution"),
-      rms: gl.getUniformLocation(this.composite, "u_rms"),
-      sub: gl.getUniformLocation(this.composite, "u_sub"),
-      bass: gl.getUniformLocation(this.composite, "u_bass"),
-      mid: gl.getUniformLocation(this.composite, "u_mid"),
-      high: gl.getUniformLocation(this.composite, "u_high"),
-      onset: gl.getUniformLocation(this.composite, "u_onset"),
-      beat: gl.getUniformLocation(this.composite, "u_beat"),
-      palette: gl.getUniformLocation(this.composite, "u_palette"),
-      gain: gl.getUniformLocation(this.composite, "u_gain"),
-      complexity: gl.getUniformLocation(this.composite, "u_complexity"),
-      trail: gl.getUniformLocation(this.composite, "u_trailHalfLifeMs"),
-      shake: gl.getUniformLocation(this.composite, "u_cameraShake"),
-      history: gl.getUniformLocation(this.composite, "u_history"),
+    const program = link(gl, VERTEX_SOURCE, fragment);
+    const loc = {
+      time: gl.getUniformLocation(program, "u_time"),
+      delta: gl.getUniformLocation(program, "u_delta"),
+      resolution: gl.getUniformLocation(program, "u_resolution"),
+      rms: gl.getUniformLocation(program, "u_rms"),
+      sub: gl.getUniformLocation(program, "u_sub"),
+      bass: gl.getUniformLocation(program, "u_bass"),
+      mid: gl.getUniformLocation(program, "u_mid"),
+      high: gl.getUniformLocation(program, "u_high"),
+      onset: gl.getUniformLocation(program, "u_onset"),
+      beat: gl.getUniformLocation(program, "u_beat"),
+      palette: gl.getUniformLocation(program, "u_palette"),
+      gain: gl.getUniformLocation(program, "u_gain"),
+      complexity: gl.getUniformLocation(program, "u_complexity"),
+      trail: gl.getUniformLocation(program, "u_trailHalfLifeMs"),
+      shake: gl.getUniformLocation(program, "u_cameraShake"),
+      viewportXOffset: gl.getUniformLocation(program, "u_viewportXOffset"),
+      viewportYOffset: gl.getUniformLocation(program, "u_viewportYOffset"),
+      cleanGate: gl.getUniformLocation(program, "u_cleanGate"),
+      chromaticAberration: gl.getUniformLocation(program, "u_chromaticAberration"),
+      kaleidoSegments: gl.getUniformLocation(program, "u_kaleidoSegments"),
+      history: gl.getUniformLocation(program, "u_history"),
+      audioTex: gl.getUniformLocation(program, "u_audioTex"),
+      noiseTex: gl.getUniformLocation(program, "u_noiseTex"),
     };
-    this.presentLoc = {
-      frame: gl.getUniformLocation(this.present, "u_frame"),
-      resolution: gl.getUniformLocation(this.present, "u_resolution"),
-      bloom: gl.getUniformLocation(this.present, "u_bloom"),
-      emission: gl.getUniformLocation(this.present, "u_emission"),
-    };
+    return { program, loc };
+  }
+
+  registerSceneSource(sceneId, source) {
+    this.sceneSources.set(sceneId, source);
+    if (!this.gl || this.lost) return;
+    const entry = this._compileSceneProgram(source);
+    this.scenePrograms.set(sceneId, entry);
+    if (!this.present) {
+      const gl = this.gl;
+      this.present = link(gl, VERTEX_SOURCE, PRESENT_SOURCE);
+      this.presentLoc = {
+        frame: gl.getUniformLocation(this.present, "u_frame"),
+        resolution: gl.getUniformLocation(this.present, "u_resolution"),
+        bloom: gl.getUniformLocation(this.present, "u_bloom"),
+        emission: gl.getUniformLocation(this.present, "u_emission"),
+      };
+    }
+    if (sceneId === this.activeSceneId || !this.composite) {
+      this.composite = entry.program;
+      this.compositeLoc = entry.loc;
+    }
     this.ready = true;
     this.error = "";
+  }
+
+  setActiveSceneId(sceneId) {
+    if (!sceneId) return;
+    this.activeSceneId = sceneId;
+    const entry = this.scenePrograms.get(sceneId) || this.scenePrograms.get("aurora-ribbons");
+    if (entry) {
+      this.composite = entry.program;
+      this.compositeLoc = entry.loc;
+    }
+  }
+
+  updateAudioTexture({ analyser = null, frequencyDb = null, waveform = null, isSilent = false, syntheticBeat = null } = {}) {
+    if (isSilent) {
+      this.audioPacker.fillSilence();
+    } else if (analyser) {
+      this.audioPacker.packFromAnalyser(analyser, { isSilent: false });
+    } else if (frequencyDb && waveform) {
+      this.audioPacker.packFloatSnapshot(frequencyDb, waveform, { isSilent: false });
+    } else if (syntheticBeat) {
+      this.audioPacker.packSyntheticBeat(syntheticBeat);
+    } else {
+      this.audioPacker.fillSilence();
+    }
+    if (this.gl && !this.lost && this.audioTexture) {
+      uploadAudioR8Texture(this.gl, this.audioTexture, this.audioPacker.data);
+    }
+  }
+
+  setSceneSource(source) {
+    this.sceneSource = source;
+    this.registerSceneSource("aurora-ribbons", source);
   }
 
   resize(width, height) {
@@ -300,9 +379,24 @@ void main() {
     gl.uniform1f(loc.complexity, frame.complexity);
     gl.uniform1f(loc.trail, frame.trailHalfLifeMs);
     gl.uniform1f(loc.shake, frame.cameraShake);
+    if (loc.viewportXOffset) gl.uniform1f(loc.viewportXOffset, frame.viewportXOffset || 0);
+    if (loc.viewportYOffset) gl.uniform1f(loc.viewportYOffset, frame.viewportYOffset || 0);
+    if (loc.cleanGate) gl.uniform1f(loc.cleanGate, Number.isFinite(frame.cleanGate) ? frame.cleanGate : 1);
+    if (loc.chromaticAberration) gl.uniform1f(loc.chromaticAberration, frame.chromaticAberration ?? 0.3);
+    if (loc.kaleidoSegments) gl.uniform1f(loc.kaleidoSegments, frame.kaleidoSegments ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, read.texture);
     gl.uniform1i(loc.history, 0);
+    if (this.audioTexture && loc.audioTex) {
+      gl.activeTexture(gl.TEXTURE0 + AUDIO_TEX_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, this.audioTexture);
+      gl.uniform1i(loc.audioTex, AUDIO_TEX_UNIT);
+    }
+    if (this.noiseTexture && loc.noiseTex) {
+      gl.activeTexture(gl.TEXTURE0 + NOISE_TEX_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, this.noiseTexture);
+      gl.uniform1i(loc.noiseTex, NOISE_TEX_UNIT);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -311,7 +405,7 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, write.texture);
     gl.uniform1i(this.presentLoc.frame, 0);
     gl.uniform2f(this.presentLoc.resolution, this.width, this.height);
-    gl.uniform1f(this.presentLoc.bloom, frame.bloom);
+    gl.uniform1f(this.presentLoc.bloom, this.activeSceneId === "sdf-oscilloscope-mandala" ? 0.0 : frame.bloom);
     gl.uniform1f(this.presentLoc.emission, Number.isFinite(frame.emission) ? frame.emission : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.index = 1 - this.index;
