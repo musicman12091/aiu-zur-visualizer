@@ -241,7 +241,6 @@ export class RenderHost {
     this.p95FrameMs = 0;
     this._raf = 0;
     this.particleSystem = null;
-    this.spectralCanyon = null;
     this.waveformTunnel = null;
     this.particleError = "";
     this.activeScene = "";
@@ -258,15 +257,6 @@ export class RenderHost {
           this.particleSystem.init();
         } catch (error) {
           this.particleError = error?.message || String(error);
-        }
-      }
-      if (this.spectralCanyon) {
-        try {
-          this.spectralCanyon.gl = this.shaderHost.gl;
-          this.spectralCanyon.init();
-          this.spectralCanyon.resize(this.shaderHost.width, this.shaderHost.height);
-        } catch {
-          this.spectralCanyon.ready = false;
         }
       }
       if (this.waveformTunnel) {
@@ -289,13 +279,6 @@ export class RenderHost {
     }
   }
 
-  setSpectralCanyon(scenePlugin) {
-    this.spectralCanyon = scenePlugin;
-    if (scenePlugin && this.shaderHost.width) {
-      scenePlugin.resize(this.shaderHost.width, this.shaderHost.height);
-    }
-  }
-
   setWaveformTunnel(scenePlugin) {
     this.waveformTunnel = scenePlugin;
     if (scenePlugin && this.shaderHost.width) {
@@ -303,13 +286,13 @@ export class RenderHost {
     }
   }
 
-  /** Scene actually drawn this frame: particles when requested and ready, else aurora. */
+  /** Scene actually drawn this frame: requested ready scene, falling back to waveform-ribbon-tunnel / polar-waveform-tunnel. */
   resolveScene(preset) {
     if (PARTICLE_SCENE_IDS.includes(preset?.sceneId) && this.particleSystem?.ready) return preset.sceneId;
-    if (preset?.sceneId === "spectral-canyon-3d" && this.spectralCanyon?.ready) return preset.sceneId;
     if (preset?.sceneId === "waveform-ribbon-tunnel" && this.waveformTunnel?.ready) return preset.sceneId;
     if (SINGLE_PASS_SCENE_IDS.includes(preset?.sceneId) && this.shaderHost?.scenePrograms?.has(preset.sceneId)) return preset.sceneId;
-    return "aurora-ribbons";
+    if (this.waveformTunnel?.ready) return "waveform-ribbon-tunnel";
+    return "polar-waveform-tunnel";
   }
 
   applySize() {
@@ -319,7 +302,6 @@ export class RenderHost {
     });
     this.shaderHost.resize(size.width, size.height);
     this.particleSystem?.resize(size.width, size.height);
-    this.spectralCanyon?.resize(size.width, size.height);
     return size;
   }
 
@@ -350,8 +332,7 @@ export class RenderHost {
     if (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height) {
       this.shaderHost.resize(size.width, size.height);
       this.particleSystem?.resize(size.width, size.height);
-      this.spectralCanyon?.resize(size.width, size.height);
-    }
+      }
     let deltaSeconds;
     if (this.lastStamp !== 0) {
       const elapsed = now - this.lastStamp;
@@ -476,12 +457,8 @@ export class RenderHost {
         hueShift: visual.hueShift || 0,
         gain: visual.gain ?? 1,
       });
-    } else if (PARTICLE_SCENE_IDS.includes(scene) || scene === "spectral-canyon-3d") {
-      if (scene === "spectral-canyon-3d") {
-        this.spectralCanyon.render(
-          frame, this.shaderHost.palette, this.canvas.width, this.canvas.height, this.viewportYOffset, emission, this.viewportXOffset,
-        );
-      } else {
+    } else if (PARTICLE_SCENE_IDS.includes(scene)) {
+      {
         const particles = preset.particles || this._defaultParticles || (this._defaultParticles = normalizeParticles(null));
         this.particleSystem.render(
           this.shaderHost.frame,

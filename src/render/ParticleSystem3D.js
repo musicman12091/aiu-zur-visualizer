@@ -51,7 +51,6 @@ export const SHADER_FILES = Object.freeze({
   trailFrag: "trail.frag.glsl",
   kaleidoFrag: "kaleido.frag.glsl",
   coreFrag: "core.frag.glsl",
-  canyonFrag: "spectral-canyon.frag.glsl",
 });
 
 /** Fetches every Stage 2 shader next to src/shaders/. */

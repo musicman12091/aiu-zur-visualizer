@@ -50,7 +50,7 @@ export function autopilotPreset(preset, phaseIndex) {
   particles.kaleidoSegments = KALEIDO_BY_PHASE[phaseIndex % KALEIDO_BY_PHASE.length];
   particles.colorPalette = AUTOPILOT_PALETTES[phaseIndex % AUTOPILOT_PALETTES.length];
   next.particles = particles;
-  if (["spectral-canyon-3d", "aurora-ribbons"].includes(next.sceneId)) {
+  if (["polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala"].includes(next.sceneId)) {
     next.visual = { ...next.visual, paletteId: NEON_PALETTE_IDS[phaseIndex % NEON_PALETTE_IDS.length] };
   }
   return next;

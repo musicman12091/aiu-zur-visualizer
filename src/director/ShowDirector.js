@@ -64,17 +64,11 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "wormhole", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 0.9, particleSize: 0.44, cameraZoom: 1.0 }),
-  look("chill-canyon", "chill", "Midnight Spectral Canyon", "spectral-canyon-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.06, chromaticAberration: 0.18, godRays: 0.35 },
-    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
   look("chill-galaxy", "chill", "Living Spiral Halo", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: -0.05, chromaticAberration: 0.20, godRays: 0.38 },
     { formationType: "living-galaxy", flowMode: "fluid", particleStyle: "crisp-dot", colorPalette: "golden-cortex",
       kineticMode: "off", trailType: "comet", trailLength: 0.16, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 0.85, particleSize: 0.46, cameraZoom: 1.05 }),
-  look("chill-aurora", "chill", "Velvet Aurora Ribbons", "aurora-ribbons",
-    { cameraMode: "orbit-3d", hueShift: 0.0, chromaticAberration: 0.15, godRays: 0.30 },
-    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.40 }),
   look("chill-pulse-clouds", "chill", "Band Clouds Horizon", "pulse-field-3d",
     { cameraMode: "orbit-3d", hueShift: 0.08, chromaticAberration: 0.16, godRays: 0.28 },
     { pulseLayout: "band-clouds", colorPalette: "true-neon", trailType: "comet", trailLength: 0.14,
@@ -147,9 +141,6 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "polygon-rings", flowMode: "murmuration", particleStyle: "dart3d", colorPalette: "full-spectrum",
       kineticMode: "ribbon-curtain", trailType: "ribbon", trailLength: 0.30, kaleidoSegments: 8, kaleidoSpin: true,
       oscillationType: "helix", oscillationAmount: 0.65, oscillationSpeed: 1.25, particleSize: 0.52, cameraZoom: 1.0 }),
-  look("club-canyon-rush", "club", "Spectral Canyon Rush", "spectral-canyon-3d",
-    { cameraMode: "tunnel-fly", hueShift: -0.14, chromaticAberration: 0.30, godRays: 0.42 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 4, kaleidoSpin: true, particleSize: 0.48 }),
   look("club-pulse-grid", "club", "Club Wave Grid", "pulse-field-3d",
     { cameraMode: "beat-bank", hueShift: 0.06, chromaticAberration: 0.28, godRays: 0.36 },
     { pulseLayout: "wave-grid", colorPalette: "true-neon", trailType: "electric", trailLength: 0.16,
@@ -164,9 +155,6 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "living-galaxy", flowMode: "fluid", particleStyle: "star-streak", colorPalette: "true-neon",
       kineticMode: "ribbon-curtain", trailType: "ribbon", trailLength: 0.28, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "wave", oscillationAmount: 0.55, oscillationSpeed: 1.1, particleSize: 0.48, cameraZoom: 1.05 }),
-  look("club-aurora-surge", "club", "Electric Aurora Surge", "aurora-ribbons",
-    { cameraMode: "beat-bank", hueShift: 0.24, chromaticAberration: 0.26, godRays: 0.38 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 4, kaleidoSpin: true, particleSize: 0.46 }),
   look("club-supernova-pulse", "club", "Supernova Bass Shell", "particle-swarm-3d",
     { cameraMode: "beat-bank", hueShift: -0.06, chromaticAberration: 0.32, godRays: 0.40 },
     { formationType: "supernova-shell", flowMode: "fish", particleStyle: "star-streak", colorPalette: "crimson-pulse",
@@ -266,12 +254,6 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "fractal-core", flowMode: "physarum", particleStyle: "dart3d", colorPalette: "crimson-pulse",
       kineticMode: "accretion-warp", trailType: "strobe", trailLength: 0.18, kaleidoSegments: 8, kaleidoSpin: true,
       oscillationType: "off", particleSize: 0.50, cameraZoom: 1.0 }),
-  look("chaos-canyon-neon", "chaos", "Neon Canyon Overdrive", "spectral-canyon-3d",
-    { cameraMode: "tunnel-fly", hueShift: 0.16, chromaticAberration: 0.46, godRays: 0.50 },
-    { colorPalette: "true-neon", trailType: "electric", trailLength: 0.18, kaleidoSegments: 8, kaleidoSpin: true, particleSize: 0.48 }),
-  look("chaos-canyon-crimson", "chaos", "Crimson Spectral Rift", "spectral-canyon-3d",
-    { cameraMode: "beat-bank", hueShift: -0.06, chromaticAberration: 0.50, godRays: 0.48 },
-    { colorPalette: "crimson-pulse", trailType: "strobe", trailLength: 0.18, kaleidoSegments: 4, kaleidoSpin: true, particleSize: 0.48 }),
   look("chaos-laser-grid", "chaos", "Laser Wave Grid", "pulse-field-3d",
     { cameraMode: "beat-bank", hueShift: 0.35, chromaticAberration: 0.42, godRays: 0.40 },
     { pulseLayout: "wave-grid", colorPalette: "true-neon", trailType: "electric", trailLength: 0.18,
@@ -284,9 +266,6 @@ export const CURATED_LOOKS = Object.freeze([
     { cameraMode: "tunnel-fly", hueShift: 0.26, chromaticAberration: 0.42, godRays: 0.42 },
     { pulseLayout: "band-clouds", colorPalette: "golden-cortex", trailType: "ribbon", trailLength: 0.32,
       kaleidoSegments: 4, kaleidoSpin: true, oscillationType: "wave", particleSize: 0.50, cameraZoom: 1.0 }),
-  look("chaos-aurora-storm", "chaos", "16x Aurora Plasma Storm", "aurora-ribbons",
-    { cameraMode: "beat-bank", hueShift: 0.40, chromaticAberration: 0.44, godRays: 0.46 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.20, kaleidoSegments: 16, kaleidoSpin: true, particleSize: 0.46 }),
   look("chaos-polar-hyperdrive", "chaos", "Polar Waveform Hyperdrive", "polar-waveform-tunnel",
     { cameraMode: "tunnel-fly", hueShift: 0.18, chromaticAberration: 0.42, godRays: 0.38 },
     { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.20, kaleidoSegments: 0, particleSize: 0.48 }),
@@ -353,7 +332,7 @@ export function applyVisitVariation(baseLook, visitIndex = 0, rng = Math.random)
   const nextHue = Number(Math.max(-0.5, Math.min(0.5, baseHue + hueOffset)).toFixed(2));
 
   const nextVisual = { ...(baseLook.visual || {}), hueShift: nextHue };
-  if (baseLook.sceneId !== "aurora-ribbons") {
+  {
     const curCamIdx = SAFE_CAMERA_VARIATIONS.indexOf(nextVisual.cameraMode || "orbit-3d");
     const camOffset = 1 + (visitIndex % (SAFE_CAMERA_VARIATIONS.length - 1));
     nextVisual.cameraMode = SAFE_CAMERA_VARIATIONS[(Math.max(0, curCamIdx) + camOffset) % SAFE_CAMERA_VARIATIONS.length];

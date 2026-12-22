@@ -5,19 +5,17 @@
  */
 
 export const PARTICLE_SCENE_ID = "particle-swarm-3d";
-export const AURORA_SCENE_ID = "aurora-ribbons";
 export const PULSE_SCENE_ID = "pulse-field-3d";
 export const MEGASTRUCTURE_SCENE_ID = "megastructure-3d";
-export const SPECTRAL_CANYON_SCENE_ID = "spectral-canyon-3d";
 export const POLAR_TUNNEL_SCENE_ID = "polar-waveform-tunnel";
 export const DOMAIN_PLASMA_SCENE_ID = "domain-warp-plasma";
 export const SDF_MANDALA_SCENE_ID = "sdf-oscilloscope-mandala";
 export const RIBBON_TUNNEL_SCENE_ID = "waveform-ribbon-tunnel";
 export const SINGLE_PASS_SCENE_IDS = Object.freeze([
-  AURORA_SCENE_ID, POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID,
+  POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID,
 ]);
 export const SCENE_IDS = Object.freeze([
-  PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID, SPECTRAL_CANYON_SCENE_ID, AURORA_SCENE_ID,
+  PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID,
   POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID, RIBBON_TUNNEL_SCENE_ID,
 ]);
 /** Scenes drawn by the transform-feedback ParticleSystem3D. */
@@ -600,8 +598,6 @@ const SCENE_SHORT = {
   [PARTICLE_SCENE_ID]: "particles",
   [PULSE_SCENE_ID]: "pulse",
   [MEGASTRUCTURE_SCENE_ID]: "mega",
-  [SPECTRAL_CANYON_SCENE_ID]: "canyon",
-  [AURORA_SCENE_ID]: "aurora",
   [POLAR_TUNNEL_SCENE_ID]: "polar",
   [DOMAIN_PLASMA_SCENE_ID]: "plasma",
   [SDF_MANDALA_SCENE_ID]: "mandala",
@@ -651,11 +647,10 @@ export function decodePresetParam(value) {
     if (raw == null) continue;
     matched = true;
     if (key === "scene") {
-      if (raw === "aurora") result.sceneId = AURORA_SCENE_ID;
+      if (raw === "aurora" || raw === "canyon") result.sceneId = RIBBON_TUNNEL_SCENE_ID;
       else if (raw === "particles") result.sceneId = PARTICLE_SCENE_ID;
       else if (raw === "pulse") result.sceneId = PULSE_SCENE_ID;
       else if (raw === "mega") result.sceneId = MEGASTRUCTURE_SCENE_ID;
-      else if (raw === "canyon") result.sceneId = SPECTRAL_CANYON_SCENE_ID;
       else if (raw === "polar") result.sceneId = POLAR_TUNNEL_SCENE_ID;
       else if (raw === "plasma") result.sceneId = DOMAIN_PLASMA_SCENE_ID;
       else if (raw === "mandala") result.sceneId = SDF_MANDALA_SCENE_ID;

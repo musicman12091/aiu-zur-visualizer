@@ -7,8 +7,6 @@ import {
   LOGO_TEXT_PRESETS,
   MEGASTRUCTURE_SCENE_ID,
   PULSE_SCENE_ID,
-  SPECTRAL_CANYON_SCENE_ID,
-  AURORA_SCENE_ID,
   DOMAIN_PLASMA_SCENE_ID,
   POLAR_TUNNEL_SCENE_ID,
   RIBBON_TUNNEL_SCENE_ID,
@@ -46,7 +44,7 @@ const BAND_KEYS = ["sub", "bass", "lowMid", "highMid", "treble"];
 /** Illustrative Preset Schema v1 object from the blueprint. */
 export const BLUEPRINT_EXAMPLE_PRESET = {
   schemaVersion: 1,
-  sceneId: "aurora-ribbons",
+  sceneId: RIBBON_TUNNEL_SCENE_ID,
   sceneVersion: 1,
   audio: {
     inputMode: "tab-capture",
@@ -80,7 +78,7 @@ export const BLUEPRINT_EXAMPLE_PRESET = {
 /** Mode A — PC static silent monitor. Tier 1, 1280×720 @ 30 fps, complexity 0.35. */
 export const MODE_A_PRESET = {
   schemaVersion: 1,
-  sceneId: "aurora-ribbons",
+  sceneId: RIBBON_TUNNEL_SCENE_ID,
   sceneVersion: 1,
   name: "Mode A — PC Silent Monitor",
   audio: {
@@ -122,7 +120,7 @@ export const MODE_A_PRESET = {
 /** Mode B — Galaxy A57 call-speaker. Tier 2, 1280×720 @ 60 fps, pre-amp 10×. */
 export const MODE_B_PRESET = {
   schemaVersion: 1,
-  sceneId: "aurora-ribbons",
+  sceneId: RIBBON_TUNNEL_SCENE_ID,
   sceneVersion: 1,
   name: "Mode B — A57 Call Speaker",
   audio: {
@@ -181,9 +179,7 @@ const STAGE2_BASE_PRESET = {
 export const ENGINES = Object.freeze([
   Object.freeze({ id: "particles", sceneId: PARTICLE_SCENE_ID, label: "3D Particle Engine" }),
   Object.freeze({ id: "megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, label: "Megastructure" }),
-  Object.freeze({ id: "canyon", sceneId: SPECTRAL_CANYON_SCENE_ID, label: "Spectral Canyon" }),
   Object.freeze({ id: "pulse", sceneId: PULSE_SCENE_ID, label: "3D Pulse Field" }),
-  Object.freeze({ id: "aurora", sceneId: AURORA_SCENE_ID, label: "Aurora Ribbons" }),
   Object.freeze({ id: "polar-tunnel", sceneId: POLAR_TUNNEL_SCENE_ID, label: "Polar Waveform Tunnel" }),
   Object.freeze({ id: "domain-plasma", sceneId: DOMAIN_PLASMA_SCENE_ID, label: "Domain Warp Plasma" }),
   Object.freeze({ id: "sdf-mandala", sceneId: SDF_MANDALA_SCENE_ID, label: "SDF Oscilloscope Mandala" }),
@@ -209,7 +205,7 @@ export const QUICK_PRESETS = Object.freeze([
   Object.freeze({ id: "galaxy", label: "Spiral Galaxy", sceneId: PARTICLE_SCENE_ID, particles: Object.freeze({ formationType: "living-galaxy", oscillationType: "off" }) }),
   Object.freeze({ id: "logo", label: "Logo Text", sceneId: PARTICLE_SCENE_ID, particles: Object.freeze({ formationType: "logo-attractor", kineticMode: "off" }) }),
   Object.freeze({ id: "megastructure", label: "Megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, particles: Object.freeze({ formationType: "fractal-core" }) }),
-  Object.freeze({ id: "canyon", label: "Spectral Canyon", sceneId: SPECTRAL_CANYON_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "ribbon-tunnel", label: "Ribbon Tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, particles: Object.freeze({}) }),
 ]);
 export const QUICK_PRESET_IDS = Object.freeze(QUICK_PRESETS.map((entry) => entry.id));
 
@@ -369,15 +365,15 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_6";
-export const STORAGE_SCHEMA = 6.6;
+export const STORAGE_KEY = "zur_state_v6_7";
+export const STORAGE_SCHEMA = 6.7;
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */
@@ -484,11 +480,17 @@ export function migrateStoredPayload(raw) {
   // Blood detection runs on the raw save, before normalizeParticles() maps blood-drop / splatter-run away.
   const blood = schema < V60_STORAGE_SCHEMA && isLegacyBloodPreset(sourcePreset);
   delete sourcePreset.hud;
+  // ZUR v6.8 (N-1 -> N): remap removed D-tier scenes (aurora-ribbons, spectral-canyon-3d) to waveform-ribbon-tunnel.
+  let remappedRemovedScene = false;
+  if (sourcePreset.sceneId === "aurora-ribbons" || sourcePreset.sceneId === "spectral-canyon-3d") {
+    sourcePreset.sceneId = RIBBON_TUNNEL_SCENE_ID;
+    remappedRemovedScene = true;
+  }
   if (isObject(sourcePreset.particles)) sourcePreset.particles = normalizeParticles(sourcePreset.particles);
   const checked = validatePreset(sourcePreset);
   if (!checked.ok) return null;
   let preset = checked.preset;
-  let migrated = false;
+  let migrated = remappedRemovedScene;
   let forcedNeon = false;
   const isCopper = checked.preset.visual.paletteId === "copper-teal";
   if (schema < 3.2 || (schema < STORAGE_SCHEMA && isCopper)) {

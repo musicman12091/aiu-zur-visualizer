@@ -4,7 +4,7 @@ export class TransitionController {
     mode = "timer-then-onset",
     minimumDwellSeconds = 45,
     blendSeconds = 2,
-    sceneId = "aurora-ribbons",
+    sceneId = "waveform-ribbon-tunnel",
     onsetThreshold = 0.65,
   } = {}) {
     this.mode = mode;

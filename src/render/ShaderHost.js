@@ -126,7 +126,7 @@ export class ShaderHost {
     this.sceneSource = "";
     this.sceneSources = new Map();
     this.scenePrograms = new Map();
-    this.activeSceneId = "aurora-ribbons";
+    this.activeSceneId = "polar-waveform-tunnel";
     this.audioPacker = new AudioTexturePacker();
     this.audioTexture = null;
     this.noiseTexture = null;
@@ -292,7 +292,7 @@ void main() {
   setActiveSceneId(sceneId) {
     if (!sceneId) return;
     this.activeSceneId = sceneId;
-    const entry = this.scenePrograms.get(sceneId) || this.scenePrograms.get("aurora-ribbons");
+    const entry = this.scenePrograms.get(sceneId) || this.scenePrograms.get("polar-waveform-tunnel") || this.scenePrograms.values().next().value;
     if (entry) {
       this.composite = entry.program;
       this.compositeLoc = entry.loc;
@@ -318,7 +318,7 @@ void main() {
 
   setSceneSource(source) {
     this.sceneSource = source;
-    this.registerSceneSource("aurora-ribbons", source);
+    this.registerSceneSource("polar-waveform-tunnel", source);
   }
 
   resize(width, height) {

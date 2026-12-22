@@ -39,7 +39,6 @@ import {
   MAX_STEPS_PER_FRAME,
   PARTICLE_SCENE_ID,
   MEGASTRUCTURE_SCENE_ID,
-  SPECTRAL_CANYON_SCENE_ID,
   SCENE_IDS,
   SHOCK_EMPTY_BIRTH,
   SHOCK_SLOTS,
@@ -141,7 +140,6 @@ test("stage 1 file map exists", () => {
     "src/render/TransitionController.js",
     "src/controls/ControlHUD.js",
     "src/controls/palettes.js",
-    "src/scenes/aurora-ribbons.glsl",
     "tests/verify-contracts.mjs",
     "icons/icon-192.png",
     "icons/icon-512.png",
@@ -160,7 +158,7 @@ test("service worker caches the app shell", () => {
   const source = read("sw.js");
   assert.match(source, /addEventListener\("install"/);
   assert.match(source, /addEventListener\("fetch"/);
-  assert.match(source, /aurora-ribbons\.glsl/);
+  assert.match(source, /WaveformRibbonTunnel\.js/);
 });
 
 test("wake lock is requested and reacquired on visibility", () => {
@@ -205,16 +203,6 @@ test("capture starts are synchronous and never reach destination", () => {
   assert.match(code, /getVideoTracks\(\)\.forEach\(\(track\) => track\.stop\(\)\)/);
 });
 
-test("aurora scene implements only renderScene", () => {
-  const scene = read("src/scenes/aurora-ribbons.glsl");
-  assert.match(scene, /vec3\s+renderScene\s*\(\s*vec2\s+uv\s*\)/);
-  assert.doesNotMatch(scene, /void\s+main\s*\(/);
-  assert.doesNotMatch(scene, /#version/);
-  assert.doesNotMatch(scene, /gl_FragColor/);
-  assert.match(scene, /u_bass/);
-  assert.match(scene, /u_mid/);
-  assert.match(scene, /u_high/);
-});
 
 test("clamp01 rejects non-finite values", () => {
   assert.equal(clamp01(Number.NaN), 0);
@@ -508,9 +496,8 @@ test("stage 2 file map exists and Stage 1 aurora scene is preserved", () => {
     "src/shaders/kaleido.frag.glsl",
     "src/shaders/trail.frag.glsl",
     "tests/smoke-stage2.mjs",
-    "src/scenes/aurora-ribbons.glsl",
   ]) assert.ok(existsSync(file), file);
-  assert.match(read("src/app/main.js"), /aurora-ribbons\.glsl/);
+  assert.match(read("src/app/main.js"), /WaveformRibbonTunnel\.js/);
 });
 
 test("integrateFrozenDrag matches the exact solution of dv/dt = F - k v", () => {
@@ -750,7 +737,7 @@ test("Stage 2 preset schema, Mode A/B scene retention and ?preset= URL state", (
   assert.equal(validatePreset(STAGE2_DEFAULT_PRESET).ok, true);
   assert.equal(STAGE2_DEFAULT_PRESET.sceneId, PARTICLE_SCENE_ID);
   assert.equal(validatePreset(MODE_A_PRESET).ok, true);
-  assert.equal(MODE_A_PRESET.sceneId, "aurora-ribbons");
+  assert.equal(MODE_A_PRESET.sceneId, "waveform-ribbon-tunnel");
   const bad = JSON.parse(JSON.stringify(STAGE2_DEFAULT_PRESET));
   bad.particles.kaleidoSegments = 5;
   assert.equal(validatePreset(bad).ok, false);
@@ -768,7 +755,7 @@ test("Stage 2 preset schema, Mode A/B scene retention and ?preset= URL state", (
   assert.equal(decoded.sceneId, PARTICLE_SCENE_ID);
   assert.deepEqual(normalizeParticles(decoded.particles), { ...DEFAULT_PARTICLES, ...particles });
   assert.equal(decodePresetParam("gas").particles.flowMode, "gas");
-  assert.equal(decodePresetParam("scene:aurora").sceneId, "aurora-ribbons");
+  assert.equal(decodePresetParam("scene:aurora").sceneId, "waveform-ribbon-tunnel");
   assert.equal(decodePresetParam("<script>"), null);
   assert.equal(normalizeParticles({ particleSize: 99, kaleidoSegments: 7 }).particleSize, 4);
   assert.equal(normalizeParticles({ kaleidoSegments: 7 }).kaleidoSegments, 0);
@@ -787,7 +774,7 @@ test("HUD exposes Stage 2 controls and the service worker caches Stage 2 assets"
   for (const file of ["sim.vert.glsl", "render.vert.glsl", "render.frag.glsl", "post.vert.glsl", "kaleido.frag.glsl", "ParticleSystem3D.js"]) {
     assert.match(sw, new RegExp(file.replace(".", "\\.")), file);
   }
-  assert.match(sw, /aurora-ribbons\.glsl/);
+  assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
 test("shockwave ring buffer starts empty: no origin shockwaves at startup (Copilot review #1)", () => {
@@ -832,7 +819,7 @@ test("unsupported scene IDs are rejected and cannot flip the scene through ?pres
   assert.equal(decoded.sceneId, undefined);
   const reloaded = { ...MODE_A_PRESET, particles: { ...STAGE2_DEFAULT_PRESET.particles, ...decoded.particles } };
   if (decoded.sceneId) reloaded.sceneId = decoded.sceneId;
-  assert.equal(reloaded.sceneId, "aurora-ribbons");
+  assert.equal(reloaded.sceneId, "waveform-ribbon-tunnel");
   // Unknown scene tokens in the URL are ignored.
   assert.equal(decodePresetParam("scene:evil_flow:gas").sceneId, undefined);
 });
@@ -860,11 +847,10 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
     reactivityMode: "true-gate",
   });
   assert.deepEqual([...SCENE_IDS], [
-    "particle-swarm-3d", "pulse-field-3d", "megastructure-3d", "spectral-canyon-3d", "aurora-ribbons",
+    "particle-swarm-3d", "pulse-field-3d", "megastructure-3d",
     "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala", "waveform-ribbon-tunnel",
   ]);
   assert.equal(MEGASTRUCTURE_SCENE_ID, "megastructure-3d");
-  assert.equal(SPECTRAL_CANYON_SCENE_ID, "spectral-canyon-3d");
   assert.ok(SCENE_IDS.includes("pulse-field-3d") && PULSE_SCENE_ID === "pulse-field-3d");
   assert.deepEqual([...PALETTE_IDS].sort(), ["biolum-ocean", "copper-teal", "cyber-laser", "emerald-matrix", "neon-tunnel", "solar-plasma"]);
   assert.equal(PALETTE_IDS[0], "neon-tunnel");
@@ -1090,8 +1076,8 @@ const frag32 = () => stripComments(read("src/shaders/render.frag.glsl"));
 const sim32 = () => stripComments(read("src/shaders/sim.vert.glsl"));
 
 test("ZUR-GH-014 storage key and schema are zur_state_v6_1 / 6.1 (v6.0, v5.3, v5.2, v5.1, v5.0 + v4 keys kept as legacy)", () => {
-  assert.equal(STORAGE_KEY, "zur_state_v6_6");
-  assert.equal(STORAGE_SCHEMA, 6.6);
+  assert.equal(STORAGE_KEY, "zur_state_v6_7");
+  assert.equal(STORAGE_SCHEMA, 6.7);
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v6_0"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_3"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
@@ -1270,11 +1256,11 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v18"/);
+  assert.match(sw, /const CACHE = "zur-shell-v19"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
-  for (const file of ["render.frag.glsl", "render.vert.glsl", "sim.vert.glsl", "kaleido.frag.glsl", "core.frag.glsl", "spectral-canyon.frag.glsl"]) {
+  for (const file of ["render.frag.glsl", "render.vert.glsl", "sim.vert.glsl", "kaleido.frag.glsl", "core.frag.glsl"]) {
     assert.ok(sw.includes(file), file);
   }
 });
@@ -1423,19 +1409,6 @@ test("Spectral spectrum row uses live bins and five-band smooth fallback", () =>
   assert.ok(live[100 * 4] > live[0]);
 });
 
-test("Spectral canyon implements ScenePlugin lifecycle and one-row texture updates", () => {
-  const plugin = read("src/render/SpectralCanyon3D.js");
-  const host = read("src/render/RenderHost.js");
-  for (const method of ["init()", "resize(width, height)", "render(frame, palette", "dispose()"]) {
-    assert.ok(plugin.includes(method), method);
-  }
-  assert.match(plugin, /texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA8, 128, 64/);
-  assert.match(plugin, /texSubImage2D\(gl\.TEXTURE_2D, 0, 0, this\.rowIndex, 128, 1/);
-  assert.match(plugin, /getSpectrumRow128\(frame\)/);
-  assert.match(host, /this\.spectralCanyon\.render/);
-  assert.match(host, /scene === "spectral-canyon-3d"/);
-  assert.match(read("src/shaders/spectral-canyon.frag.glsl"), /u_viewportYOffset/);
-});
 
 test("Kaleidoscope post effects use at most nine non-nested scene samples", () => {
   const shader = stripComments(read("src/shaders/kaleido.frag.glsl"));
@@ -1496,17 +1469,15 @@ test("HUD exposes the VJ Autopilot pill and custom logo text", () => {
 test("Scene IDs and app wiring include both Stage 4 render paths", () => {
   const host = read("src/render/RenderHost.js");
   const main = read("src/app/main.js");
-  assert.match(host, /preset\?\.sceneId === "spectral-canyon-3d"/);
   assert.match(host, /viewportYOffsetTarget\(hudOpen/);
-  assert.match(main, /new SpectralCanyon3D/);
   assert.match(main, /new ParticleSystem3D/);
 });
 
 test("Service worker caches the Stage 4 JavaScript and shaders", () => {
   const sw = read("sw.js");
   for (const path of [
-    "src/app/VJAutopilot.js", "src/render/SpectralCanyon3D.js", "src/render/LogoAttractor.js",
-    "src/shaders/core.frag.glsl", "src/shaders/spectral-canyon.frag.glsl",
+    "src/app/VJAutopilot.js", "src/render/LogoAttractor.js",
+    "src/shaders/core.frag.glsl",
   ]) assert.ok(sw.includes(path), path);
   assert.match(sw, /networkFirst/);
 });
@@ -1517,22 +1488,7 @@ test("Service worker treats navigations and directory URLs as network-first", ()
   assert.match(sw, /pathname\.endsWith\("\/"\)/);
 });
 
-test("Spectral canyon lifts terrain upward with the portrait HUD offset", () => {
-  const frag = read("src/shaders/spectral-canyon.frag.glsl");
-  assert.match(frag, /uv\.y -= 0\.5 \* u_viewportYOffset;/);
-  assert.doesNotMatch(frag, /uv\.y \+= 0\.5 \* u_viewportYOffset;/);
-});
 
-test("ZUR-GH-007 spectral canyon raycasts a synthwave floor + twin walls (no broken pitch/UV math)", () => {
-  const frag = stripComments(read("src/shaders/spectral-canyon.frag.glsl"));
-  assert.doesNotMatch(frag, /mat2\(cos\(pitch\)/);
-  assert.doesNotMatch(frag, /uv\.y > 0\.65/);
-  assert.match(frag, /const float HORIZON_UV = 0\.62/);
-  assert.match(frag, /float wallMask\(float x\)/);
-  assert.match(frag, /smoothstep\(CANYON_HALF_WIDTH, CANYON_HALF_WIDTH \+ WALL_RAMP, abs\(x\)\)/);
-  assert.match(frag, /wall \* \(WALL_HEIGHT/);
-  assert.match(frag, /for \(int j = 0; j < 5; j\+\+\)/); // bisection refine of the height-field hit
-});
 
 test("Logo attractor spreads a small active prefix across the full glyph height", async () => {
   const { sampleLogoTargets } = await import("../src/render/LogoAttractor.js");
@@ -1552,30 +1508,7 @@ test("Stage 4 docs record the new scene, post effects, autopilot, and migration"
   assert.match(state, /zur_state_v[45]_0/);
 });
 
-test("Spectral canyon draws neon wireframe ridges with an idle baseline wave", () => {
-  const frag = read("src/shaders/spectral-canyon.frag.glsl");
-  const plugin = read("src/render/SpectralCanyon3D.js");
-  assert.match(frag, /u_silent/);
-  assert.match(frag, /float gridLine\(float coord, float footprint\)/);
-  assert.match(frag, /GRID_SPACING = 0\.5/);
-  assert.match(frag, /idleWave/);
-  assert.match(plugin, /idleSpectrumRow128/);
-  assert.match(plugin, /u_silent/);
-  assert.match(plugin, /frame\.isSilent/);
-});
 
-test("HUD hides 3D swarm on spectral-canyon and prompts Mic/oscillator while CAPTURE IDLE", () => {
-  const hud = read("src/controls/ControlHUD.js");
-  const html = read("index.html");
-  assert.match(read("src/app/AppState.js"), /id: "canyon", sceneId: SPECTRAL_CANYON_SCENE_ID/);
-  assert.doesNotMatch(hud, /this\.visual\.hidden = /, "ZUR-GH-013: the unlocked deck never hides the visual controls");
-  assert.match(hud, /audio-prompt/);
-  assert.match(hud, /btn-mic-prompt/);
-  assert.match(hud, /btn-oscillator-prompt/);
-  assert.match(hud, /captureIdle/);
-  assert.match(html, /audio-prompt-pulse/);
-  assert.match(hud, /is-idle/);
-});
 
 test("Smoke asserts spatial contrast for spectral-canyon and megastructure", () => {
   const smoke = read("tests/smoke-stage3.2.mjs");
@@ -1723,43 +1656,7 @@ test("ZUR-GH-007 HUD places the Logo / Attractor Text selector directly under Fo
   assert.match(read("src/controls/hudTabs.js"), /\["logoText", "Logo Text"\]/);
 });
 
-test("ZUR-GH-007 canyon scrolls z at u_time * 2.5 with waterfall + multi-band ridges", () => {
-  const frag = stripComments(read("src/shaders/spectral-canyon.frag.glsl"));
-  const plugin = read("src/render/SpectralCanyon3D.js");
-  assert.match(frag, /const float SCROLL_SPEED = 2\.5;/);
-  assert.match(frag, /float zScroll = u_time \* SCROLL_SPEED;/);
-  assert.match(frag, /uniform float u_bands\[5\];/);
-  assert.match(frag, /float bandHeight\(float x\)/);
-  assert.match(frag, /texture\(u_waterfallTex,/);
-  assert.match(frag, /sin\(x \* 2\.4/); // x-frequency ridges
-  assert.match(plugin, /bands: gl\.getUniformLocation\(this\.program, "u_bands"\)/);
-  assert.match(plugin, /gl\.uniform1fv\(this\.locations\.bands, this\.bands\)/);
-  assert.match(plugin, /frame\.sub, frame\.bass, frame\.lowMid, frame\.highMid, frame\.treble/);
-});
 
-test("ZUR-GH-007 canyon colours come only from u_palette with a luma cap (zero white blowouts)", () => {
-  const frag = stripComments(read("src/shaders/spectral-canyon.frag.glsl"));
-  assert.doesNotMatch(frag, /vec3\(1\.0\)/);
-  assert.doesNotMatch(frag, /max\(neon, vec3\(/);
-  assert.doesNotMatch(frag, /vec3 sky = vec3\(0\./);
-  assert.match(frag, /const float LUMA_CAP = 0\.86;/);
-  assert.match(frag, /vec3 guardNeon\(vec3 c\)/);
-  assert.equal((frag.match(/fragColor = vec4\(linearToSRGB\(guardNeon\(/g) || []).length, 2);
-  for (const i of [0, 1, 2, 3, 4]) assert.ok(frag.includes(`u_palette[${i}]`), `u_palette[${i}]`);
-  // JS mirror of guardNeon over every palette stop at 2x overdrive: luma never exceeds the cap
-  const srgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
-  for (const id of PALETTE_IDS) {
-    for (const stop of PALETTES[id]) {
-      let c = stop.map((v) => v * 2);
-      const m = Math.min(...c);
-      c = c.map((v) => v - m * 0.35);
-      const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-      c = c.map((v) => Math.min(1, v * Math.min(1, 0.86 / Math.max(l, 1e-4))));
-      const out = c.map(srgb);
-      assert.ok(Math.min(...out) < 0.97, `${id} stop blew out to white ${out}`);
-    }
-  }
-});
 
 test("ZUR-GH-007 headless smoke covers 16 mirrors, 90-degree fractal-core, logo readability and canyon grid", () => {
   const smoke = read("tests/smoke-zur-gh-007.mjs");
@@ -1915,9 +1812,9 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v18"/);
-  assert.equal(STORAGE_KEY, "zur_state_v6_6");
-  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 11), ["zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v19"/);
+  assert.equal(STORAGE_KEY, "zur_state_v6_7");
+  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 12), ["zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
   old.particles = { ...old.particles, particleCountTier: "16k", particleStyle: "orb" };
   const loaded = loadStoredState(mockStorage({ zur_state_v4_0: JSON.stringify({ storageSchema: 4.0, preset: old }) }));
@@ -2158,9 +2055,9 @@ test("ZUR-GH-013 unlocked deck: no HUD tabs, no enforceTabConstraints, every con
 });
 
 test("ZUR-GH-013 Quick Presets strip + Engine Selector: ids, labels, scene routing, never touch particleStyle", () => {
-  assert.deepEqual(gh010.QUICK_PRESETS.map((q) => q.label), ["Wormhole", "3D Brain", "Gargantua", "Ferrofluid Rings", "Spiral Galaxy", "Logo Text", "Megastructure", "Spectral Canyon"]);
-  assert.deepEqual(gh010.ENGINES.map((e) => e.label), ["3D Particle Engine", "Megastructure", "Spectral Canyon", "3D Pulse Field", "Aurora Ribbons", "Polar Waveform Tunnel", "Domain Warp Plasma", "SDF Oscilloscope Mandala", "Waveform Ribbon Tunnel"]);
-  assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), ["particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d", "aurora-ribbons", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala", "waveform-ribbon-tunnel"]);
+  assert.deepEqual(gh010.QUICK_PRESETS.map((q) => q.label), ["Wormhole", "3D Brain", "Gargantua", "Ferrofluid Rings", "Spiral Galaxy", "Logo Text", "Megastructure", "Ribbon Tunnel"]);
+  assert.deepEqual(gh010.ENGINES.map((e) => e.label), ["3D Particle Engine", "Megastructure", "3D Pulse Field", "Polar Waveform Tunnel", "Domain Warp Plasma", "SDF Oscilloscope Mandala", "Waveform Ribbon Tunnel"]);
+  assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), ["particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala", "waveform-ribbon-tunnel"]);
   for (const style of ["crisp-dot", "dart3d", "synapse-node", "star-streak"]) {
     let preset = structuredClone(gh010.STAGE2_DEFAULT_PRESET);
     preset.particles.particleStyle = style;
@@ -2177,7 +2074,7 @@ test("ZUR-GH-013 Quick Presets strip + Engine Selector: ids, labels, scene routi
   }
   assert.equal(gh010.applyQuickPreset(gh010.STAGE2_DEFAULT_PRESET, "brain").particles.formationType, "neural-brain");
   assert.equal(gh010.applyQuickPreset(gh010.STAGE2_DEFAULT_PRESET, "ferrofluid").particles.formationType, "harmonic-ferrofluid");
-  assert.equal(gh010.applyQuickPreset(gh010.STAGE2_DEFAULT_PRESET, "canyon").sceneId, "spectral-canyon-3d");
+  assert.equal(gh010.applyQuickPreset(gh010.STAGE2_DEFAULT_PRESET, "ribbon-tunnel").sceneId, "waveform-ribbon-tunnel");
   for (const q of gh010.QUICK_PRESETS) assert.equal("particleStyle" in (q.particles || {}), false, `${q.id} has no style override`);
   const hud = read("src/controls/ControlHUD.js");
   assert.match(hud, /this\.quickBar\.id = "hud-quick-presets"/);
@@ -2567,7 +2464,7 @@ const gh012App = await import("../src/app/AppState.js");
 const gh012Math = await import("../src/render/particleMath.js");
 
 test("ZUR-GH-013 sceneId is derived from the Engine Selector for every engine", () => {
-  const expected = { particles: "particle-swarm-3d", megastructure: "megastructure-3d", canyon: "spectral-canyon-3d", pulse: "pulse-field-3d", aurora: "aurora-ribbons", "polar-tunnel": "polar-waveform-tunnel", "domain-plasma": "domain-warp-plasma", "sdf-mandala": "sdf-oscilloscope-mandala", "ribbon-tunnel": "waveform-ribbon-tunnel" };
+  const expected = { particles: "particle-swarm-3d", megastructure: "megastructure-3d", pulse: "pulse-field-3d", "polar-tunnel": "polar-waveform-tunnel", "domain-plasma": "domain-warp-plasma", "sdf-mandala": "sdf-oscilloscope-mandala", "ribbon-tunnel": "waveform-ribbon-tunnel" };
   assert.deepEqual([...gh012App.ENGINE_IDS], Object.keys(expected));
   for (const [engine, scene] of Object.entries(expected)) {
     assert.equal(gh012App.sceneForEngine(engine), scene, engine);
@@ -2592,8 +2489,8 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
 });
 
 test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 crisp-dot + wormhole, hud deleted", () => {
-  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_6");
-  assert.equal(gh012App.STORAGE_SCHEMA, 6.6);
+  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_7");
+  assert.equal(gh012App.STORAGE_SCHEMA, 6.7);
   assert.ok(gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_3") && gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
   assert.equal(typeof gh012App.upgradeToV60, "function");
   const blood = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2623,7 +2520,7 @@ test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 cri
   assert.equal(kept.preset.particles.formationType, "neural-brain");
   assert.equal(kept.preset.hud, undefined);
   const serialized = JSON.parse(serializeStoredState(kept.preset));
-  assert.equal(serialized.storageSchema, 6.6);
+  assert.equal(serialized.storageSchema, 6.7);
 });
 
 test("ZUR-GH-012 one transform-feedback step per frame: planSimStep, MAX_STEPS_PER_FRAME 1, simSteps stat", () => {
@@ -2729,9 +2626,6 @@ test("ZUR-GH-012 megastructure swarm r >= 0.62 at 0.35x alpha; canyon sky/floor 
   assert.match(gh012.sim(), /const float MEGA_SWARM_INNER_R = 0\.62;/);
   assert.match(gh012.frag(), /const float MEGA_SWARM_ALPHA = 0\.35;/);
   assert.match(gh012.frag(), /u_megastructure == 1/);
-  const canyon = stripComments(read("src/shaders/spectral-canyon.frag.glsl"));
-  assert.match(canyon, /const float OBSIDIAN = 0\.03;/);
-  assert.match(canyon, /min\(col, vec3\(OBSIDIAN_LIN\)\)/);
   const ps = read("src/render/ParticleSystem3D.js");
   assert.match(ps, /coreEye/);
   assert.match(ps, /u_megastructure/);
@@ -2755,7 +2649,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v18"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v19"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -2794,7 +2688,6 @@ test("ZUR-GH-013 reactivityMode true-gate (default) / ember-floor 0.06 / ambient
   assert.equal(pm009.reactivityEmission("ambient-vj", 0), 1);
   assert.match(gh013.vert(), /float emissionFor\(float cleanGate\)/);
   assert.match(stripComments(read("src/shaders/core.frag.glsl")), /alpha \*= clamp\(u_emission, 0\.0, 1\.0\);/);
-  assert.match(stripComments(read("src/shaders/spectral-canyon.frag.glsl")), /guardNeon\(color\) \* u_emission/);
   assert.match(read("src/render/ShaderHost.js"), /vec3 linear = \(color \+ blur \* u_bloom\) \* u_emission;/);
   assert.match(read("src/render/RenderHost.js"), /reactivityEmission\(/);
   assert.match(read("src/render/ParticleSystem3D.js"), /gl\.uniform1f\(L\.u_cleanGate, gate\)/);
@@ -3491,7 +3384,6 @@ test("ZUR v6.2 (7) Desktop/Mobile/Safe X+Y viewport offset synced across ALL sha
     "src/shaders/render.vert.glsl",
     "src/shaders/kaleido.frag.glsl",
     "src/shaders/core.frag.glsl",
-    "src/shaders/spectral-canyon.frag.glsl",
   ]) {
     const src = read(file);
     assert.match(src, /uniform float u_viewportXOffset;/, `${file} declares u_viewportXOffset`);
@@ -3567,7 +3459,7 @@ test("ZUR v6.2 (9) True Neon hueSectorCount >= 3 (Rec. 709-safe) + N-1 zur_state
 });
 
 
-// ---------------------------------------------------------------- ZUR v6.5 (zur-shell-v18 / zur_state_v6_3)
+// ---------------------------------------------------------------- ZUR v6.5 (zur-shell-v19 / zur_state_v6_3)
 // Scripted Light Show Director, Stage-First HUD, #embed=stage postMessage bridge, #diag=1 QA JSON.
 
 const v63Dir = await import("../src/director/ShowDirector.js");
@@ -3699,9 +3591,9 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
   assert.equal(v63Dir.parseBridgeCommand({ type: "zur:command", action: "eval", value: "1" }), null);
 });
 
-test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v18 precaches ShowDirector.js", () => {
+test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v18"/);
+  assert.match(sw, /const CACHE = "zur-shell-v19"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3722,8 +3614,8 @@ test("ZUR v6.4 (1) Tab Capture suppressLocalAudio defaults to false, N-1 migrati
   assert.equal(ma.audio.suppressLocalAudio, false);
   assert.equal(mb.audio.suppressLocalAudio, false);
   assert.equal(defP.audio.suppressLocalAudio, false);
-  assert.equal(sk, "zur_state_v6_6");
-  assert.equal(ss, 6.6);
+  assert.equal(sk, "zur_state_v6_7");
+  assert.equal(ss, 6.7);
   assert.ok(lsk.includes("zur_state_v6_3"), "zur_state_v6_3 in LEGACY_STORAGE_KEYS");
   const audioSrc = read("src/audio/AudioEngine.js");
   assert.match(audioSrc, /suppressLocalAudio = false/);
@@ -3768,7 +3660,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v18";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v19";/);
 });
 
 
@@ -3783,7 +3675,7 @@ test("ZUR v6.5 (1) ShowDirector Full-Arsenal Deck: chaos >= 20, chill >= 8, club
 
   // Chaos covers ALL 5 sceneIds and ALL 3 pulse layouts
   const chaosScenes = new Set(chaos.map((l) => l.sceneId));
-  for (const s of ["particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d", "aurora-ribbons"]) {
+  for (const s of ["particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel"]) {
     assert.ok(chaosScenes.has(s), `chaos covers scene ${s}`);
   }
   const chaosPulseLayouts = new Set(chaos.filter((l) => l.sceneId === "pulse-field-3d").map((l) => l.particles?.pulseLayout));
@@ -3869,7 +3761,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v18";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v19";/);
 });
 
 
@@ -3891,9 +3783,6 @@ test("ZUR v6.6 (1) Velocity-PC Low-GPU context { antialias: false, depth: false 
   assert.ok(safe.width <= 960 && safe.height <= 540, `Safe cap: ${safe.width}x${safe.height}`);
 
   // Raymarch loops capped <= 36 steps with if (d < 0.01) break intact
-  const canyon = read("src/shaders/spectral-canyon.frag.glsl");
-  assert.match(canyon, /for \(int i = 0; i < 36; i\+\+\)/);
-  assert.match(canyon, /if \(d < 0\.01\) \{ hit = true; break; \}/);
   const core = read("src/shaders/core.frag.glsl");
   assert.match(core, /for \(int stepIndex = 0; stepIndex < 24; stepIndex\+\+\)/);
   assert.match(core, /if \(d < 0\.01 \|\| travel > 20\.0\) break;/);
@@ -3957,8 +3846,8 @@ test("ZUR v6.6 (3) 3 new single-pass scenes + ShowDirector 8-scene full arsenal 
   const sd = await import("../src/director/ShowDirector.js");
   const app = await import("../src/app/AppState.js");
   const all8 = [
-    "particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d", "pulse-field-3d",
-    "aurora-ribbons", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala",
+    "particle-swarm-3d", "megastructure-3d", "pulse-field-3d",
+    "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala", "waveform-ribbon-tunnel",
   ];
   for (const id of ["polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala"]) {
     const src = read(`src/scenes/${id}.glsl`);
@@ -3988,14 +3877,14 @@ test("ZUR v6.6 (3) 3 new single-pass scenes + ShowDirector 8-scene full arsenal 
   const c2First = dir.nextLook().id;
   assert.notEqual(c2First, c1[c1.length - 1], "0 seam duplicate across reshuffle");
 
-  // N-1 migration zur_state_v6_4 -> zur_state_v6_5 + sw.js zur-shell-v18
+  // N-1 migration zur_state_v6_4 -> zur_state_v6_5 + sw.js zur-shell-v19
   const v64 = structuredClone(app.STAGE2_DEFAULT_PRESET);
   v64.sceneId = "polar-waveform-tunnel";
   const loaded = loadStoredState(mockStorage({ zur_state_v6_4: JSON.stringify({ storageSchema: 6.4, preset: v64 }) }));
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "polar-waveform-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v18";/);
+  assert.match(sw, /const CACHE = "zur-shell-v19";/);
   assert.match(sw, /VelocityMedia\.js/);
   assert.match(sw, /polar-waveform-tunnel\.glsl/);
   assert.match(sw, /domain-warp-plasma\.glsl/);
@@ -4008,8 +3897,8 @@ test("ZUR v6.7 (1) Flagship waveform-ribbon-tunnel: 72-ring buffer, 256 segments
   const vm = await import("../src/render/VelocityMedia.js");
   assert.equal(wt.RING_COUNT, 72);
   assert.equal(wt.RING_SEGMENTS, 256);
-  assert.equal(wt.RIBBON_MIN_THICKNESS, 0.008);
-  assert.equal(wt.RIBBON_MAX_THICKNESS, 0.025);
+  assert.equal(wt.RIBBON_MIN_THICKNESS, 0.0045);
+  assert.equal(wt.RIBBON_MAX_THICKNESS, 0.007);
   assert.equal(wt.SILHOUETTE_HEX, "#03020A");
 
   const ringBuf = new wt.RibbonRingBuffer();
@@ -4021,7 +3910,7 @@ test("ZUR v6.7 (1) Flagship waveform-ribbon-tunnel: 72-ring buffer, 256 segments
   const slot = ringBuf.pushFrame(hitData, { bass: 0.85, mid: 0.65, onset: 0.7, emission: 1, cleanGate: 1 });
   const base = slot * ringBuf.stride;
   assert.equal(ringBuf.radii[base + 256], ringBuf.radii[base], "seamless polar wrap r(0) === r(2pi)");
-  assert.ok(ringBuf.thickness[slot] >= 0.008 - 1e-6 && ringBuf.thickness[slot] <= 0.025 + 1e-6, `dynamic thickness ${ringBuf.thickness[slot]} in [0.008, 0.025]`);
+  assert.ok(ringBuf.thickness[slot] >= 0.004 - 1e-6 && ringBuf.thickness[slot] <= 0.007 + 1e-6, `dynamic thickness ${ringBuf.thickness[slot]} in [0.004, 0.007]`);
   assert.ok(wt.RibbonRingBuffer.scaleForAge(1) > wt.RibbonRingBuffer.scaleForAge(0) * 5, "exponential outward ring scaling");
 
   // True Gate silence decays ring energies cleanly to 0
@@ -4036,11 +3925,11 @@ test("ZUR v6.7 (1) Flagship waveform-ribbon-tunnel: 72-ring buffer, 256 segments
   const src = read("src/render/WaveformRibbonTunnel.js");
   assert.match(src, /gl\.TRIANGLE_STRIP/, "draws with TRIANGLE_STRIP");
   assert.doesNotMatch(src, /gl\.LINE_STRIP/, "NEVER uses GL_LINE_STRIP");
-  assert.match(src, /exp\(-d \* 4\.0\)/, "exponential perpendicular glow exp(-abs(v_across) * 4.0)");
+  assert.match(src, /pow\(max\(0\.0, 1\.0 - d\), 3\.5\)/, "tight ribbed contour core pow(..., 3.5)");
   assert.match(src, /for \(let ageIndex = this\.buffer\.ringCount - 1; ageIndex >= 0; ageIndex -= 1\)/, "Painter's Algorithm back-to-front");
 });
 
-test("ZUR v6.7 (2) ShowDirector 9-scene arsenal (all 6 centerpiece scenes + 3 v6.6 scenes kept), 0 bag/seam repeats, N-1 zur_state_v6_5 -> zur_state_v6_6 & sw.js zur-shell-v18", async () => {
+test("ZUR v6.7 (2) ShowDirector 9-scene arsenal (all 6 centerpiece scenes + 3 v6.6 scenes kept), 0 bag/seam repeats, N-1 zur_state_v6_5 -> zur_state_v6_6 & sw.js zur-shell-v19", async () => {
   const sd = await import("../src/director/ShowDirector.js");
   const app = await import("../src/app/AppState.js");
   const chill = sd.looksForVibe("chill");
@@ -4051,8 +3940,8 @@ test("ZUR v6.7 (2) ShowDirector 9-scene arsenal (all 6 centerpiece scenes + 3 v6
   assert.ok(chaos.length >= 20, `chaos ${chaos.length} >= 20`);
 
   const all9 = [
-    "waveform-ribbon-tunnel", "particle-swarm-3d", "megastructure-3d", "spectral-canyon-3d",
-    "pulse-field-3d", "aurora-ribbons", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala",
+    "waveform-ribbon-tunnel", "particle-swarm-3d", "megastructure-3d",
+    "pulse-field-3d", "polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala",
   ];
   const chaosScenes = new Set(chaos.map((l) => l.sceneId));
   for (const s of all9) assert.ok(chaosScenes.has(s), `chaos covers scene ${s}`);
@@ -4068,15 +3957,80 @@ test("ZUR v6.7 (2) ShowDirector 9-scene arsenal (all 6 centerpiece scenes + 3 v6
   assert.equal(new Set(c1).size, chaos.length, "0 repeats in full chaos bag");
   assert.notEqual(dir.nextLook().id, c1[c1.length - 1], "0 seam duplicate across reshuffle");
 
-  // N-1 migration zur_state_v6_5 -> zur_state_v6_6 + sw.js zur-shell-v18
+  // N-1 migration zur_state_v6_5 -> zur_state_v6_6 + sw.js zur-shell-v19
   const v65 = structuredClone(app.STAGE2_DEFAULT_PRESET);
   v65.sceneId = "waveform-ribbon-tunnel";
   const loaded = loadStoredState(mockStorage({ zur_state_v6_5: JSON.stringify({ storageSchema: 6.5, preset: v65 }) }));
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v18";/);
+  assert.match(sw, /const CACHE = "zur-shell-v19";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
+});
+
+
+test("ZUR v6.8 (1) Sculpted WaveformRibbonTunnel: high-contrast ridge extrusion (maxRadius/minRadius >= 1.8), thin contour crest (0.004..0.007), exp(age*2.45) spacing, tight core pow(..., 3.5) & 3D drift", async () => {
+  const wt = await import("../src/render/WaveformRibbonTunnel.js");
+  const vm = await import("../src/render/VelocityMedia.js");
+  assert.equal(wt.RING_SCALE_K, 2.45, "exponential outward spacing k = 2.45");
+  assert.ok(wt.RIBBON_MIN_THICKNESS >= 0.004 && wt.RIBBON_MAX_THICKNESS <= 0.007, "thin contour halfWidth in [0.004, 0.007]");
+
+  // Synthetic musical frame (kick + mid + high) must produce tall jagged ridges, NOT a smooth bullseye circle
+  const packer = new vm.AudioTexturePacker();
+  packer.packSyntheticBeat({ active: true, phase: 1.35, bass: 0.92, mid: 0.78, high: 0.65 });
+  const ringBuf = new wt.RibbonRingBuffer();
+  const slot = ringBuf.pushFrame(packer.data, { bass: 0.92, mid: 0.78, onset: 0.85, emission: 1.0, cleanGate: 1.0 });
+  const base = slot * ringBuf.stride;
+  let minR = Infinity;
+  let maxR = -Infinity;
+  for (let i = 0; i < ringBuf.segments; i += 1) {
+    const r = ringBuf.radii[base + i];
+    if (r < minR) minR = r;
+    if (r > maxR) maxR = r;
+  }
+  const contrast = maxR / Math.max(minR, 1e-6);
+  assert.ok(contrast >= 1.8, `Expected ridge contrast maxRadius/minRadius >= 1.8, got ${contrast.toFixed(3)} (min=${minR.toFixed(4)}, max=${maxR.toFixed(4)})`);
+  assert.equal(ringBuf.radii[base], ringBuf.radii[base + ringBuf.segments], "seamless 0 === 2pi closure preserved");
+
+  const src = read("src/render/WaveformRibbonTunnel.js");
+  assert.match(src, /Math\.pow\(fftSample,\s*1\.35\)/, "high-contrast pow(fftSample, 1.35) ridge extrusion");
+  assert.match(src, /pow\(max\(0\.0,\s*1\.0\s*-\s*d\),\s*3\.5\)/, "tight ribbed contour core pow(..., 3.5)");
+  assert.match(src, /Math\.sin\(this\.time \* 0\.7 \+ age \* 2\.0\) \* age \* 0\.14/, "3D tunnel X drift");
+  assert.match(src, /Math\.cos\(this\.time \* 0\.5 \+ age \* 1\.7\) \* age \* 0\.14/, "3D tunnel Y drift");
+  assert.doesNotMatch(stripComments(src), /LINE_STRIP/, "zero GL_LINE_STRIP");
+});
+
+test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 zur_state_v6_6 -> zur_state_v6_7 remaps both to waveform-ribbon-tunnel", async () => {
+  assert.equal(existsSync("src/scenes/aurora-ribbons.glsl"), false, "aurora-ribbons.glsl deleted");
+  assert.equal(existsSync("src/render/SpectralCanyon3D.js"), false, "SpectralCanyon3D.js deleted");
+  assert.equal(existsSync("src/shaders/spectral-canyon.frag.glsl"), false, "spectral-canyon.frag.glsl deleted");
+
+  const app = await import("../src/app/AppState.js");
+  const sd = await import("../src/director/ShowDirector.js");
+  assert.equal(SCENE_IDS.includes("aurora-ribbons"), false, "aurora-ribbons absent from SCENE_IDS");
+  assert.equal(SCENE_IDS.includes("spectral-canyon-3d"), false, "spectral-canyon-3d absent from SCENE_IDS");
+  assert.equal(SCENE_IDS.length, 7, "7 active scenes remain");
+  assert.equal(app.ENGINES.some((e) => e.sceneId === "aurora-ribbons" || e.sceneId === "spectral-canyon-3d"), false);
+  assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
+
+  const sw = read("sw.js");
+  assert.match(sw, /const CACHE = "zur-shell-v19";/);
+  assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
+
+  // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
+  for (const oldScene of ["aurora-ribbons", "spectral-canyon-3d"]) {
+    const cached = structuredClone(app.STAGE2_DEFAULT_PRESET);
+    cached.sceneId = oldScene;
+    cached.audio.preAmpGain = 7.5;
+    cached.visual.gain = 1.35;
+    cached.particles.particleCountTier = "64k";
+    const loaded = loadStoredState(mockStorage({ zur_state_v6_6: JSON.stringify({ storageSchema: 6.6, preset: cached }) }));
+    assert.ok(loaded && loaded.migrated === true, `migrated ${oldScene}`);
+    assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel", `${oldScene} remapped to waveform-ribbon-tunnel`);
+    assert.equal(loaded.preset.audio.preAmpGain, 7.5, "preAmpGain preserved on remap");
+    assert.equal(loaded.preset.visual.gain, 1.35, "visual.gain preserved on remap");
+    assert.equal(loaded.preset.particles.particleCountTier, "64k", "particleCountTier preserved on remap");
+  }
 });
 
 for (const entry of tests) {

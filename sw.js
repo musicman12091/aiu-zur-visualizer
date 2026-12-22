@@ -1,4 +1,4 @@
-const CACHE = "zur-shell-v18";
+const CACHE = "zur-shell-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -16,7 +16,6 @@ const ASSETS = [
   "./src/controls/ControlHUD.js",
   "./src/controls/palettes.js",
   "./src/controls/hudTabs.js",
-  "./src/scenes/aurora-ribbons.glsl",
   "./src/scenes/polar-waveform-tunnel.glsl",
   "./src/scenes/domain-warp-plasma.glsl",
   "./src/scenes/sdf-oscilloscope-mandala.glsl",
@@ -24,7 +23,6 @@ const ASSETS = [
   "./src/render/WaveformRibbonTunnel.js",
   "./src/render/ParticleSystem3D.js",
   "./src/render/LogoAttractor.js",
-  "./src/render/SpectralCanyon3D.js",
   "./src/render/spectralMath.js",
   "./src/render/particleMath.js",
   "./src/render/PostProcessPass.js",
@@ -36,7 +34,6 @@ const ASSETS = [
   "./src/shaders/trail.frag.glsl",
   "./src/shaders/kaleido.frag.glsl",
   "./src/shaders/core.frag.glsl",
-  "./src/shaders/spectral-canyon.frag.glsl",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
 ];

@@ -37,7 +37,6 @@ import {
 } from "../audio/AudioEngine.js";
 import { ShaderHost } from "../render/ShaderHost.js";
 import { RenderHost } from "../render/RenderHost.js";
-import { SpectralCanyon3D } from "../render/SpectralCanyon3D.js";
 import { WaveformRibbonTunnel } from "../render/WaveformRibbonTunnel.js";
 import { TransitionController } from "../render/TransitionController.js";
 import { ControlHUD } from "../controls/ControlHUD.js";
@@ -571,7 +570,6 @@ async function boot() {
     capture: "idle",
   });
   const sceneFiles = [
-    ["aurora-ribbons", "../scenes/aurora-ribbons.glsl"],
     ["polar-waveform-tunnel", "../scenes/polar-waveform-tunnel.glsl"],
     ["domain-warp-plasma", "../scenes/domain-warp-plasma.glsl"],
     ["sdf-oscilloscope-mandala", "../scenes/sdf-oscilloscope-mandala.glsl"],
@@ -584,8 +582,7 @@ async function boot() {
     }),
   );
   for (const [id, src] of fetchedScenes) {
-    if (id === "aurora-ribbons") shaderHost.setSceneSource(src);
-    else shaderHost.registerSceneSource(id, src);
+    shaderHost.registerSceneSource(id, src);
   }
   host.getAnalyser = getAnalyser;
   let particleSystem = null;
@@ -601,13 +598,6 @@ async function boot() {
       // Aurora stays available; surface the shader log instead of a blank screen.
       hud.setError(`3D particles unavailable: ${error?.message || error}`);
       console.warn(error);
-    }
-    if (sources) {
-      try {
-        host.setSpectralCanyon(new SpectralCanyon3D(shaderHost.gl, sources));
-      } catch (error) {
-        hud.setError(`Spectral canyon unavailable: ${error?.message || error}`);
-      }
     }
     try {
       host.setWaveformTunnel(new WaveformRibbonTunnel(shaderHost.gl));
