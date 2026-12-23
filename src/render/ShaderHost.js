@@ -1,3 +1,26 @@
+/**
+ * ZUR v7.0: Hardware vs Software WebGL renderer classifier.
+ * Queries WEBGL_debug_renderer_info UNMASKED_RENDERER_WEBGL (never masked gl.RENDERER).
+ * Only known software rasterizers are classified as software; empty string & hardware GPUs (e.g. AMD FirePro V3900) return false.
+ */
+export const SOFTWARE_RENDERER_RE = /SwiftShader|Microsoft Basic Render|llvmpipe|Softpipe|Mesa OffScreen/i;
+
+export function isSoftwareRenderer(unmaskedRenderer = "") {
+  return typeof unmaskedRenderer === "string" && SOFTWARE_RENDERER_RE.test(unmaskedRenderer);
+}
+
+export function detectUnmaskedRenderer(gl) {
+  if (!gl || typeof gl.getExtension !== "function") return "";
+  try {
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!ext) return "";
+    const value = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+    return typeof value === "string" ? value : "";
+  } catch {
+    return "";
+  }
+}
+
 import {
   AUDIO_TEX_UNIT, NOISE_TEX_UNIT, AudioTexturePacker,
   createAudioR8Texture, createNoiseLutTexture, uploadAudioR8Texture,
@@ -34,7 +57,6 @@ uniform float u_cameraShake;
 uniform float u_viewportXOffset;
 uniform float u_viewportYOffset;
 uniform float u_cleanGate;
-uniform float u_chromaticAberration;
 uniform float u_kaleidoSegments;
 uniform sampler2D u_history;
 uniform sampler2D u_audioTex;
@@ -160,7 +182,6 @@ export class ShaderHost {
       viewportXOffset: 0,
       viewportYOffset: 0,
       cleanGate: 1,
-      chromaticAberration: 0.3,
       kaleidoSegments: 0,
     };
     this._onLost = (event) => {
@@ -209,7 +230,10 @@ export class ShaderHost {
     gl.bindVertexArray(this.vao);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
+    this.unmaskedRenderer = detectUnmaskedRenderer(gl);
+    this.softwareRenderer = isSoftwareRenderer(this.unmaskedRenderer);
     this.canvas.dataset.webgl = "webgl2";
+    this.canvas.dataset.rendererClass = this.softwareRenderer ? "software" : "hardware";
     this.present = null;
     this.composite = null;
     this.scenePrograms = new Map();
@@ -257,7 +281,6 @@ void main() {
       viewportXOffset: gl.getUniformLocation(program, "u_viewportXOffset"),
       viewportYOffset: gl.getUniformLocation(program, "u_viewportYOffset"),
       cleanGate: gl.getUniformLocation(program, "u_cleanGate"),
-      chromaticAberration: gl.getUniformLocation(program, "u_chromaticAberration"),
       kaleidoSegments: gl.getUniformLocation(program, "u_kaleidoSegments"),
       history: gl.getUniformLocation(program, "u_history"),
       audioTex: gl.getUniformLocation(program, "u_audioTex"),
@@ -382,7 +405,6 @@ void main() {
     if (loc.viewportXOffset) gl.uniform1f(loc.viewportXOffset, frame.viewportXOffset || 0);
     if (loc.viewportYOffset) gl.uniform1f(loc.viewportYOffset, frame.viewportYOffset || 0);
     if (loc.cleanGate) gl.uniform1f(loc.cleanGate, Number.isFinite(frame.cleanGate) ? frame.cleanGate : 1);
-    if (loc.chromaticAberration) gl.uniform1f(loc.chromaticAberration, frame.chromaticAberration ?? 0.3);
     if (loc.kaleidoSegments) gl.uniform1f(loc.kaleidoSegments, frame.kaleidoSegments ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, read.texture);

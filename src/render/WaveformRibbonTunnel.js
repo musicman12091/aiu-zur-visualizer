@@ -191,10 +191,15 @@ void main() {
   float d = abs(v_across);
   float pk = clamp(v_peak, 0.0, 1.0);
 
+  // ZUR v7.0: analytic smoothstep() edge falloff across crest width (razor-sharp lines, zero jaggies with antialias: false)
+  float fw = max(fwidth(d), 0.04);
+  float edgeAA = 1.0 - smoothstep(1.0 - fw * 1.5, 1.0, d);
+  float crestBand = 1.0 - smoothstep(0.25, 1.0, d);
+
   // Silky neon crest core + crisp perpendicular glow (zero FBO bloom needed)
-  float core = pow(max(0.0, 1.0 - d), 2.4);
-  float halo = exp(-d * 3.0) * 0.72;
-  float alpha = clamp((core * 1.10 + halo) * (1.0 - smoothstep(0.88, 1.0, d)), 0.0, 1.0);
+  float core = pow(max(0.0, 1.0 - d), 2.4) * smoothstep(1.0, 0.15, d);
+  float halo = exp(-d * 3.0) * 0.72 * crestBand;
+  float alpha = clamp((core * 1.10 + halo) * edgeAA, 0.0, 1.0);
 
   float sparkle = texture(u_audioTex, vec2(clamp(u_age, 0.0, 1.0), 0.25)).r;
   vec3 base = tunnelPalette(u_age, pk);

@@ -60,10 +60,8 @@ export const BLUEPRINT_EXAMPLE_PRESET = {
     paletteId: "neon-tunnel",
     hueShift: 0.0,
     cameraMode: "orbit-3d",
-    chromaticAberration: 0.30,
-    godRays: 0.35,
     vjAutopilot: false,
-    bloom: 0.35,
+    bloom: 0.12,
     trailHalfLifeMs: 220,
     cameraShake: 0.05,
     complexity: 0.5,
@@ -97,18 +95,16 @@ export const MODE_A_PRESET = {
     paletteId: "neon-tunnel",
     hueShift: 0.0,
     cameraMode: "orbit-3d",
-    chromaticAberration: 0.30,
-    godRays: 0.35,
     vjAutopilot: false,
-    bloom: 0.35,
+    bloom: 0.12,
     trailHalfLifeMs: 220,
     cameraShake: 0.05,
     complexity: 0.35,
     gain: 1.0,
-    width: 1280,
-    height: 720,
-    fps: 30,
-    qualityTier: "safe",
+    width: 1920,
+    height: 1080,
+    fps: 60,
+    qualityTier: "auto",
   },
   transition: {
     mode: "timer-then-onset",
@@ -139,18 +135,16 @@ export const MODE_B_PRESET = {
     paletteId: "neon-tunnel",
     hueShift: 0.0,
     cameraMode: "orbit-3d",
-    chromaticAberration: 0.30,
-    godRays: 0.35,
     vjAutopilot: false,
-    bloom: 0.4,
+    bloom: 0.12,
     trailHalfLifeMs: 180,
     cameraShake: 0.04,
     complexity: 0.65,
     gain: 1.2,
-    width: 1280,
-    height: 720,
+    width: 1920,
+    height: 1080,
     fps: 60,
-    qualityTier: "motion",
+    qualityTier: "auto",
   },
   transition: {
     mode: "timer-then-onset",
@@ -353,8 +347,8 @@ export function applyModeKeepingScene(modePreset, current) {
     ...(isObject(base.visual) ? base.visual : {}),
     width: modePreset?.visual?.width ?? 1280,
     height: modePreset?.visual?.height ?? 720,
-    fps: modePreset?.visual?.fps ?? 30,
-    qualityTier: modePreset?.visual?.qualityTier || base.visual?.qualityTier || "safe",
+    fps: modePreset?.visual?.fps ?? 60,
+    qualityTier: modePreset?.visual?.qualityTier || base.visual?.qualityTier || "auto",
   };
   base.particles = normalizeParticles({ ...DEFAULT_PARTICLES, ...(base.particles || {}) });
   return base;
@@ -365,15 +359,15 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_7";
-export const STORAGE_SCHEMA = 6.7;
+export const STORAGE_KEY = "zur_state_v6_8";
+export const STORAGE_SCHEMA = 6.8;
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */
@@ -406,8 +400,6 @@ export function upgradeToV40(preset) {
     paletteId: wasCopper ? "neon-tunnel" : (next.visual?.paletteId || "neon-tunnel"),
     hueShift: wasCopper ? 0 : (next.visual?.hueShift ?? 0),
     cameraMode: next.visual?.cameraMode || "orbit-3d",
-    chromaticAberration: next.visual?.chromaticAberration ?? 0.30,
-    godRays: next.visual?.godRays ?? 0.35,
     vjAutopilot: next.visual?.vjAutopilot ?? false,
   };
   next.particles = normalizeParticles(next.particles);
@@ -461,6 +453,44 @@ export function upgradeToV61(preset) {
   return next;
 }
 
+/**
+ * ZUR v7.0 shared sanitizer (runs on BOTH localStorage N-1 -> N migration AND JSON preset import):
+ * - Permanently strips chromaticAberration and godRays.
+ * - Remaps removed D-tier scenes (aurora-ribbons, spectral-canyon-3d) to waveform-ribbon-tunnel.
+ * - Upgrades locked qualityTier: "safe" / fps: 30 to "auto" / 60 while preserving user audio settings
+ *   (inputMode, suppressLocalAudio, bandGain, preAmpGain, masterGain, noiseGateThreshold).
+ */
+export function sanitizePresetV70(preset, { upgradeLockedSafe = true } = {}) {
+  if (!isObject(preset)) return { preset, changed: false };
+  const next = JSON.parse(JSON.stringify(preset));
+  let changed = false;
+  if (next.sceneId === "aurora-ribbons" || next.sceneId === "spectral-canyon-3d") {
+    next.sceneId = RIBBON_TUNNEL_SCENE_ID;
+    changed = true;
+  }
+  if (isObject(next.visual)) {
+    if ("chromaticAberration" in next.visual) {
+      delete next.visual.chromaticAberration;
+      changed = true;
+    }
+    if ("godRays" in next.visual) {
+      delete next.visual.godRays;
+      changed = true;
+    }
+    if (upgradeLockedSafe) {
+      if (next.visual.qualityTier === "safe") {
+        next.visual.qualityTier = "auto";
+        changed = true;
+      }
+      if (next.visual.fps === 30) {
+        next.visual.fps = 60;
+        changed = true;
+      }
+    }
+  }
+  return { preset: next, changed };
+}
+
 export function serializeStoredState(preset) {
   return JSON.stringify({ storageSchema: STORAGE_SCHEMA, preset });
 }
@@ -508,7 +538,7 @@ export function migrateStoredPayload(raw) {
     // v6.0 -> v6.2: particleStyle (and everything else) is kept; only a cameraZoom < 0.75 snaps back to 1.00.
     preset = upgradeToV61({
       ...preset,
-      visual: { cameraMode: "orbit-3d", chromaticAberration: 0.30, godRays: 0.35, vjAutopilot: false, fpsGovernor: true, ...preset.visual },
+      visual: { cameraMode: "orbit-3d", vjAutopilot: false, fpsGovernor: true, ...preset.visual },
     });
     migrated = true;
   } else if (schema < STORAGE_SCHEMA) {
@@ -517,8 +547,6 @@ export function migrateStoredPayload(raw) {
       ...preset,
       visual: {
         cameraMode: "orbit-3d",
-        chromaticAberration: 0.30,
-        godRays: 0.35,
         vjAutopilot: false,
         fpsGovernor: true,
         ...preset.visual,
@@ -531,22 +559,24 @@ export function migrateStoredPayload(raw) {
       ...preset,
       visual: {
         cameraMode: "orbit-3d",
-        chromaticAberration: 0.30,
-        godRays: 0.35,
         vjAutopilot: false,
         ...preset.visual,
       },
       particles: normalizeParticles(preset.particles),
     };
   }
-  if (schema < STORAGE_SCHEMA) {
-    // ZUR v6.4 (N-1 -> N): reset suppressLocalAudio to false so cached PC sessions never mute speakers.
+  if (schema < 6.4) {
+    // ZUR v6.4: reset suppressLocalAudio to false for pre-v6.4 cached PC sessions.
     preset = {
       ...preset,
       audio: { ...preset.audio, suppressLocalAudio: false },
     };
     migrated = true;
   }
+  // ZUR v7.0 (N-1 -> N): run shared sanitizer (strip chromaticAberration/godRays, upgrade locked safe/30 -> auto/60, preserve audio settings).
+  const sanitized = sanitizePresetV70(preset, { upgradeLockedSafe: schema < STORAGE_SCHEMA });
+  preset = sanitized.preset;
+  if (sanitized.changed) migrated = true;
   return { preset, migrated, forcedNeon, blood };
 }
 
@@ -666,8 +696,6 @@ export function validatePreset(input) {
     if (visual.cameraMode != null && !["static", "orbit-3d", "tunnel-fly", "beat-bank"].includes(visual.cameraMode)) {
       errors.push('visual.cameraMode must be "static", "orbit-3d", "tunnel-fly", or "beat-bank"');
     }
-    if (visual.chromaticAberration != null) numberIn(visual.chromaticAberration, 0, 1, "visual.chromaticAberration", errors);
-    if (visual.godRays != null) numberIn(visual.godRays, 0, 1, "visual.godRays", errors);
     if (visual.vjAutopilot != null && typeof visual.vjAutopilot !== "boolean") {
       errors.push("visual.vjAutopilot must be boolean");
     }
@@ -749,7 +777,12 @@ export function validatePreset(input) {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, errors: [], preset: JSON.parse(JSON.stringify(input)) };
+  const clean = JSON.parse(JSON.stringify(input));
+  if (isObject(clean.visual)) {
+    delete clean.visual.chromaticAberration;
+    delete clean.visual.godRays;
+  }
+  return { ok: true, errors: [], preset: clean };
 }
 
 export class AppState {
@@ -816,6 +849,8 @@ export class AppState {
     }
     // Stage 2 presets lack the Stage 3 keys (and use `countTier`); fill them from defaults.
     if (isObject(parsed) && isObject(parsed.particles)) parsed.particles = normalizeParticles(parsed.particles);
-    return this.replacePreset(parsed);
+    // ZUR v7.0: run the same sanitizer as localStorage migration on JSON preset import.
+    const sanitized = sanitizePresetV70(parsed, { upgradeLockedSafe: true }).preset;
+    return this.replacePreset(sanitized);
   }
 }

@@ -28,8 +28,6 @@ function deckView(preset) {
     paletteId: visual.paletteId ?? "neon-tunnel",
     hueShift: visual.hueShift ?? 0,
     cameraMode: visual.cameraMode ?? "orbit-3d",
-    chromaticAberration: visual.chromaticAberration ?? 0.30,
-    godRays: visual.godRays ?? 0.35,
     quickPreset: preset?.deck?.quickPreset ?? null,
   };
 }
@@ -352,12 +350,6 @@ export class ControlHUD {
     add("oscSpeed", this._range("rng-osc-speed", "Oscillation Speed", OSCILLATION_SPEED_RANGE[0], OSCILLATION_SPEED_RANGE[1], 0.05, (value) => {
       particles({ oscillationSpeed: value });
     }));
-    add("chromatic", this._range("rng-chromatic-aberration", "Chromatic Aberration", 0, 1, 0.01, (value) => {
-      this._commit((draft) => { draft.visual.chromaticAberration = value; });
-    }));
-    add("godRays", this._range("rng-god-rays", "God Rays", 0, 1, 0.01, (value) => {
-      this._commit((draft) => { draft.visual.godRays = value; });
-    }));
   }
 
   _buildRig() {
@@ -485,7 +477,7 @@ export class ControlHUD {
     this.density = this._checkbox("chk-density", "Density auto-scale", (checked) => {
       this.handlers.particles?.({ densityAutoScale: checked });
     });
-    this.fpsGovernor = this._checkbox("chk-fps-governor", "Adaptive FPS Governor (< 24 FPS step-down)", (checked) => {
+    this.fpsGovernor = this._checkbox("chk-fps-governor", "Adaptive FPS Governor (p95 > 22 ms step-down)", (checked) => {
       this.handlers.fpsGovernor?.(checked);
     });
     presets.append(this.preamp.wrap, this.gate.wrap, this.gain.wrap, this.fft.wrap, this.tier.wrap, this.density.wrap, this.fpsGovernor.wrap);
@@ -840,8 +832,6 @@ export class ControlHUD {
     this._setSlider(this.controls.oscAmount, flat.oscillationAmount, Number(flat.oscillationAmount).toFixed(2));
     this._setSlider(this.controls.oscSpeed, flat.oscillationSpeed, `${Number(flat.oscillationSpeed).toFixed(2)}×`);
     this._setSlider(this.controls.hueShift, flat.hueShift, Number(flat.hueShift).toFixed(2));
-    this._setSlider(this.controls.chromatic, flat.chromaticAberration, Number(flat.chromaticAberration).toFixed(2));
-    this._setSlider(this.controls.godRays, flat.godRays, Number(flat.godRays).toFixed(2));
     if (this.controls.kaleidoSpin.input.checked !== flat.kaleidoSpin) this.controls.kaleidoSpin.input.checked = flat.kaleidoSpin;
 
     if (this.suppress.input.checked !== audio.suppressLocalAudio) this.suppress.input.checked = audio.suppressLocalAudio;
@@ -853,7 +843,7 @@ export class ControlHUD {
     this._setSlider(this.gain, visual.gain ?? 1, Number(visual.gain ?? 1).toFixed(1));
     const fft = String(audio.fftSize || 2048);
     this._setSelectValue(this.fft.select, fft);
-    const tier = visual.qualityTier || "safe";
+    const tier = visual.qualityTier || "auto";
     this._setSelectValue(this.tier.select, tier);
     if (this.density.input.checked !== flat.densityAutoScale) this.density.input.checked = flat.densityAutoScale;
     const govOn = visual.fpsGovernor !== false;

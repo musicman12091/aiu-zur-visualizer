@@ -102,7 +102,7 @@ export const DECK_LAYOUT = Object.freeze([
   ["zoom", "Camera Zoom"], ["cameraMode", "Camera Mode"], ["trailType", "Trail Type"], ["trailLength", "Trail Length"],
   ["oscillation", "Oscillation"], ["oscAmount", "Oscillation Amount"], ["oscSpeed", "Oscillation Speed"],
   ["logoText", "Logo Text"], ["pulseLayout", "Pulse Field Layout"], ["kaleido", "Kaleidoscope Mirrors"],
-  ["kaleidoSpin", "Beat Spin"], ["chromatic", "Chromatic Aberration"], ["godRays", "God Rays"],
+  ["kaleidoSpin", "Beat Spin"],
 ]);
 
 /** Raw option list for a select control (full lists, never filtered). */

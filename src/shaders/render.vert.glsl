@@ -151,53 +151,61 @@ float crispDotRadiusPx(float count) {
 //  1 geodesic-sphere: 4000-node Fibonacci (golden-angle) geodesic lattice; each latitude band breathes with its band
 //  2 wave-grid:       72 x 72 node grid whose heights are the summed band waves (no streak / blur)
 bool pulseLatticeNode(uint iid, int latticeLayout, out vec3 p, out int band) {
+  p = vec3(0.0);
+  band = 0;
+  bool valid = false;
   float i = float(iid);
   if (latticeLayout == 1) {
     const float N = 4000.0;
-    if (i >= N) return false;
-    float y = 1.0 - 2.0 * (i + 0.5) / N;
-    float rr = sqrt(max(0.0, 1.0 - y * y));
-    float az = (i + 0.5) * 2.39996323 + u_time * 0.10;
-    band = int(clamp(floor((y * 0.5 + 0.5) * 5.0), 0.0, 4.0));
-    float level = clamp(u_bands[band], 0.0, 1.5);
-    p = vec3(cos(az) * rr, y, sin(az) * rr) * 3.4 * (1.0 + 0.16 * level);
-    return true;
-  }
-  if (latticeLayout == 2) {
-    const float G = 72.0;
-    if (i >= G * G) return false;
-    float ix = mod(i, G);
-    float iz = floor(i / G);
-    float x = (ix / (G - 1.0) - 0.5) * 8.0;
-    float z = (iz / (G - 1.0) - 0.5) * 8.0;
-    float h = 0.0;
-    for (int b = 0; b < 5; b++) {
-      float fb = float(b);
-      float dir = fb * 1.2566370614;
-      float k = 0.6 + 0.35 * fb;
-      float w = 0.8 + 0.7 * fb;
-      h += clamp(u_bands[b], 0.0, 1.5) * sin(k * (x * cos(dir) + z * sin(dir)) + u_time * w);
+    if (i < N) {
+      float y = 1.0 - 2.0 * (i + 0.5) / N;
+      float rr = sqrt(max(0.0, 1.0 - y * y));
+      float az = (i + 0.5) * 2.39996323 + u_time * 0.10;
+      band = int(clamp(floor((y * 0.5 + 0.5) * 5.0), 0.0, 4.0));
+      float level = clamp(u_bands[band], 0.0, 1.5);
+      p = vec3(cos(az) * rr, y, sin(az) * rr) * 3.4 * (1.0 + 0.16 * level);
+      valid = true;
     }
-    band = int(mod(ix + iz, 5.0));
-    float pitch = 0.5585053606; // 32 degrees
-    p = vec3(x, h * 1.1 * cos(pitch) - z * sin(pitch), h * 1.1 * sin(pitch) + z * cos(pitch));
-    return true;
+  } else if (latticeLayout == 2) {
+    const float G = 72.0;
+    if (i < G * G) {
+      float ix = mod(i, G);
+      float iz = floor(i / G);
+      float x = (ix / (G - 1.0) - 0.5) * 8.0;
+      float z = (iz / (G - 1.0) - 0.5) * 8.0;
+      float h = 0.0;
+      for (int b = 0; b < 5; b++) {
+        float fb = float(b);
+        float dir = fb * 1.2566370614;
+        float k = 0.6 + 0.35 * fb;
+        float w = 0.8 + 0.7 * fb;
+        h += clamp(u_bands[b], 0.0, 1.5) * sin(k * (x * cos(dir) + z * sin(dir)) + u_time * w);
+      }
+      band = int(mod(ix + iz, 5.0));
+      float pitch = 0.5585053606; // 32 degrees
+      p = vec3(x, h * 1.1 * cos(pitch) - z * sin(pitch), h * 1.1 * sin(pitch) + z * cos(pitch));
+      valid = true;
+    }
+  } else {
+    const float C = 13.0;
+    const float PER = C * C * C;
+    if (i < PER * 5.0) {
+      band = int(floor(i / PER));
+      float k = mod(i, PER);
+      vec3 g = vec3(mod(k, C), mod(floor(k / C), C), floor(k / (C * C))) / (C - 1.0) * 2.0 - 1.0;
+      if (dot(g, g) <= 1.0) {
+        float fb = float(band);
+        float a = fb * 1.2566370614;
+        vec3 center = vec3(cos(a) * 2.6, sin(a) * 1.7, sin(fb * 1.7) * 1.6);
+        float level = clamp(u_bands[band], 0.0, 1.5);
+        float spin = u_time * (0.15 + 0.1 * fb);
+        vec3 q = vec3(cos(spin) * g.x + sin(spin) * g.z, g.y, -sin(spin) * g.x + cos(spin) * g.z);
+        p = center + q * (0.85 + 0.45 * level);
+        valid = true;
+      }
+    }
   }
-  const float C = 13.0;
-  const float PER = C * C * C;
-  if (i >= PER * 5.0) return false;
-  band = int(floor(i / PER));
-  float k = mod(i, PER);
-  vec3 g = vec3(mod(k, C), mod(floor(k / C), C), floor(k / (C * C))) / (C - 1.0) * 2.0 - 1.0;
-  if (dot(g, g) > 1.0) return false;
-  float fb = float(band);
-  float a = fb * 1.2566370614;
-  vec3 center = vec3(cos(a) * 2.6, sin(a) * 1.7, sin(fb * 1.7) * 1.6);
-  float level = clamp(u_bands[band], 0.0, 1.5);
-  float spin = u_time * (0.15 + 0.1 * fb);
-  vec3 q = vec3(cos(spin) * g.x + sin(spin) * g.z, g.y, -sin(spin) * g.x + cos(spin) * g.z);
-  p = center + q * (0.85 + 0.45 * level);
-  return true;
+  return valid;
 }
 
 void main() {

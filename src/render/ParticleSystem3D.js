@@ -202,7 +202,7 @@ const RENDER_UNIFORMS = [
 ];
 const POST_UNIFORMS = [
   "u_scene", "u_resolution", "u_kaleidoSegments", "u_kaleidoAngle", "u_kaleidoZoom",
-  "u_exposure", "u_blackFloor", "u_viewportXOffset", "u_viewportYOffset", "u_chromaticAberration", "u_godRays", "u_paletteHue", "u_coreSpecular", "u_colorPalette",
+  "u_exposure", "u_blackFloor", "u_viewportXOffset", "u_viewportYOffset", "u_paletteHue", "u_coreSpecular", "u_colorPalette",
 ];
 
 /**
@@ -756,8 +756,6 @@ export class ParticleSystem3D {
     gl.uniform1f(P.u_blackFloor, this.sceneFormat === "RGBA8" ? 3 / 255 : 0);
     gl.uniform1f(P.u_viewportXOffset, viewportXOffset);
     gl.uniform1f(P.u_viewportYOffset, viewportYOffset);
-    gl.uniform1f(P.u_chromaticAberration, visual?.chromaticAberration ?? 0.30);
-    gl.uniform1f(P.u_godRays, visual?.godRays ?? 0.35);
     gl.uniform3f(P.u_paletteHue, palette[0], palette[1], palette[2]);
     gl.uniform1i(P.u_colorPalette, paletteIndex);
     gl.uniform1f(P.u_coreSpecular, extras.megastructure ? 1 : 0);

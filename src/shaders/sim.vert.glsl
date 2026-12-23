@@ -282,6 +282,7 @@ vec3 fractalCoreTarget(float seed, uint uid) {
   float spinDir = mod(fo, 2.0) < 0.5 ? 1.0 : -1.0;
   float band = clamp(u_bands[orbit], 0.0, 1.5);
   float stream = hashf(uid ^ 0x51ed270bu);
+  vec3 result = vec3(0.0);
   if (stream < 0.30) {
     // Lobe streams: flow outward from the core along the 7 azimuthal lobe peaks of sdCore().
     float k = floor(hashf(uid ^ 0x2545f491u) * 7.0);
@@ -291,17 +292,19 @@ vec3 fractalCoreTarget(float seed, uint uid) {
     lobeDir = rotateAxis(lobeDir, axis, u_time * 0.05 * spinDir);
     float travel = fract(seed * 3.7 + u_time * (0.18 + 0.25 * band));
     float R = 1.15 + travel * (2.6 + 1.2 * band) + 0.12 * u_bass;
-    return lobeDir * R;
+    result = lobeDir * R;
+  } else {
+    dir = rotateAxis(dir, axis, u_time * (0.16 + 0.06 * fo) * spinDir);
+    float lobes = sin(atan(dir.y, dir.x) * 7.0 + u_time * 0.7) * cos(atan(dir.z, length(dir.xy)) * 5.0 - u_time * 0.4);
+    float coreRadius = 0.88 + 0.18 * lobes + 0.12 * u_bass;
+    float valley = max(-lobes, 0.0);
+    float layer = fract(seed * 5.0 + i * 0.6180339887);
+    float breathe = 0.18 * sin(u_time * 1.6 + fo * 1.3 + layer * 3.0) + 0.45 * band;
+    // ZUR-GH-012: the orbit swarm keeps a clear inner shell (r >= coreRadius + 0.62) so the Mandelbulb is never buried.
+    float R = coreRadius + MEGA_SWARM_INNER_R + 1.0 * layer + breathe * (1.0 - 0.5 * valley) - valley * (0.25 + 0.35 * band);
+    result = dir * max(R, coreRadius + MEGA_SWARM_INNER_R);
   }
-  dir = rotateAxis(dir, axis, u_time * (0.16 + 0.06 * fo) * spinDir);
-  float lobes = sin(atan(dir.y, dir.x) * 7.0 + u_time * 0.7) * cos(atan(dir.z, length(dir.xy)) * 5.0 - u_time * 0.4);
-  float coreRadius = 0.88 + 0.18 * lobes + 0.12 * u_bass;
-  float valley = max(-lobes, 0.0);
-  float layer = fract(seed * 5.0 + i * 0.6180339887);
-  float breathe = 0.18 * sin(u_time * 1.6 + fo * 1.3 + layer * 3.0) + 0.45 * band;
-  // ZUR-GH-012: the orbit swarm keeps a clear inner shell (r >= coreRadius + 0.62) so the Mandelbulb is never buried.
-  float R = coreRadius + MEGA_SWARM_INNER_R + 1.0 * layer + breathe * (1.0 - 0.5 * valley) - valley * (0.25 + 0.35 * band);
-  return dir * max(R, coreRadius + MEGA_SWARM_INNER_R);
+  return result;
 }
 
 vec4 fetchNeighbor(int id, int texel) {
@@ -488,6 +491,7 @@ vec3 harmonicFerrofluidTarget(float seed, uint uid) {
   float b2 = clamp(u_bands[2], 0.0, 1.5);
   float b3 = clamp(u_bands[3], 0.0, 1.5);
   float b4 = clamp(u_bands[4], 0.0, 1.5);
+  vec3 result = vec3(0.0);
   if (kind < FERRO_SHELL_FRAC) {
     vec3 d = unitSphere(h.xy);
     float ct = d.y;                                          // cos(theta)
@@ -505,19 +509,21 @@ vec3 harmonicFerrofluidTarget(float seed, uint uid) {
     // sustained bass / RMS feed the spike amplitude (ZUR-GH-013 tightening)
     float spike = pow(clamp(0.5 + 0.5 * field, 0.0, 1.0), 6.0) * (0.25 + 0.55 * (b1 + b4) + 0.30 * u_bass + 0.35 * u_rms);
     float r = 0.62 + 0.10 * field + spike * h.z;
-    return d * r * FERRO_SCALE;
+    result = d * r * FERRO_SCALE;
+  } else {
+    // concentric 3D live EQ waveform rings (one per band), tilted toward the camera
+    int ring = int(uid % 5u);
+    float level = clamp(u_bands[ring], 0.0, 1.5);
+    float a = h.x * TAU;
+    float radius = 0.92 + 0.13 * float(ring);
+    float wave = sin(a * (5.0 + 2.0 * float(ring)) + u_time * (1.5 + 0.4 * float(ring))) * (0.04 + 0.22 * level);
+    vec3 ringPos = vec3(cos(a) * radius, wave + (h.y - 0.5) * 0.015, sin(a) * radius);
+    float tilt = 0.42 + 0.08 * float(ring);
+    float c = cos(tilt);
+    float s = sin(tilt);
+    result = vec3(ringPos.x, ringPos.y * c - ringPos.z * s, ringPos.y * s + ringPos.z * c) * FERRO_SCALE;
   }
-  // concentric 3D live EQ waveform rings (one per band), tilted toward the camera
-  int ring = int(uid % 5u);
-  float level = clamp(u_bands[ring], 0.0, 1.5);
-  float a = h.x * TAU;
-  float radius = 0.92 + 0.13 * float(ring);
-  float wave = sin(a * (5.0 + 2.0 * float(ring)) + u_time * (1.5 + 0.4 * float(ring))) * (0.04 + 0.22 * level);
-  vec3 ringPos = vec3(cos(a) * radius, wave + (h.y - 0.5) * 0.015, sin(a) * radius);
-  float tilt = 0.42 + 0.08 * float(ring);
-  float c = cos(tilt);
-  float s = sin(tilt);
-  return vec3(ringPos.x, ringPos.y * c - ringPos.z * s, ringPos.y * s + ringPos.z * c) * FERRO_SCALE;
+  return result;
 }
 
 float galaxyOmega(float r) {
@@ -703,6 +709,7 @@ vec3 ballPoint(uint key, float radius) {
 
 // Stage 3 formation target for one agent. free-3d returns pos (no pull).
 vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
+  vec3 result = pos;
   if (u_formationType == 1) {
     // neon-tunnel (v6.2): 3D depth-tapered helical hex vortex with Z depth ribs; streams toward +Z
     vec3 local = tiltToFormation(pos);
@@ -714,9 +721,8 @@ vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
     float ringRadius = polygonRadius(theta, 6.0, 4.6) * lane;
     vec3 target = local;
     target.xy = ringRadius * vec2(cos(theta), sin(theta));
-    return tiltToWorld(target);
-  }
-  if (u_formationType == 2) {
+    result = tiltToWorld(target);
+  } else if (u_formationType == 2) {
     // polygon-rings: 8 concentric hexagonal rings facing the camera, scrolling toward it along Z
     float ring = floor(seed * 8.0);
     float z = mod((ring / 8.0 + u_time * 0.05) , 1.0) * 2.0 * VOLUME_WORLD - VOLUME_WORLD;
@@ -725,9 +731,8 @@ vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
     float ringRadius = polygonRadius(theta, 6.0, 5.0);
     vec3 target = vec3(0.0, 0.0, z);
     target.xy = ringRadius * vec2(cos(theta), sin(theta));
-    return tiltToWorld(target);
-  }
-  if (u_formationType == 3) {
+    result = tiltToWorld(target);
+  } else if (u_formationType == 3) {
     // supernova-shell: fibonacci shell that swells on bass / onset
     float i = float(uid) + 0.5;
     float n = float(max(u_count, 1));
@@ -735,16 +740,23 @@ vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
     float rr = sqrt(max(0.0, 1.0 - y * y));
     float az = i * 2.39996323;
     float R = 3.0 + 1.4 * u_bass + 1.8 * u_onset;
-    return vec3(cos(az) * rr, y, sin(az) * rr) * R;
+    result = vec3(cos(az) * rr, y, sin(az) * rr) * R;
+  } else if (u_formationType == 4) {
+    result = fractalCoreTarget(seed, uid);
+  } else if (u_formationType == 5) {
+    result = logoAttractorTarget();
+  } else if (u_formationType == 6) {
+    result = neuralBrainTarget(seed, uid);
+  } else if (u_formationType == 7) {
+    result = livingGalaxyTarget(seed, uid);
+  } else if (u_formationType == 8) {
+    result = blackHoleTarget(seed, uid);
+  } else if (u_formationType == 9) {
+    result = wormholeTarget(seed, uid);
+  } else if (u_formationType == 10) {
+    result = harmonicFerrofluidTarget(seed, uid);
   }
-  if (u_formationType == 4) return fractalCoreTarget(seed, uid);
-  if (u_formationType == 5) return logoAttractorTarget();
-  if (u_formationType == 6) return neuralBrainTarget(seed, uid);
-  if (u_formationType == 7) return livingGalaxyTarget(seed, uid);
-  if (u_formationType == 8) return blackHoleTarget(seed, uid);
-  if (u_formationType == 9) return wormholeTarget(seed, uid);
-  if (u_formationType == 10) return harmonicFerrofluidTarget(seed, uid);
-  return pos;
+  return result;
 }
 
 // Stage 3 oscillation offset applied to the formation target.
@@ -815,38 +827,36 @@ vec3 pulseTarget(int id, vec3 pos, float seed, uint uid, out float stiffness) {
 vec3 kineticForce(vec3 pos, vec3 vel, float seed, uint uid) {
   float r = length(pos);
   vec3 radial = pos / max(r, 1e-4);
+  vec3 result = vec3(0.0);
   if (u_kineticMode == 1) {
     // synapse-cascade: an excitation front sweeps outward; agents on it fire along random dendrite branches
     float fd = (r - fract(u_time * 0.28) * 6.0) / 0.55;
     float front = exp(-fd * fd);
     vec3 branch = normalize(cross(radial, hash3(uid ^ 0x6d2b79f5u) - 0.5) + radial * 0.6 + vec3(1e-4));
-    return branch * front * (10.0 + 14.0 * u_onset);
-  }
-  if (u_kineticMode == 2) {
+    result = branch * front * (10.0 + 14.0 * u_onset);
+  } else if (u_kineticMode == 2) {
     // accretion-warp: Keplerian swirl about Y, inward spiral, vertical flattening into a disk
     float rho = length(pos.xz) + 1e-3;
     vec3 tangent = vec3(-pos.z, 0.0, pos.x) / rho;
     vec3 inward = -vec3(pos.x, 0.0, pos.z) / rho;
-    return tangent * (4.5 / (0.6 + 0.5 * rho)) * (1.0 + 0.8 * u_bass)
+    result = tangent * (4.5 / (0.6 + 0.5 * rho)) * (1.0 + 0.8 * u_bass)
       + inward * (0.7 + 2.0 * u_onset) + vec3(0.0, -pos.y * 3.0, 0.0);
-  }
-  if (u_kineticMode == 3) {
+  } else if (u_kineticMode == 3) {
     // ribbon-curtain: six lanes of sinusoidal ribbons sliding sideways in thin sheets
     float lane = floor(seed * 6.0) / 6.0;
     float wave = sin(pos.x * 1.1 + u_time * 1.4 + lane * TAU) * (0.8 + 1.5 * u_mid);
     float sheetZ = (lane - 0.42) * 5.0;
-    return vec3(1.6 + 2.0 * u_rms, (wave * 1.2 - pos.y * 0.9) * 2.0, (sheetZ - pos.z) * 3.0);
-  }
-  if (u_kineticMode == 4) {
+    result = vec3(1.6 + 2.0 * u_rms, (wave * 1.2 - pos.y * 0.9) * 2.0, (sheetZ - pos.z) * 3.0);
+  } else if (u_kineticMode == 4) {
     // shock-shatter: space is cut into cells; each cell bursts away from its own centre on onsets
     vec3 cell = floor(pos * 0.45);
     uvec3 c = uvec3(ivec3(cell) + 64);
     uint ch = hash32(c.x * 73856093u ^ c.y * 19349663u ^ c.z * 83492791u);
     vec3 center = (cell + 0.5 + (hash3(ch) - 0.5) * 0.6) / 0.45;
     vec3 away = normalize(pos - center + vec3(1e-3));
-    return away * (u_onset * u_onset * 30.0 + 0.6 * u_bass) - pos * 0.12;
+    result = away * (u_onset * u_onset * 30.0 + 0.6 * u_bass) - pos * 0.12;
   }
-  return vec3(0.0);
+  return result;
 }
 
 void main() {

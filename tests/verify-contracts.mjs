@@ -420,14 +420,16 @@ test("preset schema accepts the blueprint example and both hardware modes", () =
   assert.equal(MODE_A_PRESET.audio.suppressLocalAudio, false);
   assert.equal(MODE_A_PRESET.audio.includeSystemAudio, false);
   assert.equal(MODE_A_PRESET.audio.preAmpGain, 1);
-  assert.equal(MODE_A_PRESET.visual.width, 1280);
-  assert.equal(MODE_A_PRESET.visual.height, 720);
-  assert.equal(MODE_A_PRESET.visual.fps, 30);
+  assert.equal(MODE_A_PRESET.visual.width, 1920);
+  assert.equal(MODE_A_PRESET.visual.height, 1080);
+  assert.equal(MODE_A_PRESET.visual.fps, 60);
+  assert.equal(MODE_A_PRESET.visual.qualityTier, "auto");
+  assert.equal(MODE_A_PRESET.visual.bloom, 0.12);
   assert.equal(MODE_A_PRESET.visual.complexity, 0.35);
   assert.equal(MODE_B_PRESET.audio.inputMode, "microphone");
   assert.equal(MODE_B_PRESET.audio.preAmpGain, 10);
-  assert.equal(MODE_B_PRESET.visual.width, 1280);
-  assert.equal(MODE_B_PRESET.visual.height, 720);
+  assert.equal(MODE_B_PRESET.visual.width, 1920);
+  assert.equal(MODE_B_PRESET.visual.height, 1080);
   assert.equal(MODE_B_PRESET.visual.fps, 60);
   assert.equal(MODE_B_PRESET.visual.complexity, 0.65);
   assert.equal(MODE_A_PRESET.transition.minimumDwellSeconds, 45);
@@ -450,20 +452,24 @@ test("preset schema accepts the blueprint example and both hardware modes", () =
   assert.equal(executable.ok, false);
 });
 
-test("four quality tiers and trail decay match the hardware contract", () => {
-  assert.equal(QUALITY_TIERS.length, 4);
+test("five quality tiers (auto + 4 hardware tiers) and trail decay match the hardware contract", () => {
+  assert.equal(QUALITY_TIERS.length, 5);
   assert.deepEqual(
-    [QUALITY_TIERS[0].width, QUALITY_TIERS[0].height, QUALITY_TIERS[0].fps, QUALITY_TIERS[0].complexity],
-    [1280, 720, 30, 0.35],
+    [QUALITY_TIERS[0].id, QUALITY_TIERS[0].width, QUALITY_TIERS[0].height, QUALITY_TIERS[0].fps],
+    ["auto", 1920, 1080, 60],
   );
   assert.deepEqual(
     [QUALITY_TIERS[1].width, QUALITY_TIERS[1].height, QUALITY_TIERS[1].fps, QUALITY_TIERS[1].complexity],
+    [1280, 720, 30, 0.35],
+  );
+  assert.deepEqual(
+    [QUALITY_TIERS[2].width, QUALITY_TIERS[2].height, QUALITY_TIERS[2].fps, QUALITY_TIERS[2].complexity],
     [1280, 720, 60, 0.65],
   );
-  const modeA = resolveRenderSize(MODE_A_PRESET);
-  const modeB = resolveRenderSize(MODE_B_PRESET);
-  assert.deepEqual([modeA.width, modeA.height, modeA.fps, modeA.complexity], [1280, 720, 30, 0.35]);
-  assert.deepEqual([modeB.width, modeB.height, modeB.fps, modeB.complexity], [1280, 720, 60, 0.65]);
+  const modeA = resolveRenderSize(MODE_A_PRESET, null, { isSoftware: false });
+  const modeB = resolveRenderSize(MODE_B_PRESET, null, { isSoftware: false });
+  assert.deepEqual([modeA.width, modeA.height, modeA.fps, modeA.complexity], [1920, 1080, 60, 0.35]);
+  assert.deepEqual([modeB.width, modeB.height, modeB.fps, modeB.complexity], [1920, 1080, 60, 0.65]);
   assert.equal(shouldRenderFrame(16, 30), false);
   assert.equal(shouldRenderFrame(33, 30), true);
   assert.ok(Math.abs(trailDecay(0.22, 220) - 0.5) < 1e-12);
@@ -937,7 +943,7 @@ test("Stage 3 portrait FBO axis swap and Hor+ projection", () => {
   const size = resolveRenderSize(STAGE2_DEFAULT_PRESET, { clientWidth: 400, clientHeight: 900 });
   assert.equal(size.portrait, true);
   assert.ok(size.height > size.width);
-  assert.equal(resolveRenderSize(STAGE2_DEFAULT_PRESET).width, 1280);
+  assert.equal(resolveRenderSize(STAGE2_DEFAULT_PRESET, null, { isSoftware: true }).width, 1280);
   const wide = projectionScales(2, 16 / 9);
   assert.ok(near(wide.x, 2 / (16 / 9)) && near(wide.y, 2));
   const tall = projectionScales(2, 9 / 20);
@@ -1076,8 +1082,8 @@ const frag32 = () => stripComments(read("src/shaders/render.frag.glsl"));
 const sim32 = () => stripComments(read("src/shaders/sim.vert.glsl"));
 
 test("ZUR-GH-014 storage key and schema are zur_state_v6_1 / 6.1 (v6.0, v5.3, v5.2, v5.1, v5.0 + v4 keys kept as legacy)", () => {
-  assert.equal(STORAGE_KEY, "zur_state_v6_7");
-  assert.equal(STORAGE_SCHEMA, 6.7);
+  assert.equal(STORAGE_KEY, "zur_state_v6_8");
+  assert.equal(STORAGE_SCHEMA, 6.8);
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v6_0"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_3"));
   assert.ok(LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
@@ -1256,7 +1262,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v20"/);
+  assert.match(sw, /const CACHE = "zur-shell-v21"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1275,12 +1281,11 @@ test("Stage 3.2 AudioEngine stays silent unless a loaded track has Speaker Monit
 test("Stage 4 visual controls have validated defaults and bounded values", () => {
   const visual = STAGE2_DEFAULT_PRESET.visual;
   assert.equal(visual.cameraMode, "orbit-3d");
-  assert.equal(visual.chromaticAberration, 0.30);
-  assert.equal(visual.godRays, 0.35);
+  assert.equal(visual.chromaticAberration, undefined);
+  assert.equal(visual.godRays, undefined);
   assert.equal(visual.vjAutopilot, false);
   for (const [key, value] of [
-    ["cameraMode", "nope"], ["chromaticAberration", -0.1], ["chromaticAberration", 1.1],
-    ["godRays", -1], ["godRays", 2], ["vjAutopilot", "yes"],
+    ["cameraMode", "nope"], ["vjAutopilot", "yes"],
   ]) {
     const preset = structuredClone(STAGE2_DEFAULT_PRESET);
     preset.visual[key] = value;
@@ -1410,15 +1415,14 @@ test("Spectral spectrum row uses live bins and five-band smooth fallback", () =>
 });
 
 
-test("Kaleidoscope post effects use at most nine non-nested scene samples", () => {
+test("Kaleidoscope post pass uses 1 crisp scene sample with CA & God Rays permanently removed", () => {
   const shader = stripComments(read("src/shaders/kaleido.frag.glsl"));
-  assert.equal((shader.match(/texture\(u_scene/g) || []).length, 4);
-  assert.match(shader, /uniform float u_chromaticAberration/);
-  assert.match(shader, /uniform float u_godRays/);
-  assert.match(shader, /for \(int i = 0; i < 6; i\+\+\)/);
+  assert.equal((shader.match(/texture\(u_scene/g) || []).length, 1);
+  assert.doesNotMatch(shader, /u_chromaticAberration/);
+  assert.doesNotMatch(shader, /u_godRays/);
   assert.doesNotMatch(shader, /for\s*\([^)]*\)\s*\{[^{}]*for\s*\(/);
-  assert.match(read("src/render/ParticleSystem3D.js"), /u_chromaticAberration/);
-  assert.match(read("src/render/ParticleSystem3D.js"), /u_godRays/);
+  assert.doesNotMatch(read("src/render/ParticleSystem3D.js"), /u_chromaticAberration/);
+  assert.doesNotMatch(read("src/render/ParticleSystem3D.js"), /u_godRays/);
 });
 
 test("Camera director exposes four modes and applies static, tunnel-fly, and beat-bank paths", () => {
@@ -1462,8 +1466,8 @@ test("HUD exposes the VJ Autopilot pill and custom logo text", () => {
   assert.match(hud, /btn-vj-autopilot/);
   for (const name of ["AI: UNDERGROUND", "MON DAAIN", "TENTH GATE", "ZUR"]) assert.ok(read("src/app/AppState.js").includes(name));
   assert.match(hud, /cameraMode/);
-  assert.match(hud, /chromaticAberration/);
-  assert.match(hud, /godRays/);
+  assert.doesNotMatch(hud, /chromaticAberration/);
+  assert.doesNotMatch(hud, /godRays/);
 });
 
 test("Scene IDs and app wiring include both Stage 4 render paths", () => {
@@ -1568,7 +1572,7 @@ test("ZUR-GH-007 core at the optical centre stays inside 4/6/8/12/16-mirror fold
 test("ZUR-GH-007 fractal-core is a 3D multi-orbital golden-spiral shell + lobe streams, never a planar ring", () => {
   const sim = stripComments(read("src/shaders/sim.vert.glsl"));
   assert.match(sim, /vec3 fractalCoreTarget\(float seed, uint uid\)/);
-  assert.match(sim, /if \(u_formationType == 4\) return fractalCoreTarget\(seed, uid\);/);
+  assert.match(sim, /u_formationType == 4[\s\S]{0,40}fractalCoreTarget\(seed, uid\)/);
   assert.doesNotMatch(sim, /return dir \* \(1\.45 \+ 0\.5 \* seed\)/);
   assert.match(sim, /float phi = acos\(clamp\(1\.0 - 2\.0 \* i \/ n, -1\.0, 1\.0\)\)/);
   assert.match(sim, /float theta = i \* 2\.39996323/);
@@ -1812,9 +1816,9 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v20"/);
-  assert.equal(STORAGE_KEY, "zur_state_v6_7");
-  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 12), ["zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v21"/);
+  assert.equal(STORAGE_KEY, "zur_state_v6_8");
+  assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 13), ["zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
   old.particles = { ...old.particles, particleCountTier: "16k", particleStyle: "orb" };
   const loaded = loadStoredState(mockStorage({ zur_state_v4_0: JSON.stringify({ storageSchema: 4.0, preset: old }) }));
@@ -2181,7 +2185,7 @@ test("ZUR-GH-010 formation confinement: tether >= 4.2 and curl <= 0.18 * radius 
 test("ZUR-GH-010 Gargantua: formation 8, r<0.24 void, 14 deg disk 60%, Einstein ring 28%, jets 12%", () => {
   const sim = sim32();
   assert.equal(gh010Math.FORMATION_TYPES.indexOf("supermassive-blackhole"), 8);
-  assert.match(sim, /if \(u_formationType == 8\) return blackHoleTarget\(seed, uid\);/);
+  assert.match(sim, /u_formationType == 8[\s\S]{0,40}blackHoleTarget\(seed, uid\)/);
   assert.match(sim, /BH_DISK_FRAC = 0\.60/);
   assert.match(sim, /BH_RING_FRAC = 0\.28/);
   assert.match(sim, /BH_HORIZON = 0\.24/);
@@ -2489,8 +2493,8 @@ test("ZUR-GH-012/013 Mode B applies particle-swarm-3d / wormhole / 64k / 1.0; Mo
 });
 
 test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 crisp-dot + wormhole, hud deleted", () => {
-  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_7");
-  assert.equal(gh012App.STORAGE_SCHEMA, 6.7);
+  assert.equal(gh012App.STORAGE_KEY, "zur_state_v6_8");
+  assert.equal(gh012App.STORAGE_SCHEMA, 6.8);
   assert.ok(gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_3") && gh012App.LEGACY_STORAGE_KEYS.includes("zur_state_v5_2"));
   assert.equal(typeof gh012App.upgradeToV60, "function");
   const blood = structuredClone(gh012App.STAGE2_DEFAULT_PRESET);
@@ -2520,7 +2524,7 @@ test("ZUR-GH-013 zur_state_v5_3 / v5_2 Blood saves migrate to zur_state_v6_1 cri
   assert.equal(kept.preset.particles.formationType, "neural-brain");
   assert.equal(kept.preset.hud, undefined);
   const serialized = JSON.parse(serializeStoredState(kept.preset));
-  assert.equal(serialized.storageSchema, 6.7);
+  assert.equal(serialized.storageSchema, 6.8);
 });
 
 test("ZUR-GH-012 one transform-feedback step per frame: planSimStep, MAX_STEPS_PER_FRAME 1, simSteps stat", () => {
@@ -2649,7 +2653,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v20"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v21"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -2809,7 +2813,7 @@ test("ZUR-GH-013 harmonic-ferrofluid: 70% spherical-harmonic spike shell on 5 ba
   assert.deepEqual([...pm009.FERRO_HARMONIC_DEGREES], [2, 3, 4, 6, 8]);
   const sim = gh013.sim();
   assert.match(sim, /const float FERRO_SHELL_FRAC = 0\.70;/);
-  assert.match(sim, /if \(u_formationType == 10\) return harmonicFerrofluidTarget\(seed, uid\);/);
+  assert.match(sim, /u_formationType == 10[\s\S]{0,40}harmonicFerrofluidTarget\(seed, uid\)/);
   const fn = sim.slice(sim.indexOf("vec3 harmonicFerrofluidTarget"), sim.indexOf("vec3 harmonicFerrofluidTarget") + 2600);
   assert.match(fn, /kind < FERRO_SHELL_FRAC/);
   assert.match(fn, /u_bands\[ring\]/, "each EQ ring follows its band");
@@ -3249,22 +3253,21 @@ test("ZUR v6.2 (3) Mode A & Mode B preserve System audio, Pre-Amp, Noise Gate, V
   custom.audio.noiseGateThreshold = 0.042;
   custom.visual.gain = 2.4;
   custom.visual.cameraMode = "tunnel-fly";
-  custom.visual.chromaticAberration = 0.65;
-  custom.visual.godRays = 0.72;
+  // CA & God Rays permanently removed in v7.0
   custom.particles.particleCountTier = "16k";
 
-  for (const [mode, expectedFps] of [[MODE_A_PRESET, 30], [MODE_B_PRESET, 60]]) {
+  for (const [mode, expectedFps] of [[MODE_A_PRESET, 60], [MODE_B_PRESET, 60]]) {
     const out = v62App.applyModeKeepingScene(mode, custom);
-    assert.equal(out.visual.width, 1280);
-    assert.equal(out.visual.height, 720);
+    assert.equal(out.visual.width, 1920);
+    assert.equal(out.visual.height, 1080);
     assert.equal(out.visual.fps, expectedFps);
     assert.equal(out.audio.includeSystemAudio, true, "System audio preserved");
     assert.equal(out.audio.preAmpGain, 7.5, "Pre-Amp preserved");
     assert.equal(out.audio.noiseGateThreshold, 0.042, "Noise Gate preserved");
     assert.equal(out.visual.gain, 2.4, "Visual Gain preserved");
     assert.equal(out.visual.cameraMode, "tunnel-fly", "Camera Mode preserved");
-    assert.equal(out.visual.chromaticAberration, 0.65, "CA preserved");
-    assert.equal(out.visual.godRays, 0.72, "God Rays preserved");
+    assert.equal(out.visual.chromaticAberration, undefined, "CA permanently absent");
+    assert.equal(out.visual.godRays, undefined, "God Rays permanently absent");
     assert.equal(out.particles.particleCountTier, "16k", "particle tier never bumped upward");
   }
 });
@@ -3416,7 +3419,7 @@ test("ZUR v6.2 (8) Adaptive FPS Governor: injected frame times step down scale &
     if (r.stepped) { stepped1 = r; tier = r.particleTier; break; }
   }
   assert.ok(stepped1 && stepped1.stepped, "stepped down on < 24 FPS");
-  assert.equal(gov.renderScale, 0.75);
+  assert.equal(gov.renderScale, 0.85);
   assert.equal(tier, "16k");
   // Manual tier change starts 5s cooldown
   gov.notifyManualTierChange(20000);
@@ -3431,7 +3434,7 @@ test("ZUR v6.2 (8) Adaptive FPS Governor: injected frame times step down scale &
     if (r.stepped) { stepped2 = r; tier = r.particleTier; break; }
   }
   assert.ok(stepped2 && stepped2.stepped, "second step-down after cooldown");
-  assert.equal(gov.renderScale, 0.5);
+  assert.equal(gov.renderScale, 0.75);
   assert.equal(tier, "8k");
 });
 
@@ -3593,7 +3596,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v20"/);
+  assert.match(sw, /const CACHE = "zur-shell-v21"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3614,8 +3617,8 @@ test("ZUR v6.4 (1) Tab Capture suppressLocalAudio defaults to false, N-1 migrati
   assert.equal(ma.audio.suppressLocalAudio, false);
   assert.equal(mb.audio.suppressLocalAudio, false);
   assert.equal(defP.audio.suppressLocalAudio, false);
-  assert.equal(sk, "zur_state_v6_7");
-  assert.equal(ss, 6.7);
+  assert.equal(sk, "zur_state_v6_8");
+  assert.equal(ss, 6.8);
   assert.ok(lsk.includes("zur_state_v6_3"), "zur_state_v6_3 in LEGACY_STORAGE_KEYS");
   const audioSrc = read("src/audio/AudioEngine.js");
   assert.match(audioSrc, /suppressLocalAudio = false/);
@@ -3660,7 +3663,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v20";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v21";/);
 });
 
 
@@ -3761,7 +3764,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v20";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v21";/);
 });
 
 
@@ -3777,10 +3780,10 @@ test("ZUR v6.6 (1) Velocity-PC Low-GPU context { antialias: false, depth: false 
   highPreset.visual.width = 1920;
   highPreset.visual.height = 1080;
   highPreset.visual.qualityTier = "high";
-  const desk = resolveRenderSize(highPreset, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "desktop", devicePixelRatio: 2 });
-  assert.ok(desk.width <= 1280 && desk.height <= 720, `Desktop cap: ${desk.width}x${desk.height}`);
-  const safe = resolveRenderSize(highPreset, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "safe", devicePixelRatio: 2 });
-  assert.ok(safe.width <= 960 && safe.height <= 540, `Safe cap: ${safe.width}x${safe.height}`);
+  const desk = resolveRenderSize(highPreset, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "desktop", devicePixelRatio: 2, isSoftware: true });
+  assert.ok(desk.width <= 1280 && desk.height <= 720, `Software Desktop cap: ${desk.width}x${desk.height}`);
+  const safe = resolveRenderSize(highPreset, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "safe", devicePixelRatio: 2, isSoftware: true });
+  assert.ok(safe.width <= 960 && safe.height <= 540, `Software Safe cap: ${safe.width}x${safe.height}`);
 
   // Raymarch loops capped <= 36 steps with if (d < 0.01) break intact
   const core = read("src/shaders/core.frag.glsl");
@@ -3884,7 +3887,7 @@ test("ZUR v6.6 (3) 3 new single-pass scenes + ShowDirector 8-scene full arsenal 
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "polar-waveform-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v20";/);
+  assert.match(sw, /const CACHE = "zur-shell-v21";/);
   assert.match(sw, /VelocityMedia\.js/);
   assert.match(sw, /polar-waveform-tunnel\.glsl/);
   assert.match(sw, /domain-warp-plasma\.glsl/);
@@ -3964,7 +3967,7 @@ test("ZUR v6.7 (2) ShowDirector 9-scene arsenal (all 6 centerpiece scenes + 3 v6
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v20";/);
+  assert.match(sw, /const CACHE = "zur-shell-v21";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
@@ -4014,7 +4017,7 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v20";/);
+  assert.match(sw, /const CACHE = "zur-shell-v21";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4095,9 +4098,190 @@ test("ZUR v6.9 (1) @Aloboimusic Liquid-Neon Ribbon Tunnel: 88 rings, 128 segment
 
   // PWA cache bump zur-shell-v20 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v20";/);
+  assert.match(sw, /const CACHE = "zur-shell-v21";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
+
+
+// ---------------------------------------------------------------- ZUR v7.0 (FirePro V3900 DX11 Live Debug Fix)
+
+test("ZUR v7.0 (1) chromaticAberration & godRays permanently removed from presets, ShowDirector, shaders, HUD, migration & JSON import", async () => {
+  const appMod = await import("../src/app/AppState.js");
+  const sdMod = await import("../src/director/ShowDirector.js");
+
+  // Crisp defaults & zero CA/godRays across all built-in presets
+  for (const p of [appMod.BLUEPRINT_EXAMPLE_PRESET, appMod.MODE_A_PRESET, appMod.MODE_B_PRESET, appMod.STAGE2_DEFAULT_PRESET]) {
+    assert.equal("chromaticAberration" in p.visual, false, "no chromaticAberration in preset");
+    assert.equal("godRays" in p.visual, false, "no godRays in preset");
+    assert.equal(p.visual.bloom, 0.12, "crisp bloom default 0.12");
+  }
+  assert.equal(appMod.MODE_A_PRESET.visual.fps, 60);
+  assert.equal(appMod.MODE_A_PRESET.visual.qualityTier, "auto");
+  assert.ok(["16k", "32k"].includes(appMod.STAGE2_DEFAULT_PRESET.particles.particleCountTier), "default particle tier 16k-32k");
+  assert.notEqual(appMod.STAGE2_DEFAULT_PRESET.particles.flowMode, "physarum", "never default to 64k Physarum");
+
+  // ShowDirector: 0 chromaticAberration/godRays across all looks & applyLookToPreset
+  for (const look of sdMod.CURATED_LOOKS) {
+    assert.equal("chromaticAberration" in (look.visual || {}), false, `${look.id} has no CA`);
+    assert.equal("godRays" in (look.visual || {}), false, `${look.id} has no godRays`);
+    const applied = sdMod.applyLookToPreset(appMod.MODE_A_PRESET, look);
+    assert.equal("chromaticAberration" in applied.visual, false);
+    assert.equal("godRays" in applied.visual, false);
+  }
+
+  // Shaders, renderers & HUD contain zero CA / godRays uniforms or controls
+  for (const file of [
+    "src/shaders/kaleido.frag.glsl",
+    "src/scenes/domain-warp-plasma.glsl",
+    "src/render/ParticleSystem3D.js",
+    "src/render/ShaderHost.js",
+    "src/render/RenderHost.js",
+    "src/controls/ControlHUD.js",
+    "src/controls/hudTabs.js",
+  ]) {
+    const body = read(file);
+    assert.doesNotMatch(body, /chromaticAberration|u_chromaticAberration|godRays|u_godRays/i, `${file} must not contain CA or godRays`);
+  }
+
+  // Shared sanitizer on BOTH localStorage load (6.7 -> 6.8) AND JSON preset import
+  const legacySaved = structuredClone(appMod.MODE_A_PRESET);
+  legacySaved.sceneId = "aurora-ribbons";
+  legacySaved.visual.chromaticAberration = 0.45;
+  legacySaved.visual.godRays = 0.50;
+  legacySaved.visual.qualityTier = "safe";
+  legacySaved.visual.fps = 30;
+  legacySaved.audio.inputMode = "microphone";
+  legacySaved.audio.suppressLocalAudio = true;
+  legacySaved.audio.bandGain = { sub: 1.5, bass: 1.6, lowMid: 1.1, highMid: 0.9, treble: 0.8 };
+
+  const fromStorage = appMod.loadStoredState(mockStorage({
+    zur_state_v6_7: JSON.stringify({ storageSchema: 6.7, preset: legacySaved }),
+  }));
+  assert.ok(fromStorage && fromStorage.migrated, "6.7 -> 6.8 migrates cleanly");
+  assert.equal(fromStorage.preset.sceneId, "waveform-ribbon-tunnel", "removed scene remapped");
+  assert.equal("chromaticAberration" in fromStorage.preset.visual, false, "CA stripped on localStorage load");
+  assert.equal("godRays" in fromStorage.preset.visual, false, "godRays stripped on localStorage load");
+  assert.equal(fromStorage.preset.visual.qualityTier, "auto", "safe upgraded to auto on localStorage load");
+  assert.equal(fromStorage.preset.visual.fps, 60, "fps 30 upgraded to 60 on localStorage load");
+  assert.equal(fromStorage.preset.audio.inputMode, "microphone", "inputMode preserved");
+  assert.equal(fromStorage.preset.audio.suppressLocalAudio, true, "suppressLocalAudio preserved on 6.7 -> 6.8");
+  assert.deepEqual(fromStorage.preset.audio.bandGain, legacySaved.audio.bandGain, "bandGain preserved");
+
+  const state = new appMod.AppState(appMod.MODE_A_PRESET);
+  const imported = state.importPreset(JSON.stringify(legacySaved));
+  assert.equal(imported.ok, true, "JSON preset import succeeds");
+  assert.equal(state.preset.sceneId, "waveform-ribbon-tunnel");
+  assert.equal("chromaticAberration" in state.preset.visual, false, "CA stripped on JSON import");
+  assert.equal("godRays" in state.preset.visual, false, "godRays stripped on JSON import");
+  assert.equal(state.preset.visual.qualityTier, "auto", "safe upgraded to auto on JSON import");
+  assert.equal(state.preset.visual.fps, 60, "fps 30 upgraded to 60 on JSON import");
+  assert.equal(state.preset.audio.inputMode, "microphone", "inputMode preserved on JSON import");
+  assert.equal(state.preset.audio.suppressLocalAudio, true, "suppressLocalAudio preserved on JSON import");
+  assert.deepEqual(state.preset.audio.bandGain, legacySaved.audio.bandGain, "bandGain preserved on JSON import");
+});
+
+test("ZUR v7.0 (2) WEBGL_debug_renderer_info classifier, native 1:1 hardware res (<= 1080p), p95 > 22ms FPS governor (0.85 -> 0.75) & analytic smoothstep AA", async () => {
+  const shMod = await import("../src/render/ShaderHost.js");
+  const rhMod = await import("../src/render/RenderHost.js");
+
+  // Software classifier matrix
+  assert.equal(shMod.isSoftwareRenderer("AMD FirePro V3900"), false, "AMD FirePro V3900 is hardware");
+  assert.equal(shMod.isSoftwareRenderer("ANGLE (AMD, AMD FirePro V3900 Direct3D11 vs_5_0 ps_5_0)"), false, "ANGLE FirePro DX11 is hardware");
+  assert.equal(shMod.isSoftwareRenderer("Microsoft Basic Render Driver"), true, "Microsoft Basic Render Driver is software");
+  assert.equal(shMod.isSoftwareRenderer("Google SwiftShader"), true, "SwiftShader is software");
+  assert.equal(shMod.isSoftwareRenderer("llvmpipe (LLVM 15.0.7, 256 bits)"), true, "llvmpipe is software");
+  assert.equal(shMod.isSoftwareRenderer("Softpipe"), true, "Softpipe is software");
+  assert.equal(shMod.isSoftwareRenderer("Mesa OffScreen"), true, "Mesa OffScreen is software");
+  assert.equal(shMod.isSoftwareRenderer(""), false, "empty string must NOT be classified as software");
+
+  // detectUnmaskedRenderer queries WEBGL_debug_renderer_info, never gl.RENDERER
+  let queriedRendererParam = false;
+  const mockGl = {
+    RENDERER: 0x1F01,
+    getExtension(name) { return name === "WEBGL_debug_renderer_info" ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : null; },
+    getParameter(p) {
+      if (p === 0x1F01) queriedRendererParam = true;
+      if (p === 0x9246) return "AMD FirePro V3900";
+      return "WebKit WebGL";
+    },
+  };
+  assert.equal(shMod.detectUnmaskedRenderer(mockGl), "AMD FirePro V3900");
+  assert.equal(queriedRendererParam, false, "must never rely on masked gl.RENDERER");
+
+  // Hardware WebGL renders native CSS 1:1 (dpr = 1.0, up to 1920x1080)
+  const hw1080 = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 1920, clientHeight: 1080 }, { runtimeProfile: "desktop", devicePixelRatio: 2, isSoftware: false });
+  assert.equal(hw1080.width, 1920, "Hardware 1080p renders 1:1 native width");
+  assert.equal(hw1080.height, 1080, "Hardware 1080p renders 1:1 native height");
+  assert.equal(hw1080.effectiveDpr, 1.0, "Hardware dpr locked to 1.0");
+  const hw4k = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "desktop", devicePixelRatio: 2, isSoftware: false });
+  assert.equal(hw4k.width, 1920, "Hardware caps at 1920x1080");
+  assert.equal(hw4k.height, 1080);
+
+  // Software WebGL keeps conservative cap
+  const swDesk = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 1920, clientHeight: 1080 }, { runtimeProfile: "desktop", devicePixelRatio: 1, isSoftware: true });
+  assert.ok(swDesk.width <= 1280 && swDesk.height <= 720, `Software desktop capped <= 720p: ${swDesk.width}x${swDesk.height}`);
+  const swSafe = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 1920, clientHeight: 1080 }, { runtimeProfile: "safe", devicePixelRatio: 1, isSoftware: true });
+  assert.ok(swSafe.width <= 960 && swSafe.height <= 540, `Software safe capped <= 540p: ${swSafe.width}x${swSafe.height}`);
+
+  // AdaptiveFpsGovernor steps 1.0 -> 0.85 -> 0.75 when p95 > 22ms (even when avgFps > 24)
+  assert.deepEqual(rhMod.GOVERNOR_SCALES, [1.0, 0.85, 0.75]);
+  const gov = new rhMod.AdaptiveFpsGovernor({ enabled: true });
+  for (let i = 0; i < 90; i += 1) {
+    const r = gov.injectFrameTime(25, { hidden: false, nowMs: 1000 + i * 25, particleTier: "16k" });
+    if (r.stepped) break;
+  }
+  assert.equal(gov.renderScale, 0.85, "p95 = 25ms (> 22ms) steps scale to 0.85");
+  for (let i = 0; i < 90; i += 1) {
+    const r = gov.injectFrameTime(25, { hidden: false, nowMs: 10000 + i * 25, particleTier: "8k" });
+    if (r.stepped) break;
+  }
+  assert.equal(gov.renderScale, 0.75, "second p95 > 22ms window steps scale to 0.75");
+
+  // Analytic smoothstep() edge falloff in WaveformRibbonTunnel.js
+  const ribbonSrc = read("src/render/WaveformRibbonTunnel.js");
+  assert.match(ribbonSrc, /fwidth\(d\)/, "analytic fwidth(d) derivative");
+  assert.match(ribbonSrc, /smoothstep\(1\.0 - fw \* 1\.5, 1\.0, d\)/, "analytic smoothstep edge falloff");
+});
+
+test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out-params with single exit + sw.js zur-shell-v21", () => {
+  const sim = read("src/shaders/sim.vert.glsl");
+  const ren = read("src/shaders/render.vert.glsl");
+
+  function extractFn(source, sig) {
+    const start = source.indexOf(sig);
+    assert.ok(start >= 0, `found ${sig}`);
+    let depth = 0;
+    let began = false;
+    for (let i = start; i < source.length; i += 1) {
+      if (source[i] === "{") { depth += 1; began = true; }
+      else if (source[i] === "}") { depth -= 1; if (began && depth === 0) return source.slice(start, i + 1); }
+    }
+    throw new Error(`unterminated ${sig}`);
+  }
+
+  for (const [srcText, sig] of [
+    [sim, "vec3 fractalCoreTarget(float seed, uint uid)"],
+    [sim, "vec3 harmonicFerrofluidTarget(float seed, uint uid)"],
+    [sim, "vec3 formationTarget(vec3 pos, float seed, float phase, uint uid)"],
+    [sim, "vec3 kineticForce(vec3 pos, vec3 vel, float seed, uint uid)"],
+  ]) {
+    const fn = extractFn(srcText, sig);
+    assert.match(fn, /vec3 result =/, `${sig} initializes result`);
+    assert.equal((fn.match(/\breturn\b/g) || []).length, 1, `${sig} has single guaranteed return`);
+  }
+
+  const pulseFn = extractFn(ren, "bool pulseLatticeNode(uint iid, int latticeLayout, out vec3 p, out int band)");
+  assert.match(pulseFn, /p = vec3\(0\.0\);/, "pulseLatticeNode initializes out vec3 p");
+  assert.match(pulseFn, /band = 0;/, "pulseLatticeNode initializes out int band");
+  assert.match(pulseFn, /bool valid = false;/, "pulseLatticeNode initializes valid flag");
+  assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
+
+  const sw = read("sw.js");
+  assert.match(sw, /const CACHE = "zur-shell-v21";/);
+  assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
+  assert.doesNotMatch(sw, /"\/assets\//);
+});
+
 
 for (const entry of tests) {
   try {

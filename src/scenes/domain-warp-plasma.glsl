@@ -1,4 +1,4 @@
-// ZUR v6.6 — Domain Warp Plasma (single-pass LUT-powered fluid warp + onset RGB CA impulse).
+// ZUR v6.6 — Domain Warp Plasma (single-pass LUT-powered fluid warp + crisp contour ridges).
 // Replaces expensive per-pixel trig FBM with 2 tileable u_noiseTex (TEXTURE4) taps + live u_audioTex (TEXTURE3).
 vec3 renderScene(highp vec2 uv) {
   highp vec2 shifted = uv - vec2(0.5 * u_viewportXOffset, 0.5 * u_viewportYOffset);
@@ -17,24 +17,16 @@ vec3 renderScene(highp vec2 uv) {
   highp vec2 warp = (n1.rb - 0.5) * (0.48 + 0.55 * (u_bass + lowFft) + 0.25 * wave);
   highp vec2 warpedUv = baseUv * 1.45 + warp + vec2(-t * 0.28, t * 0.31);
 
-  // UV-offset RGB Chromatic Aberration impulse on snare / onset hits
-  highp float caAmp = (0.004 + 0.022 * u_onset + 0.012 * u_chromaticAberration * (u_onset + highFft)) * u_cleanGate;
-  highp vec2 caDir = normalize(p + vec2(1e-4)) * caAmp;
-
-  mediump float fR = texture(u_noiseTex, warpedUv + caDir).g;
+  // Crisp single-sample plasma field (zero chromatic aberration)
   mediump float fG = texture(u_noiseTex, warpedUv).g;
-  mediump float fB = texture(u_noiseTex, warpedUv - caDir).g;
 
   // Crisp contour ridges through the plasma field
-  mediump float ridgeR = smoothstep(0.18, 0.88, fR);
   mediump float ridgeG = smoothstep(0.18, 0.88, fG);
-  mediump float ridgeB = smoothstep(0.18, 0.88, fB);
   mediump float crest = smoothstep(0.62, 0.92, fG) * (0.55 + 0.85 * midFft + 0.55 * u_onset);
 
   mediump vec3 palBase = mix(u_palette[0], u_palette[2], ridgeG);
   mediump vec3 palHot = mix(u_palette[3], u_palette[4], clamp(highFft + u_onset * 0.6, 0.0, 1.0));
-  mediump vec3 rgbSplit = vec3(ridgeR, ridgeG, ridgeB);
-  mediump vec3 col = palBase * (0.35 + 0.85 * rgbSplit) + palHot * crest * 0.85;
+  mediump vec3 col = palBase * (0.35 + 0.85 * ridgeG) + palHot * crest * 0.85;
 
   // Crisp thin waveform filament riding across the plasma
   mediump float filament = smoothstep(0.018, 0.002, abs(p.y - wave * 0.28 - (fG - 0.5) * 0.14));

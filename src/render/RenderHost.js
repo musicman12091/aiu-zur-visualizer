@@ -9,6 +9,15 @@ import { TrailTransitionGuard, transitionSignature } from "./PostProcessPass.js"
 /** Four hardware tiers. Tier 1 matches Mode A; Tier 2 matches Mode B. */
 export const QUALITY_TIERS = Object.freeze([
   Object.freeze({
+    id: "auto",
+    label: "Auto (Native 1:1 Hardware)",
+    width: 1920,
+    height: 1080,
+    fps: 60,
+    complexity: 0.65,
+    maxRaymarchSteps: 48,
+  }),
+  Object.freeze({
     id: "safe",
     label: "Tier 1 Safe Baseline",
     width: 1280,
@@ -46,17 +55,18 @@ export const QUALITY_TIERS = Object.freeze([
   }),
 ]);
 
-export const GOVERNOR_SCALES = Object.freeze([1.0, 0.75, 0.5]);
+export const GOVERNOR_SCALES = Object.freeze([1.0, 0.85, 0.75]);
 export const GOVERNOR_MIN_FPS = 24;
+export const GOVERNOR_P95_THRESHOLD_MS = 22;
 export const GOVERNOR_WINDOW_MS = 2000;
 export const GOVERNOR_MAX_DT_MS = 100;
 export const GOVERNOR_COOLDOWN_MS = 5000;
 
 /**
- * Adaptive FPS Governor (ZUR v6.2):
+ * Adaptive FPS Governor (ZUR v7.0):
  * Tracks a rolling 2 s frame-time window (ignoring document.hidden frames, clamping dt <= 100 ms, 5 s cooldown after
- * manual tier changes). When avg FPS < 24 while active, steps down renderScale (1.0 -> 0.75 -> 0.5) and particle tier
- * down to "8k". Exposes injectFrameTime() for deterministic unit testing.
+ * manual tier changes). When measured p95 > 22 ms or avg FPS < 24 while active, steps down renderScale
+ * (1.0 -> 0.85 -> 0.75) and particle tier down to "8k". Exposes injectFrameTime() for deterministic unit testing.
  */
 export class AdaptiveFpsGovernor {
   constructor({ enabled = true, onStepDown = null } = {}) {
@@ -65,8 +75,10 @@ export class AdaptiveFpsGovernor {
     this.scaleIndex = 0;
     this.windowMs = 0;
     this.windowFrames = 0;
+    this.windowSamples = [];
     this.cooldownUntil = 0;
     this.lastAvgFps = 60;
+    this.lastP95Ms = 16.67;
     this.stepDownCount = 0;
   }
 
@@ -85,6 +97,7 @@ export class AdaptiveFpsGovernor {
   resetWindow() {
     this.windowMs = 0;
     this.windowFrames = 0;
+    this.windowSamples = [];
   }
 
   notifyManualTierChange(nowMs = 0) {
@@ -106,14 +119,18 @@ export class AdaptiveFpsGovernor {
     if (nowMs < this.cooldownUntil) return { stepped: false, renderScale: this.renderScale, particleTier };
     this.windowMs += clamped;
     this.windowFrames += 1;
+    this.windowSamples.push(clamped);
     if (this.windowMs < GOVERNOR_WINDOW_MS) {
       return { stepped: false, renderScale: this.renderScale, particleTier };
     }
     const avgFps = (this.windowFrames * 1000) / Math.max(this.windowMs, 1);
+    const sorted = [...this.windowSamples].sort((a, b) => a - b);
+    const p95Ms = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? clamped;
     this.lastAvgFps = avgFps;
+    this.lastP95Ms = p95Ms;
     this.resetWindow();
-    if (avgFps >= GOVERNOR_MIN_FPS) {
-      return { stepped: false, avgFps, renderScale: this.renderScale, particleTier };
+    if (avgFps >= GOVERNOR_MIN_FPS && p95Ms <= GOVERNOR_P95_THRESHOLD_MS) {
+      return { stepped: false, avgFps, p95Ms, renderScale: this.renderScale, particleTier };
     }
     let stepped = false;
     let nextTier = particleTier;
@@ -128,9 +145,9 @@ export class AdaptiveFpsGovernor {
     }
     if (stepped) {
       this.stepDownCount += 1;
-      this.onStepDown?.({ renderScale: this.renderScale, particleTier: nextTier, avgFps });
+      this.onStepDown?.({ renderScale: this.renderScale, particleTier: nextTier, avgFps, p95Ms });
     }
-    return { stepped, avgFps, renderScale: this.renderScale, particleTier: nextTier };
+    return { stepped, avgFps, p95Ms, renderScale: this.renderScale, particleTier: nextTier };
   }
 }
 
@@ -139,22 +156,27 @@ export class AdaptiveFpsGovernor {
  * Caps internal DPR <= 1.0 on Desktop/Safe (<= 1.25 on Mobile), enforces max 720p when Mode A/B is active,
  * and applies Adaptive FPS Governor renderScale.
  */
-export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "desktop", renderScale = 1.0, devicePixelRatio = null } = {}) {
+export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "desktop", renderScale = 1.0, devicePixelRatio = null, isSoftware = false } = {}) {
   const visual = preset?.visual || {};
   const tier = QUALITY_TIERS.find((item) => item.id === visual.qualityTier) || QUALITY_TIERS[0];
-  let targetW = visual.width || tier.width;
-  let targetH = visual.height || tier.height;
-  // ZUR v6.6 Velocity-PC internal resolution cap: <= 1280x720 Desktop, <= 960x540 Safe profile (CSS upscales free).
-  if (runtimeProfile === "safe") {
-    targetW = Math.min(targetW, 960);
-    targetH = Math.min(targetH, 540);
-  } else if (runtimeProfile === "desktop" || tier.id === "safe" || tier.id === "motion") {
-    targetW = Math.min(targetW, 1280);
-    targetH = Math.min(targetH, 720);
+  let targetW = tier.id === "auto" ? 1920 : (visual.width || tier.width);
+  let targetH = tier.id === "auto" ? 1080 : (visual.height || tier.height);
+  // ZUR v7.0: Hardware WebGL renders native CSS 1:1 (dpr = 1.0, up to 1920x1080); conservative 720p/540p cap is ONLY for software WebGL.
+  if (isSoftware) {
+    if (runtimeProfile === "safe") {
+      targetW = Math.min(targetW, 960);
+      targetH = Math.min(targetH, 540);
+    } else {
+      targetW = Math.min(targetW, 1280);
+      targetH = Math.min(targetH, 720);
+    }
+  } else {
+    targetW = Math.min(targetW, 1920);
+    targetH = Math.min(targetH, 1080);
   }
-  const dprCap = maxDprForProfile(runtimeProfile);
+  const dprCap = isSoftware ? maxDprForProfile(runtimeProfile) : 1.0;
   const rawDpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : (globalThis.devicePixelRatio || 1);
-  const effectiveDpr = Math.min(Math.max(1, rawDpr), dprCap);
+  const effectiveDpr = isSoftware ? Math.min(Math.max(1, rawDpr), dprCap) : 1.0;
   if (canvas?.clientWidth > 0 && canvas?.clientHeight > 0) {
     const cssLong = Math.max(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
     const cssShort = Math.min(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
@@ -174,6 +196,7 @@ export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "des
     tier,
     renderScale: scale,
     effectiveDpr,
+    isSoftware: Boolean(isSoftware),
   };
 }
 
@@ -299,6 +322,7 @@ export class RenderHost {
     const size = resolveRenderSize(this.getPreset(), this.canvas, {
       runtimeProfile: this.getRuntimeProfile(),
       renderScale: this.fpsGovernor.renderScale,
+      isSoftware: Boolean(this.shaderHost?.softwareRenderer),
     });
     this.shaderHost.resize(size.width, size.height);
     this.particleSystem?.resize(size.width, size.height);
@@ -328,6 +352,7 @@ export class RenderHost {
     const size = resolveRenderSize(preset, this.canvas, {
       runtimeProfile,
       renderScale: this.fpsGovernor.renderScale,
+      isSoftware: Boolean(this.shaderHost?.softwareRenderer),
     });
     if (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height) {
       this.shaderHost.resize(size.width, size.height);
@@ -413,7 +438,6 @@ export class RenderHost {
       isSilent: Boolean(frame.isSilent),
       cleanGate: gate,
       emission,
-      chromaticAberration: visual.chromaticAberration ?? 0.3,
       kaleidoSegments: preset.particles?.kaleidoSegments ?? 0,
     });
     const hudOpen = Boolean(this.isHudOpen?.());
