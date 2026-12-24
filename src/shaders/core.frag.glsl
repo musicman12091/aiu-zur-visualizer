@@ -21,6 +21,7 @@ uniform int u_colorPalette;   // 0 true-neon, 1 full-spectrum, 2 white-static, 3
 uniform float u_spectralCentroid;
 uniform float u_emission;       // ZUR-GH-013 reactivity emission (0.00 = true-gate silence, black)
 uniform float u_hueShift;       // ZUR-GH-014 universal palette Hue Shift (turns), same as render.frag.glsl
+uniform float u_hueCycleSpeed;  // ZUR v7.4: active live spectrum rotation speed (0.0 = static palette)
 
 out vec4 fragColor;
 
@@ -35,17 +36,25 @@ vec3 liftDarkNavyCore(vec3 c) {
   return mix(c, cyanViolet, navyMask * 0.88);
 }
 
-vec3 hueRotate(vec3 c, float turns) {
+vec3 rotateChromaSatCore(vec3 c, float turns) {
   vec3 result = c;
-  if (abs(turns) >= 1e-4) {
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak > 1e-5 && abs(turns) >= 1e-4) {
+    float low = min(c.r, min(c.g, c.b));
+    float origSat = (peak - low) / peak;
     float a = turns * 6.28318530718;
-    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    float cb = c.b - y;
-    float cr = c.r - y;
-    float nr = y + (cb * sin(a) + cr * cos(a));
-    float nb = y + (cb * cos(a) - cr * sin(a));
-    float ng = (y - 0.2126 * nr - 0.0722 * nb) / 0.7152;
-    result = liftDarkNavyCore(max(vec3(nr, ng, nb), vec3(0.0)));
+    vec3 k = vec3(0.57735026919);
+    float ca = cos(a);
+    float sa = sin(a);
+    vec3 rot = max(c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca), vec3(0.0));
+    rot = liftDarkNavyCore(rot);
+    float rPeak = max(rot.r, max(rot.g, rot.b));
+    float rLow = min(rot.r, min(rot.g, rot.b));
+    if (rPeak > 1e-5) {
+      vec3 pure = (rot - rLow) / max(rPeak - rLow, 1e-5);
+      vec3 satRestored = mix(vec3(1.0), pure, origSat) * peak;
+      result = origSat > 1e-3 ? satRestored : rot * (peak / rPeak);
+    }
   }
   return result;
 }
@@ -154,7 +163,10 @@ void main() {
     vec3 c1 = mix(c0, vec3(0.2542, 0.0242, 0.7605), smoothstep(0.34, 0.67, ramp));
     color = mix(c1, vec3(0.0, 1.0, 0.1329), smoothstep(0.67, 1.0, ramp));
   }
-  color = liftDarkNavyCore(hueRotate(color, u_hueShift));
+  float liveHue = u_hueShift + (u_hueCycleSpeed > 0.0001
+    ? fract(u_time * u_hueCycleSpeed) + 0.045 * clamp(u_onset, 0.0, 1.0) + 0.025 * clamp(u_bass, 0.0, 1.0)
+    : 0.0);
+  color = liftDarkNavyCore(rotateChromaSatCore(color, liveHue));
   // Dark carved valleys + bright specular extruded tips on bass/lowMid hits
   color *= (0.18 + 0.92 * diffuse + 0.55 * u_bass + 0.35 * u_lowMid) * valleyOcclusion;
   color += u_palette[4] * (rim * (0.28 + 0.55 * u_bass));

@@ -26,6 +26,10 @@ import {
   COLOR_PALETTES,
   KINETIC_MODES,
   REACTIVITY_MODES,
+  NEON_VORTEX_ORBIT_DIST,
+  SWARM_ORBIT_SPEED_DEFAULT,
+  SWARM_PITCH_SPEED_DEFAULT,
+  writeSwarmOrbitEye,
   cleanGate,
   gatedTrailKeep,
   maxBandEnergy,
@@ -198,7 +202,7 @@ const RENDER_UNIFORMS = [
   "u_particleSize", "u_activeCount", "u_viewportXOffset", "u_viewportYOffset", "u_trailEnergyNorm",
   "u_cameraZoom", "u_particleStyle", "u_colorPalette", "u_formationType", "u_reactivityGain",
   "u_bass", "u_onset", "u_treble", "u_spectralCentroid", "u_kineticMode", "u_megastructure",
-  "u_reactivityMode", "u_highMid", "u_hueShift", "u_neuralPhase",
+  "u_reactivityMode", "u_highMid", "u_hueShift", "u_hueCycleSpeed", "u_neuralPhase",
 ];
 const POST_UNIFORMS = [
   "u_scene", "u_resolution", "u_kaleidoSegments", "u_kaleidoAngle", "u_kaleidoZoom",
@@ -228,7 +232,7 @@ export class ParticleSystem3D {
     this.coreForwardOut = null;
     this.totalSteps = 0;
     this.framesRendered = 0;
-    this.autoCount = resolveParticleCount("64k", mobile);
+    this.autoCount = resolveParticleCount("16k", mobile);
     this.slowWindows = 0;
     this.count = this.autoCount;
     this.sceneFormat = "none";
@@ -273,7 +277,7 @@ export class ParticleSystem3D {
       this.postLoc = locations(gl, this.postProgram, POST_UNIFORMS);
       this.coreLoc = locations(gl, this.coreProgram, [
         "u_resolution", "u_eye", "u_forward", "u_right", "u_up", "u_palette", "u_time", "u_bass", "u_lowMid", "u_onset", "u_steps",
-        "u_cameraZoom", "u_colorPalette", "u_spectralCentroid", "u_viewportXOffset", "u_viewportYOffset", "u_emission", "u_hueShift",
+        "u_cameraZoom", "u_colorPalette", "u_spectralCentroid", "u_hueCycleSpeed", "u_viewportXOffset", "u_viewportYOffset", "u_emission", "u_hueShift",
       ]);
 
       // Ping-pong interleaved Float32 state: [a_pos vec4 | a_vel vec4] x MAX_PARTICLES.
@@ -344,6 +348,7 @@ export class ParticleSystem3D {
   }
 
   _makeSceneTarget(internalFormat, format, type) {
+    // ZUR v7.4 DDR3 zero-chop FBO: RGBA8 color-only target (zero DEPTH_COMPONENT24 allocation on particle FBO).
     const gl = this.gl;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -352,24 +357,18 @@ export class ParticleSystem3D {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, this.width, this.height, 0, format, type, null);
-    const depth = gl.createRenderbuffer();
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, this.width, this.height);
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
     if (!complete) {
       gl.deleteFramebuffer(framebuffer);
-      gl.deleteRenderbuffer(depth);
       gl.deleteTexture(texture);
       return null;
     }
-    return { texture, depth, framebuffer };
+    return { texture, depth: null, framebuffer };
   }
 
   resize(width, height) {
@@ -379,17 +378,17 @@ export class ParticleSystem3D {
     const gl = this.gl;
     if (this.scene) {
       gl.deleteFramebuffer(this.scene.framebuffer);
-      gl.deleteRenderbuffer(this.scene.depth);
+      if (this.scene.depth) gl.deleteRenderbuffer(this.scene.depth);
       gl.deleteTexture(this.scene.texture);
       this.scene = null;
     }
-    // ZUR v7.1 FirePro V3900 DDR3 bandwidth fast path: always use RGBA8 offscreen FBO (halves bandwidth vs RGBA16F).
+    // ZUR v7.1 / v7.4 FirePro V3900 DDR3 bandwidth fast path: RGBA8 color-only offscreen FBO (zero depth buffer).
     this.scene = this._makeSceneTarget(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     this.sceneFormat = "RGBA8";
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer);
     gl.viewport(0, 0, this.width, this.height);
     gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -502,6 +501,27 @@ export class ParticleSystem3D {
     this.stepsLastFrame = steps;
     this.simPaused = pulse;
 
+    const neonVortex = !pulse && !extras.megastructure && particles.formationType === "neon-tunnel";
+    const neuralBrain = !pulse && !extras.megastructure && particles.formationType === "neural-brain";
+    const waveGrid = pulse && particles.pulseLayout === "wave-grid";
+    const cameraMode = visual?.cameraMode || "orbit-3d";
+    const mega = Boolean(extras.megastructure);
+    const camTime = this.simTime + steps * simDt;
+    let baseDist = neonVortex ? (NEON_VORTEX_ORBIT_DIST - (frame.bass || 0) * 0.35)
+      : neuralBrain ? (10.6 - (frame.bass || 0) * 0.30)
+      : (11.5 - (frame.bass || 0) * 0.90);
+    if (mega && cameraMode === "tunnel-fly") baseDist = 9.4 + Math.sin(camTime * 0.55) * 2.0 - (frame.bass || 0) * 0.75;
+    writeSwarmOrbitEye(
+      this.eye,
+      camTime,
+      particles.kaleidoSegments || 0,
+      cameraMode === "static" ? "static" : cameraMode === "tunnel-fly" ? "tunnel-fly" : cameraMode === "beat-bank" ? "beat-bank" : "orbit-3d",
+      baseDist,
+      waveGrid,
+      SWARM_ORBIT_SPEED_DEFAULT,
+      SWARM_PITCH_SPEED_DEFAULT,
+    );
+
     const useNeighbors = modeIndex >= 2 && modeIndex <= 3 && !pulse ? 1 : 0;
     if (steps > 0) {
       gl.useProgram(this.simProgram);
@@ -565,42 +585,13 @@ export class ParticleSystem3D {
       this.totalSteps += steps;
     }
 
-    // Camera: slow orbit.
+    // Camera: ZUR v7.4 smooth 360-deg + +/-39-deg spherical lookAt(0,0,0) orbit when kaleidoSegments === 0, centered when > 0.
     const t = this.simTime;
-    // Tunnel / ring formations face the camera down the Z axis (sim.vert.glsl adds the 12° tilt), with a gentle sway.
-    const downZ = !pulse && (particles.formationType === "neon-tunnel" || particles.formationType === "polygon-rings");
-    const neonVortex = !pulse && !extras.megastructure && particles.formationType === "neon-tunnel";
-    const neuralBrain = !pulse && !extras.megastructure && particles.formationType === "neural-brain";
-    const waveGrid = pulse && particles.pulseLayout === "wave-grid";
-    const cameraMode = visual?.cameraMode || "orbit-3d";
-    // ZUR-GH-012: the megastructure raymarch eye follows the camera mode visibly: Orbit 3D circles the core at 0.20 rad/s,
-    // Tunnel Fly dollies in and out along a swaying path (u_eye / u_forward in core.frag.glsl are built from this.eye).
-    // ZUR v7.3: Synapse Cortex (neural-brain) damps global 360-deg orbital spin to a gentle +-8 deg 3D parallax cradle.
-    const mega = Boolean(extras.megastructure);
-    const orbit = cameraMode === "static" ? 0
-      : downZ ? Math.sin(t * 0.09) * 0.14
-      : neuralBrain ? Math.sin(t * 0.14) * 0.14
-      : t * (mega ? 0.20 : 0.06);
-    let dist = neonVortex ? (7.2 - (frame.bass || 0) * 0.45)
-      : neuralBrain ? (10.9 - (frame.bass || 0) * 0.24)
-      : (11.5 - (frame.bass || 0) * 1.2);
-    if (mega && cameraMode === "tunnel-fly") dist = 9.4 + Math.sin(t * 0.55) * 2.2 - (frame.bass || 0) * 0.9;
-    this.eye[0] = Math.sin(orbit) * dist;
-    this.eye[1] = waveGrid ? 0 : cameraMode === "static" ? (downZ ? 0 : (neuralBrain ? 1.55 : 2.2))
-      : downZ ? Math.sin(t * 0.07) * 0.32
-      : neuralBrain ? 1.55 + Math.sin(t * 0.11) * 0.26
-      : 2.2 + Math.sin(t * 0.07) * 1.6;
-    this.eye[2] = neonVortex
-      ? dist + Math.sin(t * 0.35) * 0.18
-      : neuralBrain
-        ? Math.cos(orbit) * dist + Math.sin(t * 0.22) * 0.15
-        : (cameraMode === "tunnel-fly" && !mega ? 9.5 + Math.sin(t * 0.4) * 0.3 : Math.cos(orbit) * dist);
-    if (mega && cameraMode === "tunnel-fly") this.eye[0] += Math.sin(t * 0.8) * 1.2;
     const aspect = this.width / this.height;
     perspective(this.proj, ((waveGrid ? 36 : 50) * Math.PI) / 180, aspect, 0.1, 60);
     lookAt(this.view, this.eye, this.origin);
     if (cameraMode === "beat-bank") {
-      const bankDamp = neuralBrain ? 0.22 : 1.0;
+      const bankDamp = (particles.kaleidoSegments || 0) > 0 ? 0.35 : 1.0;
       const bank = (Math.sin(t * 2.0) * 0.07 + (frame.onset || 0) * 0.18) * bankDamp;
       const c = Math.cos(bank);
       const s = Math.sin(bank);
@@ -679,6 +670,7 @@ export class ParticleSystem3D {
       gl.uniform1f(C.u_viewportYOffset, viewportYOffset);
       gl.uniform1f(C.u_emission, emission);
       gl.uniform1f(C.u_hueShift, visual?.hueShift || 0);
+      if (C.u_hueCycleSpeed) gl.uniform1f(C.u_hueCycleSpeed, visual?.hueCycleSpeed || 0);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -715,6 +707,7 @@ export class ParticleSystem3D {
     gl.uniform1i(R.u_reactivityMode, reactivityIndex);
     gl.uniform1f(R.u_spectralCentroid, centroid);
     gl.uniform1f(R.u_hueShift, visual?.hueShift || 0);
+    if (R.u_hueCycleSpeed) gl.uniform1f(R.u_hueCycleSpeed, visual?.hueCycleSpeed || 0);
     if (R.u_neuralPhase) gl.uniform1f(R.u_neuralPhase, this.neuralPhase);
     gl.uniform1f(R.u_size, particles.particleSize);
     gl.uniform1f(R.u_particleSize, particles.particleSize);
@@ -746,7 +739,6 @@ export class ParticleSystem3D {
     else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     gl.bindVertexArray(null);
     gl.depthMask(true);
-    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
 
     // Pass 2: default framebuffer — kaleidoscope + tone map + sRGB.
     if (particles.kaleidoSpin) {

@@ -435,7 +435,7 @@ export class RenderHost {
     const visual = preset.visual;
     const mid = clamp01((frame.lowMid + frame.highMid) * 0.5);
     // ZUR-GH-014 universal palette: particles.colorPalette + visual.hueShift drive aurora, canyon, megastructure, pulse
-    // field and the particle engine (visual.paletteId is a legacy field and no longer selects colours).
+    // field and the particle engine (live hueCycleSpeed is evaluated inline inside each fragment shader).
     const palette = universalPalette(preset.particles?.colorPalette || "true-neon", visual.hueShift || 0);
     // ZUR-GH-013 true silence-to-peak gate shared by every engine (aurora / canyon / megastructure / particles).
     const reactivityMode = preset.particles?.reactivityMode || "true-gate";
@@ -503,6 +503,7 @@ export class RenderHost {
         emission,
         cleanGate: gate,
         hueShift: visual.hueShift || 0,
+        hueCycleSpeed: visual.hueCycleSpeed || 0,
         gain: visual.gain ?? 1,
         palette: preset.particles?.colorPalette || "true-neon",
         cameraMode: visual.cameraMode || "tunnel-fly",

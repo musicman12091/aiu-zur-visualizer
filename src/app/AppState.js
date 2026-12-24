@@ -694,6 +694,7 @@ export function validatePreset(input) {
       errors.push(`visual.paletteId must be one of ${PALETTE_IDS.join(", ")}`);
     }
     numberIn(visual.hueShift, -1, 1, "visual.hueShift", errors);
+    if (visual.hueCycleSpeed != null) numberIn(visual.hueCycleSpeed, 0, 1, "visual.hueCycleSpeed", errors);
     numberIn(visual.bloom, 0, 1, "visual.bloom", errors);
     numberIn(visual.trailHalfLifeMs, 1, 5000, "visual.trailHalfLifeMs", errors);
     numberIn(visual.cameraShake, 0, 1, "visual.cameraShake", errors);

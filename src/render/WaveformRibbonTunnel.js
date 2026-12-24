@@ -480,6 +480,10 @@ precision highp float;
 
 uniform float u_emission;
 uniform float u_hueShift;
+uniform float u_hueCycleSpeed;
+uniform float u_time;
+uniform float u_onset;
+uniform float u_bass;
 uniform float u_gain;
 uniform int u_paletteMode;
 uniform sampler2D u_audioTex;
@@ -490,14 +494,28 @@ in float v_age;
 in float v_energy;
 out vec4 fragColor;
 
-const float TAU = 6.2831853;
+const float TAU = 6.28318530718;
 
 vec3 hueRotateSat(vec3 c, float turns) {
-  float a = turns * TAU;
-  vec3 k = vec3(0.57735027);
-  float ca = cos(a);
-  float sa = sin(a);
-  return max(c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca), vec3(0.0));
+  vec3 result = c;
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak > 1e-5 && abs(turns) >= 1e-4) {
+    float low = min(c.r, min(c.g, c.b));
+    float origSat = (peak - low) / peak;
+    float a = turns * TAU;
+    vec3 k = vec3(0.57735026919);
+    float ca = cos(a);
+    float sa = sin(a);
+    vec3 rot = max(c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca), vec3(0.0));
+    float rPeak = max(rot.r, max(rot.g, rot.b));
+    float rLow = min(rot.r, min(rot.g, rot.b));
+    if (rPeak > 1e-5) {
+      vec3 pure = (rot - rLow) / max(rPeak - rLow, 1e-5);
+      vec3 satRestored = mix(vec3(1.0), pure, origSat) * peak;
+      result = origSat > 1e-3 ? satRestored : rot * (peak / rPeak);
+    }
+  }
+  return result;
 }
 
 vec3 tunnelPalette(float t, float pk, int mode) {
@@ -579,8 +597,11 @@ void main() {
 
   float sparkle = texture(u_audioTex, vec2(age, 0.25)).r;
   vec3 base = tunnelPalette(age, pk, u_paletteMode);
-  vec3 tinted = abs(u_hueShift) > 0.001
-    ? mix(base, hueRotateSat(base, u_hueShift), smoothstep(0.10, 0.28, age))
+  float liveHue = u_hueShift + (u_hueCycleSpeed > 0.0001
+    ? fract(u_time * u_hueCycleSpeed - age * 0.22) + 0.045 * clamp(u_onset, 0.0, 1.0) + 0.025 * clamp(u_bass, 0.0, 1.0)
+    : 0.0);
+  vec3 tinted = abs(liveHue) > 0.001
+    ? mix(base, hueRotateSat(base, liveHue), smoothstep(0.08, 0.24, age))
     : base;
 
   // Blazing core highlight near portal throat + on elevated 3D wave cliff fingers
@@ -983,6 +1004,10 @@ export class WaveformRibbonTunnel {
       zBias: gl.getUniformLocation(this.ribbonProg, "u_zBias"),
       emission: gl.getUniformLocation(this.ribbonProg, "u_emission"),
       hueShift: gl.getUniformLocation(this.ribbonProg, "u_hueShift"),
+      hueCycleSpeed: gl.getUniformLocation(this.ribbonProg, "u_hueCycleSpeed"),
+      time: gl.getUniformLocation(this.ribbonProg, "u_time"),
+      onset: gl.getUniformLocation(this.ribbonProg, "u_onset"),
+      bass: gl.getUniformLocation(this.ribbonProg, "u_bass"),
       gain: gl.getUniformLocation(this.ribbonProg, "u_gain"),
       paletteMode: gl.getUniformLocation(this.ribbonProg, "u_paletteMode"),
       audioTex: gl.getUniformLocation(this.ribbonProg, "u_audioTex"),
@@ -1005,6 +1030,7 @@ export class WaveformRibbonTunnel {
     emission = 1,
     cleanGate = 1,
     hueShift = 0,
+    hueCycleSpeed = 0,
     gain = 1,
     palette = "aloboi-electric",
     cameraMode = "tunnel-fly",
@@ -1257,6 +1283,10 @@ export class WaveformRibbonTunnel {
       gl.uniform1f(this.ribbonLoc.zBias, RIBBON_VIEW_Z_BIAS);
       gl.uniform1f(this.ribbonLoc.emission, emission);
       gl.uniform1f(this.ribbonLoc.hueShift, hueShift);
+      if (this.ribbonLoc.hueCycleSpeed) gl.uniform1f(this.ribbonLoc.hueCycleSpeed, hueCycleSpeed);
+      if (this.ribbonLoc.time) gl.uniform1f(this.ribbonLoc.time, this.time);
+      if (this.ribbonLoc.onset) gl.uniform1f(this.ribbonLoc.onset, onset);
+      if (this.ribbonLoc.bass) gl.uniform1f(this.ribbonLoc.bass, frame?.bass ?? 0);
       gl.uniform1f(this.ribbonLoc.gain, gain);
       gl.uniform1i(this.ribbonLoc.paletteMode, paletteMode);
       if (this.ribbonLoc.audioTex) gl.uniform1i(this.ribbonLoc.audioTex, AUDIO_TEX_UNIT);

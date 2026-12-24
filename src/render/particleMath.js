@@ -1219,3 +1219,139 @@ export function boostSphereDotColor([r, g, b], { emission = 1, colorPalette = 0 
   }
   return [br * emission, bg * emission, bb * emission];
 }
+
+// ---- ZUR v7.4 Smooth 360-deg + Up/Down Spherical Orbit Camera & Saturation-Preserving Live Hue-Shift ----
+
+export const SWARM_ORBIT_SPEED_DEFAULT = 0.24;
+export const SWARM_PITCH_SPEED_DEFAULT = 0.15;
+export const SWARM_ELEVATION_MAX_RAD = 0.68; // +/-38.96 deg vertical arc (gimbal-safe for up = (0, 1, 0))
+export const NEON_VORTEX_ORBIT_DIST = 6.0;   // ~2.0x closer than 11.5 baseline so ring + spiral arms fill frame
+
+/**
+ * Zero-allocation spherical orbit camera writer for ParticleSystem3D.render().
+ * - Whenever kaleidoSegments === 0 (and cameraMode !== "static"): orbits a full 360 deg horizontally
+ *   (azimuth = (time * orbitSpeed) % (2*PI)) while sweeping elevation = 0.68 * sin(time * pitchSpeed)
+ *   (+/-39 deg vertical arc) aimed at target = (0, 0, 0) with up = (0, 1, 0).
+ * - Whenever kaleidoSegments > 0: keeps camera centered on +Z (eye = [0, 0, dist]) for razor-clean mirror seams.
+ */
+export function writeSwarmOrbitEye(
+  outEye,
+  time = 0,
+  kaleidoSegments = 0,
+  cameraMode = "orbit-3d",
+  baseDist = 11.5,
+  waveGrid = false,
+  orbitSpeed = SWARM_ORBIT_SPEED_DEFAULT,
+  pitchSpeed = SWARM_PITCH_SPEED_DEFAULT,
+) {
+  let dist = baseDist;
+  if (cameraMode === "tunnel-fly") {
+    dist = baseDist * (0.88 + 0.12 * Math.sin(time * 0.48));
+  }
+  if ((kaleidoSegments || 0) > 0) {
+    outEye[0] = 0;
+    outEye[1] = 0;
+    outEye[2] = dist;
+    return dist;
+  }
+  if (cameraMode === "static") {
+    const el = waveGrid ? 0 : 0.19;
+    outEye[0] = 0;
+    outEye[1] = dist * Math.sin(el);
+    outEye[2] = dist * Math.cos(el);
+    return dist;
+  }
+  const tau = Math.PI * 2;
+  const spd = cameraMode === "tunnel-fly" ? 0.22 : cameraMode === "beat-bank" ? 0.26 : orbitSpeed;
+  const azimuth = (((time * spd) % tau) + tau) % tau;
+  const elevation = SWARM_ELEVATION_MAX_RAD * Math.sin(time * pitchSpeed);
+  const cosEl = Math.cos(elevation);
+  outEye[0] = dist * cosEl * Math.sin(azimuth);
+  outEye[1] = dist * Math.sin(elevation);
+  outEye[2] = dist * cosEl * Math.cos(azimuth);
+  return dist;
+}
+
+export function computeSwarmOrbitCamera(
+  time = 0,
+  {
+    kaleidoSegments = 0,
+    cameraMode = "orbit-3d",
+    baseDist = 11.5,
+    waveGrid = false,
+    orbitSpeed = SWARM_ORBIT_SPEED_DEFAULT,
+    pitchSpeed = SWARM_PITCH_SPEED_DEFAULT,
+  } = {},
+) {
+  const eye = new Float32Array(3);
+  const dist = writeSwarmOrbitEye(eye, time, kaleidoSegments, cameraMode, baseDist, waveGrid, orbitSpeed, pitchSpeed);
+  const tau = Math.PI * 2;
+  const centered = (kaleidoSegments || 0) > 0;
+  const spd = cameraMode === "tunnel-fly" ? 0.22 : cameraMode === "beat-bank" ? 0.26 : orbitSpeed;
+  const azimuth = centered || cameraMode === "static" ? 0 : (((time * spd) % tau) + tau) % tau;
+  const elevation = centered ? 0 : cameraMode === "static" ? (waveGrid ? 0 : 0.19) : SWARM_ELEVATION_MAX_RAD * Math.sin(time * pitchSpeed);
+  return {
+    eye: [eye[0], eye[1], eye[2]],
+    target: [0, 0, 0],
+    up: [0, 1, 0],
+    azimuth,
+    elevation,
+    dist,
+    centered,
+  };
+}
+
+export function liveHueTurns(hueShift = 0, hueCycleSpeed = 0, time = 0, onset = 0, bass = 0) {
+  const base = Number.isFinite(hueShift) ? hueShift : 0;
+  const speed = Number.isFinite(hueCycleSpeed) && hueCycleSpeed > 0.0001 ? hueCycleSpeed : 0;
+  if (speed <= 0) return base;
+  const raw = time * speed;
+  const cyc = raw - Math.floor(raw);
+  const o = Math.max(0, Math.min(1, Number.isFinite(onset) ? onset : 0));
+  const b = Math.max(0, Math.min(1, Number.isFinite(bass) ? bass : 0));
+  return base + cyc + 0.045 * o + 0.025 * b;
+}
+
+/**
+ * Deterministic JS mirror of inline saturation-preserving chroma rotation + True Silence Gate.
+ * Strictly returns [0, 0, 0] (maxRGB === 0) whenever cleanGate <= 0 or input peak <= 1e-5.
+ */
+export function rotateChromaSat([r, g, b], turns = 0, cleanGateVal = 1) {
+  const gate = Math.max(0, Math.min(1, Number.isFinite(cleanGateVal) ? cleanGateVal : 0));
+  if (gate <= 0) return [0, 0, 0];
+  const cr = r * gate;
+  const cg = g * gate;
+  const cb = b * gate;
+  const peak = Math.max(cr, cg, cb);
+  if (peak <= 1e-5 || Math.abs(turns) < 1e-4) return [cr, cg, cb];
+  const low = Math.min(cr, cg, cb);
+  const origSat = (peak - low) / peak;
+  const a = turns * Math.PI * 2;
+  const k = 0.57735026919;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const dot = k * (cr + cg + cb);
+  const cx = k * (cb - cg);
+  const cy = k * (cr - cb);
+  const cz = k * (cg - cr);
+  const rotRaw = [
+    Math.max(0, cr * ca + cx * sa + k * dot * (1 - ca)),
+    Math.max(0, cg * ca + cy * sa + k * dot * (1 - ca)),
+    Math.max(0, cb * ca + cz * sa + k * dot * (1 - ca)),
+  ];
+  const rot = liftDarkNavy(rotRaw);
+  const rPeak = Math.max(rot[0], rot[1], rot[2]);
+  const rLow = Math.min(rot[0], rot[1], rot[2]);
+  if (rPeak <= 1e-5) return [0, 0, 0];
+  if (origSat <= 1e-3) {
+    const s = peak / rPeak;
+    return [rot[0] * s, rot[1] * s, rot[2] * s];
+  }
+  const denom = Math.max(rPeak - rLow, 1e-5);
+  const pure = [(rot[0] - rLow) / denom, (rot[1] - rLow) / denom, (rot[2] - rLow) / denom];
+  return [
+    (1 + (pure[0] - 1) * origSat) * peak,
+    (1 + (pure[1] - 1) * origSat) * peak,
+    (1 + (pure[2] - 1) * origSat) * peak,
+  ];
+}

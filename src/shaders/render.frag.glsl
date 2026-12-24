@@ -41,6 +41,7 @@ uniform float u_bass;
 uniform float u_onset;
 uniform float u_spectralCentroid;
 uniform float u_hueShift;        // ZUR-GH-014 universal palette: Hue Shift (turns) applied to every engine
+uniform float u_hueCycleSpeed;   // ZUR v7.4: active live spectrum rotation speed (0.0 = static palette)
 
 out vec4 fragColor;
 
@@ -54,7 +55,6 @@ const float MEGA_SWARM_ALPHA = 0.35;
 const float CRISP_DOT_GAIN = 2.4;
 const float CRISP_DISC_GAIN = 0.55;     // ZUR-GH-014: the solid AA disc carries ~2.5x the energy of the old exp(-16 r2) core
 const float PULSE_NODE_GAIN = 1.3;     // ZUR-GH-014: pulse lattice nodes are sharp neon points (full-energy disc)
-const float SPHERE_DOT_CORE_BOOST = 1.6; // ZUR v7.3: 1.6x core radiance lift toward electric cyan-white on low-density dot spheres
 const vec3 BRAIN_CRIMSON = vec3(1.0, 0.0024, 0.0090);       // #FF0818 in linear light
 const vec3 BRAIN_CRIMSON_DEEP = vec3(0.578, 0.0, 0.0030);   // #C8000A in linear light
 const vec3 BRAIN_SCARLET_FLASH = vec3(1.0, 0.0908, 0.1329); // #FF5566 in linear light (peak synapse flash only)
@@ -233,11 +233,8 @@ void shade() {
       vec3 flashC = u_colorPalette == 3 ? BRAIN_SCARLET_FLASH : vec3(0.7454, 1.0, 1.0);
       outC = mix(base, flashC, 0.6) * shape * lum * sparkGate * 1.6;
     }
-    // Bright white-hot pinpoint centre (plus 1.6x electric cyan-white core gleam on dot spheres & specular spike tip gleam on Ferrofluid)
-    float tipSpec = u_formationType == 10 ? smoothstep(2.15, 3.45, length(v_worldPos)) * 0.55 : 0.0;
-    float coreWhiteGain = ((disc ? 0.44 : 0.34) + tipSpec) * (sphereDots ? SPHERE_DOT_CORE_BOOST : 1.0);
-    vec3 coreGleamColor = (sphereDots && u_colorPalette != 3 && u_colorPalette != 2) ? vec3(0.78, 0.98, 1.0) : vec3(1.0);
-    outC += coreGleamColor * exp(-r2 * 48.0) * step(r2, 1.0) * lum * coreWhiteGain * sizeNorm * (v_spark > 0.5 ? 0.0 : 1.0);
+    // ZUR v7.4: Restore 8719341 razor-fine pinpoint hot centre (tiny white core, zero white-core bloating)
+    outC += vec3(1.0) * exp(-r2 * 64.0) * step(r2, 1.0) * lum * (disc ? 0.32 : 0.24) * sizeNorm * (v_spark > 0.5 ? 0.0 : 1.0);
     if (max(max(outC.r, outC.g), outC.b) < 1e-4) discard;
     fragColor = vec4(outC, 1.0);
     return;
@@ -277,18 +274,26 @@ void shade() {
   fragColor = vec4((dartColor * (0.4 + 0.6 * halo) + hot) * u_radianceScale * 4.0 * sqrt(crowdNorm) * energyNorm * logoBoost, 1.0);
 }
 
-// Luma-preserving hue rotation (turns), single-exit return + anti-navy lift so rotated hues never collapse to dark #0018FF.
-vec3 hueRotate(vec3 c, float turns) {
+// Saturation-preserving chroma rotation (turns), single-exit return + anti-navy lift (0 in silence when peak <= 1e-5).
+vec3 rotateChromaSat(vec3 c, float turns) {
   vec3 result = c;
-  if (abs(turns) >= 1e-4) {
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak > 1e-5 && abs(turns) >= 1e-4) {
+    float low = min(c.r, min(c.g, c.b));
+    float origSat = (peak - low) / peak;
     float a = turns * TAU;
-    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    float cb = c.b - y;
-    float cr = c.r - y;
-    float nr = y + (cb * sin(a) + cr * cos(a));
-    float nb = y + (cb * cos(a) - cr * sin(a));
-    float ng = (y - 0.2126 * nr - 0.0722 * nb) / 0.7152;
-    result = liftDarkNavy(max(vec3(nr, ng, nb), vec3(0.0)));
+    vec3 k = vec3(0.57735026919);
+    float ca = cos(a);
+    float sa = sin(a);
+    vec3 rot = max(c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca), vec3(0.0));
+    rot = liftDarkNavy(rot);
+    float rPeak = max(rot.r, max(rot.g, rot.b));
+    float rLow = min(rot.r, min(rot.g, rot.b));
+    if (rPeak > 1e-5) {
+      vec3 pure = (rot - rLow) / max(rPeak - rLow, 1e-5);
+      vec3 satRestored = mix(vec3(1.0), pure, origSat) * peak;
+      result = origSat > 1e-3 ? satRestored : rot * (peak / rPeak);
+    }
   }
   return result;
 }
@@ -296,7 +301,10 @@ vec3 hueRotate(vec3 c, float turns) {
 void main() {
   fragColor = vec4(0.0);
   shade();
-  fragColor.rgb = hueRotate(fragColor.rgb, u_hueShift);
+  float liveHue = u_hueShift + (u_hueCycleSpeed > 0.0001
+    ? fract(u_time * u_hueCycleSpeed) + 0.045 * clamp(u_onset, 0.0, 1.0) + 0.025 * clamp(u_bass, 0.0, 1.0)
+    : 0.0);
+  fragColor.rgb = rotateChromaSat(fragColor.rgb, liveHue);
   // ZUR-GH-012: the orbit swarm is a faint halo around the Mandelbulb core, never a fog bank in front of it.
   if (u_megastructure == 1) fragColor *= MEGA_SWARM_ALPHA;
 }

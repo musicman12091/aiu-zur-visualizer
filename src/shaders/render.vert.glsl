@@ -64,7 +64,6 @@ flat out vec4 v_style;          // style extents: x head radius px, y tail px, z
 flat out float v_band;          // pulse-field band 0..4 (-1 = swarm)
 
 const float LOGO_MIN_RADIUS_PX = 2.6;
-const float SPHERE_DOT_MIN_HEAD_720 = 1.80; // >= 2.70px (>= 2.6px) at 1080p (resScale = 1.5)
 const float SPHERE_DOT_RADIANCE_BOOST = 1.6;
 const float DART_SCALE = 0.55;          // ZUR-GH-013: tighter darts (no furry needles)
 const float CRISP_DOT_MAX_PX = 10.0;
@@ -352,16 +351,13 @@ void main() {
   int band = u_pulseLayout >= 0 ? latticeBand : int(iid % 5u);
   float bandLevel = pulse ? bandAtRender(band) : 0.0;
   if (pulse) v_band = float(band);
-  // ZUR v7.2: 1080p resolution-scaled particle point sizes (1.5x at 1080p vs 720p baseline) + low-tier clarity lift.
-  float resScale = clamp(u_resolution.y / 720.0, 1.0, 2.25);
-  float lowTierScale = mix(1.48, 1.0, clamp(log2(max(u_activeCount, 8192.0) / 8192.0) / 3.0, 0.0, 1.0));
+  // ZUR v7.4: Restore 8719341 delicate razor-fine particle sizing (no 1080p/720p resScale bloat, no >= 2.4/2.6px floor).
   float sizePulse = 1.0 + 0.45 * u_reactivityGain * (u_bass * 0.5 + u_onset * 0.5) * cleanGate;
   float worldSize = 0.055 * u_size * u_densityScaleBoost * (0.65 + 0.7 * seed) * (1.0 + 0.45 * bandLevel) * sizePulse;
   float zoomDamp = u_cameraZoom > 1.0 ? 1.0 / pow(u_cameraZoom, 0.35) : 1.0;
   bool sphereDots = (u_pulseLayout == 1) || (u_pulseLayout < 0 && (u_formationType == 3 || u_formationType == 9));
-  float radiusPx = min(worldSize * pxPerUnit * zoomDamp, 14.0 * resScale);
-  if (u_formationType == 5) radiusPx = max(radiusPx, LOGO_MIN_RADIUS_PX * resScale);
-  if (u_formationType == 1 || sphereDots) radiusPx = max(radiusPx, 2.75 * resScale);
+  float radiusPx = min(worldSize * pxPerUnit * zoomDamp, 14.0);
+  if (u_formationType == 5) radiusPx = max(radiusPx, LOGO_MIN_RADIUS_PX);
   worldSize = radiusPx / max(pxPerUnit, 1e-4);
   float floorScale = radiusPx < u_minRadiusPx ? u_minRadiusPx / max(radiusPx, 1e-4) : 1.0;
 
@@ -449,20 +445,18 @@ void main() {
     v_local = corner;
     v_style = vec4(halfL, halfW, 1.0, halfW);
   } else {
-    // ZUR v6.4 / v7.2: 1080p resolution-scaled crisp-dot head + anchored fluid capsule trail (>= 2.5px bright core).
-    float maxDotPx = CRISP_DOT_MAX_PX * resScale;
-    float headR = clamp(radius * 1.5, 2.5 * resScale, maxDotPx);
+    // ZUR v6.4 / v7.4: 8719341 delicate razor-fine crisp-dot head + anchored fluid capsule trail (0.65px floor, razor pinpoint core).
+    float headR = clamp(radius * 1.5, 2.5, CRISP_DOT_MAX_PX);
     if (u_particleStyle == 0 || pulse) {
-      float base = crispDotRadiusPx(u_activeCount) * lowTierScale * resScale * u_size * (pulse ? 2.0 + 0.6 * bandLevel : 1.0);
-      headR = clamp(base * mix(0.95, 1.20, clamp(sizePulse - 1.0, 0.0, 1.0)), 1.30 * resScale, maxDotPx);
+      float base = crispDotRadiusPx(u_activeCount) * u_size * (pulse ? 2.0 + 0.6 * bandLevel : 1.0);
+      headR = clamp(base * mix(0.9, 1.15, clamp(sizePulse - 1.0, 0.0, 1.0)), 0.65, CRISP_DOT_MAX_PX);
     }
-    if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5 * resScale);
-    if (u_formationType == 1) headR = max(headR, 1.85 * resScale);
-    if (sphereDots) headR = max(headR, SPHERE_DOT_MIN_HEAD_720 * resScale);
+    if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5);
     if (u_formationType == 6) {
+      float ns = 0.55 + u_size;
       headR = v_axon > 0.5
-        ? clamp((1.15 + 1.10 * actionPacket) * resScale, 1.10 * resScale, maxDotPx)
-        : clamp((2.15 + 1.25 * actionPacket) * resScale, 1.90 * resScale, maxDotPx);
+        ? clamp((0.72 + 0.65 * actionPacket) * ns, 0.65, CRISP_DOT_MAX_PX)
+        : clamp((1.25 + 0.75 * actionPacket) * ns, 0.85, CRISP_DOT_MAX_PX);
     }
     bool spark = u_particleStyle == 2 && u_formationType != 6 && sparkHash < SYNAPSE_SPARK_FRACTION;
     v_spark = spark ? 1.0 : 0.0;

@@ -128,7 +128,8 @@ function link(gl, vertexSource, fragmentSource) {
   return program;
 }
 
-export function makeTarget(gl, width, height) {
+export function makeTarget(gl, width, height, opts = {}) {
+  const wantDepth = Boolean(opts?.depth);
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -136,25 +137,30 @@ export function makeTarget(gl, width, height) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  const depth = gl.createRenderbuffer();
-  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+  let depth = null;
+  if (wantDepth) {
+    depth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+  }
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  if (depth) {
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  }
   let status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-  if (status !== gl.FRAMEBUFFER_COMPLETE && gl.DEPTH_COMPONENT16) {
+  if (depth && status !== gl.FRAMEBUFFER_COMPLETE && gl.DEPTH_COMPONENT16) {
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  if (depth) gl.bindRenderbuffer(gl.RENDERBUFFER, null);
   gl.bindTexture(gl.TEXTURE_2D, null);
   if (status !== gl.FRAMEBUFFER_COMPLETE) {
     gl.deleteFramebuffer(framebuffer);
-    gl.deleteRenderbuffer(depth);
+    if (depth) gl.deleteRenderbuffer(depth);
     gl.deleteTexture(texture);
     throw new Error(`Trail framebuffer incomplete (${status})`);
   }
@@ -381,7 +387,7 @@ void main() {
     if (this.targets.length === 2 && this._targetW === this.width && this._targetH === this.height) return;
     const gl = this.gl;
     this._disposeTargets();
-    this.targets = [makeTarget(gl, this.width, this.height), makeTarget(gl, this.width, this.height)];
+    this.targets = [makeTarget(gl, this.width, this.height, { depth: false }), makeTarget(gl, this.width, this.height, { depth: false })];
     this._targetW = this.width;
     this._targetH = this.height;
     this.index = 0;
@@ -389,7 +395,7 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
       gl.viewport(0, 0, this.width, this.height);
       gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clear(target.depth ? (gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT) : gl.COLOR_BUFFER_BIT);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }

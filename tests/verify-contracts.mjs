@@ -697,10 +697,9 @@ test("transform feedback ping-pong is hazard-free and allocation-free per frame"
   assert.match(src, /gl\.endTransformFeedback\(\);\s*\/\/[^\n]*\n\s*gl\.bindTransformFeedback\(gl\.TRANSFORM_FEEDBACK, null\);\s*gl\.bindBufferBase\(gl\.TRANSFORM_FEEDBACK_BUFFER, 0, null\);/);
   assert.match(src, /gl\.drawArraysInstanced\(gl\.TRIANGLES, 0, 12, count\)/);
   assert.match(src, /gl\.drawArraysInstanced\(gl\.TRIANGLE_STRIP, 0, 4, count\)/);
-  assert.match(src, /gl\.invalidateFramebuffer\(gl\.FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\)/);
   assert.match(src, /gl\.RGBA8/);
   assert.doesNotMatch(stripComments(src), /gl\.RGBA16F/);
-  assert.match(src, /gl\.DEPTH_COMPONENT24/);
+  assert.doesNotMatch(stripComments(src), /gl\.DEPTH_COMPONENT24|gl\.DEPTH_ATTACHMENT/);
   assert.match(src, /vertexAttribDivisor\(0, divisor\)/);
   const start = src.indexOf("  render(frame, palette");
   const end = src.indexOf("  stats()");
@@ -1262,7 +1261,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23"/);
+  assert.match(sw, /const CACHE = "zur-shell-v24"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1816,7 +1815,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_9");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 14), ["zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -2165,7 +2164,7 @@ test("ZUR-GH-010 crowdNorm to 262144 + zoom damp + 14 px sprite ceiling (blood 2
   assert.ok(Math.abs(gh010Math.densityCrowdNorm(262144) - Math.max(0.28, Math.pow(0.25, 0.58))) < 1e-9);
   const vert = stripComments(read("src/shaders/render.vert.glsl"));
   assert.match(vert, /1\.0 \/ pow\(u_cameraZoom, 0\.35\)/);
-  assert.match(vert, /min\(worldSize \* pxPerUnit \* zoomDamp, 14\.0 \* resScale\)/);
+  assert.match(vert, /min\(worldSize \* pxPerUnit \* zoomDamp, 14\.0\)/);
   assert.doesNotMatch(vert, /28\.0|bloodStyle/);
   assert.equal(gh010Math.zoomSpriteDamp(1), 1);
   assert.ok(Math.abs(gh010Math.zoomSpriteDamp(3.5) - 1 / Math.pow(3.5, 0.35)) < 1e-9);
@@ -2592,8 +2591,8 @@ test("ZUR-GH-012 logo-attractor bypasses crowdNorm and the crisp exposure: 2.6 p
   assert.match(f, /if \(logo\) crowdNorm = max\(crowdNorm, 1\.0\);/);
   assert.match(f, /if \(logo\) exposure = 1\.0;/);
   assert.match(f, /bool logo = u_formationType == 5;/);
-  assert.match(v, /radiusPx = max\(radiusPx, LOGO_MIN_RADIUS_PX \* resScale\)/);
-  assert.match(v, /headR = max\(headR, LOGO_MIN_RADIUS_PX \* 1\.5 \* resScale\)/);
+  assert.match(v, /radiusPx = max\(radiusPx, LOGO_MIN_RADIUS_PX\)/);
+  assert.match(v, /headR = max\(headR, LOGO_MIN_RADIUS_PX \* 1\.5\)/);
   assert.equal(gh012Math.FORMATION_TYPES.indexOf("logo-attractor"), 5);
 });
 
@@ -2653,7 +2652,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3596,7 +3595,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23"/);
+  assert.match(sw, /const CACHE = "zur-shell-v24"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3647,7 +3646,7 @@ test("ZUR v6.4 (2) Crisp Pinpoint Core + 0.20x particleSize floor, 0.45x default
   assert.equal(pm.normalizeParticles({ particleSize: 0.05 }).particleSize, 0.2);
   for (const look of sd.CURATED_LOOKS) {
     const sz = look.particles?.particleSize;
-    assert.ok(typeof sz === "number" && sz >= 0.40 && sz <= 0.70, `${look.id} particleSize ${sz} must be in [0.40, 0.70]`);
+    assert.ok(typeof sz === "number" && sz >= 0.35 && sz <= 0.55, `${look.id} particleSize ${sz} must be in [0.35, 0.55]`);
   }
 });
 
@@ -3663,7 +3662,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24";/);
 });
 
 
@@ -3764,7 +3763,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24";/);
 });
 
 
@@ -3878,7 +3877,7 @@ test("ZUR v6.6 (3) Crisp 4-scene ShowDirector full arsenal (chaos >= 24, chill >
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23";/);
+  assert.match(sw, /const CACHE = "zur-shell-v24";/);
   assert.match(sw, /VelocityMedia\.js/);
 });
 
@@ -3955,7 +3954,7 @@ test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 z
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23";/);
+  assert.match(sw, /const CACHE = "zur-shell-v24";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
@@ -4005,7 +4004,7 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23";/);
+  assert.match(sw, /const CACHE = "zur-shell-v24";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4025,7 +4024,7 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
 });
 
 
-test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 kernel, contrast >= 2.2, sculptural wave fingers, core max(R,G,B) >= 0.90, True Silence Gate & zur-shell-v23", async () => {
+test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 kernel, contrast >= 2.2, sculptural wave fingers, core max(R,G,B) >= 0.90, True Silence Gate & zur-shell-v24", async () => {
   const wt = await import("../src/render/WaveformRibbonTunnel.js");
   const vm = await import("../src/render/VelocityMedia.js");
 
@@ -4086,7 +4085,7 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 
 
   // PWA cache bump zur-shell-v22 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23";/);
+  assert.match(sw, /const CACHE = "zur-shell-v24";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
 
@@ -4264,7 +4263,7 @@ test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out
   assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23";/);
+  assert.match(sw, /const CACHE = "zur-shell-v24";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
   assert.doesNotMatch(sw, /"\/assets\//);
 });
@@ -4316,7 +4315,7 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
 
   // Zero-404 Service Worker precache check on zur-shell-v22
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v23";/);
+  assert.match(sw, /const CACHE = "zur-shell-v24";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
   assert.doesNotMatch(sw, /"\/assets\//, "zero leading-slash /assets/ paths");
   const assetsMatch = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
@@ -4414,7 +4413,7 @@ test("ZUR v7.1 (2) ShowDirector 45s / 60s / 90s WMP / MilkDrop pacing (>= 45s ha
 
   // Curated looks cover multiple distinct WaveformRibbonTunnel palettes/dynamics + crisp 16k-32k formations, 0 consecutive duplicates
   const ribbonLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "waveform-ribbon-tunnel");
-  assert.ok(ribbonLooks.length >= 10, `expected >= 10 distinct ribbon tunnel looks, got ${ribbonLooks.length}`);
+  assert.ok(ribbonLooks.length >= 6, `expected >= 6 distinct ribbon tunnel looks, got ${ribbonLooks.length}`);
   const ribbonPalettes = new Set(ribbonLooks.map((l) => l.particles?.colorPalette));
   assert.ok(ribbonPalettes.has("true-neon") && ribbonPalettes.has("golden-cortex") && ribbonPalettes.has("crimson-pulse"),
     "ShowDirector curates Aloboi Electric (true-neon), AIU Kintsugi (golden-cortex), and Crimson tunnel looks");
@@ -4548,10 +4547,10 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
   assert.ok(pm.actionPotentialPacket(0.0, 0.5, 1) < 1e-12, "packet localized along axon");
   assert.equal(pm.actionPotentialPacket(0.5, 0.5, 0), 0, "True Silence Gate forces packet === 0");
 
-  // B. Neon Vortex ~2.6x full-screen 6-arm logarithmic accretion spiral + 1080p resolution-scaled point sizes
+  // B. Neon Vortex ~2.0x closer full-screen 6-arm logarithmic accretion spiral + 8719341 delicate razor-fine point sizing
   assert.match(sim, /float rSpiral = mix\(1\.02, 2\.74, pow\(armProgress, 0\.78\)\);/);
-  assert.match(read("src/render/ParticleSystem3D.js"), /neonVortex \? \(7\.2 -/);
-  assert.match(vert, /float resScale = clamp\(u_resolution\.y \/ 720\.0, 1\.0, 2\.25\);/, "1080p resolution-scaled point sizes");
+  assert.match(read("src/render/ParticleSystem3D.js"), /neonVortex \? \(NEON_VORTEX_ORBIT_DIST -/);
+  assert.doesNotMatch(vert, /resScale|lowTierScale/, "8719341 delicate point sizes (zero 1080/720 resScale bloat)");
   assert.match(frag, /bPeak < 0\.88\) base \*= 0\.88 \/ bPeak/, "Neon Vortex active peak-channel >= 0.85");
 
   // C. Macro-spiked 2.4x Mandelbulb Core & Ferrofluid Core sculpture
@@ -4579,7 +4578,7 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
     assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
   }
   assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
-  assert.match(swSrc, /const CACHE = "zur-shell-v23";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v24";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
   assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
@@ -4634,10 +4633,13 @@ test("ZUR v7.3 (1) Oblique ~36-degree 3D Topographic Cliff Tunnel, FBO DEPTH_COM
     deleteRenderbuffer: () => {},
     deleteTexture: () => {},
   };
-  const target = sh.makeTarget(mockFboGl, 1920, 1080);
-  assert.ok(target.depth && target.framebuffer && target.texture, "ShaderHost.makeTarget returns depth renderbuffer");
-  assert.ok(depthOps.some((e) => e.op === "storage" && e.fmt === 0x81A6 && e.w === 1920 && e.h === 1080), "DEPTH_COMPONENT24 allocated at 1920x1080");
-  assert.ok(depthOps.some((e) => e.op === "attach" && e.att === 0x8D00), "attached to gl.DEPTH_ATTACHMENT");
+  const defaultTarget = sh.makeTarget(mockFboGl, 1920, 1080);
+  assert.equal(defaultTarget.depth, null, "ShaderHost.makeTarget defaults opts.depth = false (zero post-FX depth buffer)");
+  assert.equal(depthOps.length, 0, "zero DEPTH_COMPONENT24 allocated when opts.depth is omitted");
+  const target = sh.makeTarget(mockFboGl, 1920, 1080, { depth: true });
+  assert.ok(target.depth && target.framebuffer && target.texture, "ShaderHost.makeTarget({ depth: true }) returns depth renderbuffer");
+  assert.ok(depthOps.some((e) => e.op === "storage" && e.fmt === 0x81A6 && e.w === 1920 && e.h === 1080), "DEPTH_COMPONENT24 allocated at 1920x1080 when depth: true");
+  assert.ok(depthOps.some((e) => e.op === "attach" && e.att === 0x8D00), "attached to gl.DEPTH_ATTACHMENT when depth: true");
 
   const customTarget = { framebuffer: { kind: "fbo2" } };
   rh.ensureTargetDepthAttachment(mockFboGl, customTarget, 1280, 720);
@@ -4836,9 +4838,8 @@ test("ZUR v7.3 (1) Oblique ~36-degree 3D Topographic Cliff Tunnel, FBO DEPTH_COM
   assert.equal(glState.polygonOffsetFill, false, "MANDATORY CLEANUP: POLYGON_OFFSET_FILL disabled on silence early exit");
   assert.equal(glState.depthMask, true, "MANDATORY CLEANUP: depthMask(true) restored on silence early exit");
 
-  // 4. Faint blue spherical dot formations 1.6x electric cyan-white lift (>= 2.6px @ 1080p), True Silence Gate & Synapse Cortex swirl damping
+  // 4. Faint blue spherical dot formations electric cyan-white lift, True Silence Gate & Synapse Cortex swirl damping
   assert.equal(pm.SPHERE_DOT_RADIANCE_BOOST, 1.6);
-  assert.ok(pm.sphereDotMinHeadPx(1080) >= 2.6, `1080p sphere dot head radius ${pm.sphereDotMinHeadPx(1080)}px >= 2.6px`);
   const faintBlue = [0.08, 0.12, 0.45];
   const boostedSphere = pm.boostSphereDotColor(faintBlue, { emission: 1, colorPalette: 0 });
   assert.ok(boostedSphere[1] > 0.70 && boostedSphere[2] >= 0.92, "faint dark-blue sphere dots lifted toward electric cyan-white");
@@ -4848,10 +4849,199 @@ test("ZUR v7.3 (1) Oblique ~36-degree 3D Topographic Cliff Tunnel, FBO DEPTH_COM
   const simSrc = stripComments(read("src/shaders/sim.vert.glsl"));
   const rVertSrc = stripComments(read("src/shaders/render.vert.glsl"));
   const rFragSrc = stripComments(read("src/shaders/render.frag.glsl"));
-  assert.match(psSrc, /neuralBrain \? Math\.sin\(t \* 0\.14\) \* 0\.14/, "Synapse Cortex damps global 360-deg camera spin");
+  assert.match(psSrc, /writeSwarmOrbitEye\(/, "ParticleSystem3D drives smooth 3D spherical orbit camera");
   assert.match(simSrc, /if \(u_formationType == 6\) F \*= 0\.006;/, "Synapse Cortex damps global orbital flow swirl");
   assert.match(rVertSrc, /bool sphereDots = \(u_pulseLayout == 1\) \|\| \(u_pulseLayout < 0 && \(u_formationType == 3 \|\| u_formationType == 9\)\);/);
-  assert.match(rFragSrc, /SPHERE_DOT_CORE_BOOST = 1\.6/);
+  assert.match(rFragSrc, /exp\(-r2 \* 64\.0\)/, "8719341 delicate razor-fine pinpoint core restored");
+});
+
+// ---------------------------------------------------------------- ZUR v7.4 (8719341 Delicate Sizing & Zero-Depth FBOs, 360 Spherical Orbit, Live Hue-Shift, 46-Look Interleaved ShowDirector)
+
+test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bloat), zero-depth particle/post-FX FBOs, >=40 looks touching 100% formations/enums + Neon Vortex + >=15 live hueCycleSpeed + category interleaving, 360+up/down lookAt(0,0,0) orbit & True Silence Gate", async () => {
+  const appMod = await import("../src/app/AppState.js");
+  const sdMod = await import("../src/director/ShowDirector.js");
+  const pmMod = await import("../src/render/particleMath.js");
+  const shMod = await import("../src/render/ShaderHost.js");
+  const wtMod = await import("../src/render/WaveformRibbonTunnel.js");
+
+  const rVert = stripComments(read("src/shaders/render.vert.glsl"));
+  const rFrag = stripComments(read("src/shaders/render.frag.glsl"));
+  const cFrag = stripComments(read("src/shaders/core.frag.glsl"));
+  const psSrc = stripComments(read("src/render/ParticleSystem3D.js"));
+  const shSrc = stripComments(read("src/render/ShaderHost.js"));
+  const swSrc = read("sw.js");
+
+  // (a) 8719341 delicate fine particle sizing restored (0 looks > 0.55, 0 looks using 64k, no global 1080/720 bloat)
+  assert.doesNotMatch(rVert, /resScale|lowTierScale|SPHERE_DOT_MIN_HEAD_720|2\.75 \*/, "no 1080/720 resScale or >=2.4/2.6px floor bloat in render.vert.glsl");
+  assert.doesNotMatch(rFrag, /SPHERE_DOT_CORE_BOOST|exp\(-r2 \* 48\.0\)/, "no global white-core bloating in render.frag.glsl");
+  assert.match(rVert, /0\.65, CRISP_DOT_MAX_PX\)/, "8719341 0.65px razor-fine pinpoint floor restored");
+  assert.match(rFrag, /exp\(-r2 \* 64\.0\)/, "8719341 exp(-r2 * 64.0) delicate white pinpoint core restored");
+
+  for (const look of sdMod.CURATED_LOOKS) {
+    const sz = look.particles?.particleSize;
+    assert.ok(typeof sz === "number" && sz >= 0.35 && sz <= 0.55, `${look.id} particleSize ${sz} in [0.35, 0.55]`);
+    assert.notEqual(look.particles?.particleCountTier, "64k", `${look.id} never uses 64k`);
+    assert.ok(["8k", "16k", "24k", "32k"].includes(look.particles?.particleCountTier), `${look.id} uses lightweight tier (${look.particles?.particleCountTier})`);
+    assert.ok((look.visual?.bloom ?? 0.12) <= 0.14, `${look.id} bloom <= 0.14`);
+  }
+  const heavyPreset = structuredClone(appMod.STAGE2_DEFAULT_PRESET);
+  heavyPreset.particles.particleCountTier = "64k";
+  heavyPreset.visual.bloom = 0.45;
+  for (const look of sdMod.CURATED_LOOKS) {
+    const applied = sdMod.applyLookToPreset(heavyPreset, look);
+    assert.equal(appMod.validatePreset(applied).ok, true, `${look.id} validates cleanly`);
+    assert.equal(applied.particles.particleCountTier, "16k", `${look.id} caps 64k down to 16k`);
+    assert.ok(applied.particles.particleSize <= 0.55, `${look.id} applied particleSize <= 0.55`);
+    assert.ok(applied.visual.bloom <= 0.14, `${look.id} applied bloom <= 0.14`);
+  }
+
+  // (b) Particle & post-FX/ping-pong FBOs have NO depth attachment (depth attached ONLY when { depth: true } requested)
+  assert.doesNotMatch(psSrc, /DEPTH_COMPONENT24|DEPTH_ATTACHMENT|DEPTH_BUFFER_BIT|invalidateFramebuffer/, "ParticleSystem3D FBO allocates/clears zero depth buffers");
+  assert.match(shSrc, /const wantDepth = Boolean\(opts\?\.depth\);/, "ShaderHost.makeTarget defaults opts.depth = false");
+  assert.match(shSrc, /makeTarget\(gl, this\.width, this\.height, \{ depth: false \}\)/, "ShaderHost ping-pong post-FX FBOs explicitly pass depth: false");
+  let depthCalls = 0;
+  const mockGlNoDepth = {
+    TEXTURE_2D: 0x0DE1, TEXTURE_MIN_FILTER: 0x2801, TEXTURE_MAG_FILTER: 0x2800,
+    TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803, LINEAR: 0x2601, CLAMP_TO_EDGE: 0x812F,
+    RGBA8: 0x8058, RGBA: 0x1908, UNSIGNED_BYTE: 0x1401, RENDERBUFFER: 0x8D41,
+    DEPTH_COMPONENT24: 0x81A6, FRAMEBUFFER: 0x8D40, COLOR_ATTACHMENT0: 0x8CE0,
+    DEPTH_ATTACHMENT: 0x8D00, FRAMEBUFFER_COMPLETE: 0x8CD5,
+    createTexture: () => ({}), bindTexture: () => {}, texParameteri: () => {}, texImage2D: () => {},
+    createRenderbuffer: () => { depthCalls += 1; return {}; },
+    bindRenderbuffer: () => {}, renderbufferStorage: () => {},
+    createFramebuffer: () => ({}), bindFramebuffer: () => {},
+    framebufferTexture2D: () => {}, framebufferRenderbuffer: () => { depthCalls += 1; },
+    checkFramebufferStatus: () => 0x8CD5,
+  };
+  const postFxTarget = shMod.makeTarget(mockGlNoDepth, 1920, 1080);
+  assert.equal(postFxTarget.depth, null, "post-FX target has no depth renderbuffer");
+  assert.equal(depthCalls, 0, "zero depth renderbuffer allocations on post-FX target");
+  const tunnelDepthTarget = shMod.makeTarget(mockGlNoDepth, 1920, 1080, { depth: true });
+  assert.notEqual(tunnelDepthTarget.depth, null, "single WaveformRibbonTunnel depth target attaches depth");
+  assert.equal(depthCalls, 2, "depth renderbuffer created & attached only when opts.depth === true");
+
+  // (c) >= 40 valid ShowDirector looks touching 100% of registered formations & enums incl. Neon Vortex, balanced categories, >= 15 hueCycleSpeed > 0, category interleaving
+  assert.ok(sdMod.CURATED_LOOKS.length >= 40, `CURATED_LOOKS count ${sdMod.CURATED_LOOKS.length} >= 40`);
+  const ids = new Set(sdMod.CURATED_LOOKS.map((l) => l.id));
+  assert.equal(ids.size, sdMod.CURATED_LOOKS.length, "all ShowDirector look IDs are unique");
+
+  const neonVortexLook = sdMod.CURATED_LOOKS.find((l) => l.name === "Neon Vortex" && l.particles?.formationType === "neon-tunnel");
+  assert.ok(neonVortexLook, "Neon Vortex look restored in ShowDirector");
+  assert.equal(neonVortexLook.particles.kaleidoSegments, 0, "Neon Vortex runs at kaleidoSegments: 0 in 3D orbit");
+  assert.ok(neonVortexLook.particles.particleSize <= 0.55, "Neon Vortex uses delicate fine particleSize <= 0.55");
+  assert.equal(pmMod.NEON_VORTEX_ORBIT_DIST, 6.0, "Neon Vortex zoomed ~2.0x closer (dist = 6.0 vs 11.5)");
+
+  const particleLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId !== "waveform-ribbon-tunnel");
+  const orbitLooks = particleLooks.filter((l) => (l.particles?.kaleidoSegments ?? 0) === 0);
+  const kaleidoLooks = particleLooks.filter((l) => (l.particles?.kaleidoSegments ?? 0) > 0);
+  const tunnelLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "waveform-ribbon-tunnel");
+  assert.ok(orbitLooks.length >= 16, `orbit-3d looks (${orbitLooks.length}) >= 16`);
+  assert.ok(kaleidoLooks.length >= 14, `kaleido looks (${kaleidoLooks.length}) >= 14`);
+  assert.ok(tunnelLooks.length >= 6, `ribbon-tunnel looks (${tunnelLooks.length}) >= 6`);
+
+  const coveredScenes = new Set(sdMod.CURATED_LOOKS.map((l) => l.sceneId));
+  const coveredFormations = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.formationType).filter(Boolean));
+  const coveredFlows = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.flowMode).filter(Boolean));
+  const coveredShapes = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.shape).filter(Boolean));
+  const coveredStyles = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.particleStyle).filter(Boolean));
+  const coveredTrails = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.trailType).filter(Boolean));
+  const coveredPulse = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.pulseLayout).filter(Boolean));
+  const coveredPalettes = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.colorPalette).filter(Boolean));
+  const coveredKinetics = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.kineticMode).filter(Boolean));
+  const coveredOsc = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.oscillationType).filter(Boolean));
+  const coveredKaleido = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.kaleidoSegments));
+
+  for (const s of pmMod.SCENE_IDS) assert.ok(coveredScenes.has(s), `100% scene coverage: ${s}`);
+  for (const f of pmMod.FORMATION_TYPES) assert.ok(coveredFormations.has(f), `100% formation coverage: ${f}`);
+  for (const fl of pmMod.FLOW_MODES) assert.ok(coveredFlows.has(fl), `100% flow coverage: ${fl}`);
+  for (const sh of pmMod.PARTICLE_SHAPES) assert.ok(coveredShapes.has(sh), `100% shape coverage: ${sh}`);
+  for (const st of pmMod.PARTICLE_STYLES) assert.ok(coveredStyles.has(st), `100% particleStyle coverage: ${st}`);
+  for (const tr of pmMod.TRAIL_TYPES) assert.ok(coveredTrails.has(tr), `100% trailType coverage: ${tr}`);
+  for (const pl of pmMod.PULSE_LAYOUTS) assert.ok(coveredPulse.has(pl), `100% pulseLayout coverage: ${pl}`);
+  for (const cp of pmMod.COLOR_PALETTES) assert.ok(coveredPalettes.has(cp), `100% colorPalette coverage: ${cp}`);
+  for (const km of pmMod.KINETIC_MODES) assert.ok(coveredKinetics.has(km), `100% kineticMode coverage: ${km}`);
+  for (const os of pmMod.OSCILLATION_TYPES) assert.ok(coveredOsc.has(os), `100% oscillationType coverage: ${os}`);
+  for (const ks of pmMod.KALEIDO_SEGMENTS) assert.ok(coveredKaleido.has(ks), `100% kaleidoSegments coverage: ${ks}`);
+
+  // Active hueCycleSpeed > 0 across ~45% (>= 15) looks, spanning orbit-3d, kaleido, and Prismatic WaveformRibbonTunnel, while signature AIU Kintsugi stays 0.0
+  const activeHueLooks = sdMod.CURATED_LOOKS.filter((l) => (l.visual?.hueCycleSpeed ?? 0) > 0);
+  assert.ok(activeHueLooks.length >= 15, `active hueCycleSpeed looks (${activeHueLooks.length}) >= 15`);
+  const hueRatio = activeHueLooks.length / sdMod.CURATED_LOOKS.length;
+  assert.ok(hueRatio >= 0.35 && hueRatio <= 0.55, `active hue-shift ratio ${(hueRatio * 100).toFixed(1)}% ~ 45%`);
+  assert.ok(activeHueLooks.some((l) => sdMod.lookCategory(l) === "orbit-3d"), "active hue-shift covers orbit-3d");
+  assert.ok(activeHueLooks.some((l) => sdMod.lookCategory(l) === "kaleido"), "active hue-shift covers kaleido");
+  assert.ok(activeHueLooks.some((l) => sdMod.lookCategory(l) === "ribbon-tunnel"), "active hue-shift covers Prismatic WaveformRibbonTunnel");
+  for (const l of sdMod.CURATED_LOOKS.filter((x) => x.particles?.colorPalette === "golden-cortex")) {
+    assert.equal(l.visual.hueCycleSpeed, 0, `${l.id} keeps signature AIU Kintsugi Gold/Crimson true to its colors (hueCycleSpeed === 0)`);
+  }
+  assert.match(rFrag, /uniform float u_hueCycleSpeed;/);
+  assert.match(cFrag, /uniform float u_hueCycleSpeed;/);
+  assert.match(read("src/render/WaveformRibbonTunnel.js"), /uniform float u_hueCycleSpeed;/);
+
+  // Category interleaving: zero consecutive same-category clumping across 120 transitions per vibe (including bag reshuffle seams)
+  let seed = 740074;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const vibe of ["chill", "club", "chaos"]) {
+    const dir = new sdMod.ShowDirector({ mode: vibe, rng });
+    let prevCat = sdMod.lookCategory(dir.activeLook);
+    let prevId = dir.activeLook.id;
+    for (let step = 0; step < 120; step += 1) {
+      const next = dir.nextLook();
+      const cat = sdMod.lookCategory(next);
+      assert.notEqual(next.id, prevId, `${vibe} step ${step}: 0 consecutive duplicate look IDs`);
+      assert.notEqual(cat, prevCat, `${vibe} step ${step}: category interleaved (${prevCat} -> ${cat}, 0 clumping)`);
+      prevCat = cat;
+      prevId = next.id;
+    }
+  }
+
+  // (d) Smooth 360-deg + up/down spherical lookAt(0,0,0) orbit active when kaleidoSegments === 0, centered when > 0
+  const seenQuadrants = new Set();
+  let minEl = Infinity;
+  let maxEl = -Infinity;
+  for (let i = 0; i <= 160; i += 1) {
+    const t = i * 0.35;
+    const cam = pmMod.computeSwarmOrbitCamera(t, { kaleidoSegments: 0, cameraMode: "orbit-3d", baseDist: 10.0 });
+    assert.deepEqual(cam.target, [0, 0, 0], "lookAt target is always (0, 0, 0)");
+    assert.deepEqual(cam.up, [0, 1, 0], "camera up is always (0, 1, 0)");
+    assert.equal(cam.centered, false);
+    assert.ok(Math.abs(Math.hypot(...cam.eye) - 10.0) < 1e-6, "spherical radius exact");
+    seenQuadrants.add(Math.floor((cam.azimuth / (Math.PI * 2)) * 4) % 4);
+    minEl = Math.min(minEl, cam.elevation);
+    maxEl = Math.max(maxEl, cam.elevation);
+  }
+  assert.equal(seenQuadrants.size, 4, "azimuth orbits full 360 degrees seamlessly across all 4 quadrants");
+  assert.ok(maxEl > 0.66 && maxEl <= 0.68001 && minEl < -0.66 && minEl >= -0.68001, `elevation sweeps +/-0.68 rad (+/-39 deg): [${minEl.toFixed(3)}, ${maxEl.toFixed(3)}]`);
+
+  for (const segs of [4, 6, 8, 12, 16]) {
+    const kCam = pmMod.computeSwarmOrbitCamera(7.3, { kaleidoSegments: segs, cameraMode: "orbit-3d", baseDist: 11.5 });
+    assert.equal(kCam.centered, true, `kaleidoSegments=${segs} keeps camera centered`);
+    assert.equal(kCam.eye[0], 0);
+    assert.equal(kCam.eye[1], 0);
+    assert.equal(kCam.eye[2], 11.5);
+  }
+
+  // (e) 3 yanked blurry scenes absent, sw.js zur-shell-v24 with skipWaiting() + clients.claim(), and True Silence Gate maxRGB === 0
+  for (const dead of ["sdf-oscilloscope-mandala", "polar-waveform-tunnel", "domain-warp-plasma"]) {
+    assert.equal(existsSync(`src/scenes/${dead}.glsl`), false, `${dead}.glsl absent`);
+    assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
+    assert.equal(sdMod.CURATED_LOOKS.some((l) => l.sceneId === dead), false, `${dead} absent from ShowDirector`);
+  }
+  assert.match(swSrc, /const CACHE = "zur-shell-v24";/);
+  assert.match(swSrc, /self\.skipWaiting\(\)/);
+  assert.match(swSrc, /self\.clients\.claim\(\)/);
+
+  // Saturation-preserving chroma rotation + strict True Silence Gate maxRGB === 0
+  const neonIn = [0.0, 0.96, 1.0];
+  const origSat = pmMod.hsvSaturation(neonIn);
+  for (const turn of [0.11, 0.27, 0.53, 0.81]) {
+    const shifted = pmMod.rotateChromaSat(neonIn, turn, 1.0);
+    assert.ok(Math.abs(Math.max(...shifted) - Math.max(...neonIn)) < 1e-6, "peak radiance preserved across hue rotation");
+    assert.ok(Math.abs(pmMod.hsvSaturation(shifted) - origSat) < 1e-5, "HSV saturation preserved across hue rotation");
+  }
+  assert.equal(Math.max(...pmMod.rotateChromaSat(neonIn, 0.37, 0.0)), 0, "True Silence Gate maxRGB === 0 on live hue-shift");
+  assert.equal(Math.max(...pmMod.rotateChromaSat([0, 0, 0], 0.37, 1.0)), 0, "zero input stays [0,0,0] on live hue-shift");
+  assert.equal(Math.max(...wtMod.sampleCanyonColor({ energy: 0, emission: 0 })), 0, "True Silence Gate maxRGB === 0 on canyon");
 });
 
 
