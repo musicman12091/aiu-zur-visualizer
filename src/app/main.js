@@ -597,7 +597,15 @@ async function boot() {
   void acquireWakeLock();
   void refreshDevices();
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    const hostName = typeof location !== "undefined" ? location.hostname : "";
+    const isLocalDev = hostName === "localhost" || hostName === "127.0.0.1" || hostName === "[::1]";
+    if (isLocalDev) {
+      navigator.serviceWorker.getRegistrations?.()
+        .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+        .catch(() => {});
+    } else {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   }
   publishDiagnostics();
   const debug = new URLSearchParams(location.search).has("debug");

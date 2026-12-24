@@ -2165,7 +2165,7 @@ test("ZUR-GH-010 crowdNorm to 262144 + zoom damp + 14 px sprite ceiling (blood 2
   assert.ok(Math.abs(gh010Math.densityCrowdNorm(262144) - Math.max(0.28, Math.pow(0.25, 0.58))) < 1e-9);
   const vert = stripComments(read("src/shaders/render.vert.glsl"));
   assert.match(vert, /1\.0 \/ pow\(u_cameraZoom, 0\.35\)/);
-  assert.match(vert, /min\(worldSize \* pxPerUnit \* zoomDamp, 14\.0\)/);
+  assert.match(vert, /min\(worldSize \* pxPerUnit \* zoomDamp, 14\.0 \* resScale\)/);
   assert.doesNotMatch(vert, /28\.0|bloodStyle/);
   assert.equal(gh010Math.zoomSpriteDamp(1), 1);
   assert.ok(Math.abs(gh010Math.zoomSpriteDamp(3.5) - 1 / Math.pow(3.5, 0.35)) < 1e-9);
@@ -2592,8 +2592,8 @@ test("ZUR-GH-012 logo-attractor bypasses crowdNorm and the crisp exposure: 2.6 p
   assert.match(f, /if \(logo\) crowdNorm = max\(crowdNorm, 1\.0\);/);
   assert.match(f, /if \(logo\) exposure = 1\.0;/);
   assert.match(f, /bool logo = u_formationType == 5;/);
-  assert.match(v, /radiusPx = max\(radiusPx, LOGO_MIN_RADIUS_PX\)/);
-  assert.match(v, /headR = max\(headR, LOGO_MIN_RADIUS_PX \* 1\.5\)/);
+  assert.match(v, /radiusPx = max\(radiusPx, LOGO_MIN_RADIUS_PX \* resScale\)/);
+  assert.match(v, /headR = max\(headR, LOGO_MIN_RADIUS_PX \* 1\.5 \* resScale\)/);
   assert.equal(gh012Math.FORMATION_TYPES.indexOf("logo-attractor"), 5);
 });
 
@@ -2899,7 +2899,7 @@ test("ZUR-GH-013 tightening 1: brain / wormhole / logo / black hole swap the 1.4
   assert.match(sim, /FORMATION_CURL_CAP \* \(structuredFormation\(\) \? 0\.33 : 1\.0\)/);
   assert.match(sim, /cerebrumSurface\(d, side\) \* \(1\.0 \+ 0\.04 \* u_onset \* u_cleanGate\)/, "brain soma breathes on onsets only");
   // sustained bass / RMS are routed elsewhere
-  assert.match(sim, /0\.25 \+ 0\.55 \* \(b1 \+ b4\) \+ 0\.30 \* u_bass \+ 0\.35 \* u_rms/, "ferrofluid spike amplitude");
+  assert.match(sim, /0\.52 \+ 1\.35 \* \(b1 \+ b2\) \+ 0\.85 \* u_bass \+ 0\.45 \* b4 \+ 0\.45 \* u_rms/, "doubled ferrofluid bass/lowMid spike amplitude");
   assert.match(sim, /u_onset \* 9\.0 \+ u_high \* 6\.0 \+ u_bass \* 4\.0 \+ u_rms \* 3\.0/, "tracer speed");
   const v = gh013.vert();
   assert.match(v, /0\.9 \* u_onset \+ 0\.5 \* u_bass \+ 0\.35 \* u_rms/, "brightness");
@@ -4538,6 +4538,83 @@ test("ZUR v7.1 (3) 96-ring 3D Topographic Cliff Wall (u=0.35*t+0.65*pow(t,1.35),
     assert.match(code, /gl\.RGBA8/, `${fboFile} uses RGBA8`);
     assert.doesNotMatch(code, /gl\.RGBA16F/, `${fboFile} never uses RGBA16F`);
   }
+});
+
+test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%), Neon Vortex 2.6x full-screen accretion spiral, 2.4x macro-spiked Mandelbulb/Ferrofluid cores, anti-navy luma lift, 1080p point scaling, True Silence Gate & localhost SW unregister", async () => {
+  const pm = await import("../src/render/particleMath.js");
+
+  const sim = stripComments(read("src/shaders/sim.vert.glsl"));
+  const vert = stripComments(read("src/shaders/render.vert.glsl"));
+  const frag = stripComments(read("src/shaders/render.frag.glsl"));
+  const core = stripComments(read("src/shaders/core.frag.glsl"));
+  const mainSrc = stripComments(read("src/app/main.js"));
+  const swSrc = stripComments(read("sw.js"));
+
+  // A. O(1) 64-Soma / 256-Bezier-Axon Two-Hemisphere 3D Neural Network (zero O(N^2) loops)
+  assert.equal(pm.NEURAL_HUB_COUNT, 64);
+  assert.equal(pm.NEURAL_AXON_COUNT, 256);
+  assert.equal(pm.NEURAL_SOMA_PERCENT, 18);
+  assert.equal(pm.CORTEX_AXON_BASELINE, 0.22);
+  assert.match(sim, /const int NEURAL_HUB_COUNT = 64;/);
+  assert.match(sim, /const int NEURAL_AXON_COUNT = 256;/);
+  assert.match(sim, /const uint NEURAL_SOMA_PCT = 18u;/);
+  assert.match(sim, /vec3 neuralAxonBezierLocal\(int axonId, float s\)/);
+  assert.match(sim, /omt \* omt \* pA \+ 2\.0 \* omt \* s \* ctrl \+ s \* s \* pB/, "quadratic 3D Bezier axon curve");
+  assert.match(vert, /exp\(-pow\(\(s - pulsePos\) \* 14\.0, 2\.0\)\) \* cleanGate/, "Gaussian action-potential packet gated by True Silence Gate");
+  assert.match(frag, /const float CORTEX_AXON_BASELINE = 0\.22;/);
+
+  // Verify all 64 hubs connect strictly within their own hemisphere (clean medial fissure: left 0..31, right 32..63)
+  const edges = new Set();
+  for (let hub = 0; hub < 64; hub += 1) {
+    const hemi = Math.floor(hub / 32);
+    for (let slot = 0; slot < 4; slot += 1) {
+      const dst = pm.neuralNeighborHub(hub, slot);
+      assert.equal(Math.floor(dst / 32), hemi, `hub ${hub} -> ${dst} stays in hemisphere ${hemi} (clean medial fissure)`);
+      assert.notEqual(dst, hub, "no self-loop axons");
+      edges.add(`${hub}->${dst}`);
+    }
+  }
+  assert.equal(edges.size, 256, "256 distinct curved 3D Bezier axons (64 hubs x 4 neighbors)");
+  assert.equal(pm.actionPotentialPacket(0.5, 0.5, 1), 1.0, "packet peaks at s === pulsePos");
+  assert.ok(pm.actionPotentialPacket(0.0, 0.5, 1) < 1e-12, "packet localized along axon");
+  assert.equal(pm.actionPotentialPacket(0.5, 0.5, 0), 0, "True Silence Gate forces packet === 0");
+
+  // B. Neon Vortex ~2.6x full-screen 6-arm logarithmic accretion spiral + 1080p resolution-scaled point sizes
+  assert.match(sim, /float rSpiral = mix\(1\.02, 2\.74, pow\(armProgress, 0\.78\)\);/);
+  assert.match(read("src/render/ParticleSystem3D.js"), /neonVortex \? \(7\.2 -/);
+  assert.match(vert, /float resScale = clamp\(u_resolution\.y \/ 720\.0, 1\.0, 2\.25\);/, "1080p resolution-scaled point sizes");
+  assert.match(frag, /bPeak < 0\.88\) base \*= 0\.88 \/ bPeak/, "Neon Vortex active peak-channel >= 0.85");
+
+  // C. Macro-spiked 2.4x Mandelbulb Core & Ferrofluid Core sculpture
+  assert.equal(pm.CORE_MACRO_SCALE, 2.4);
+  assert.equal(pm.PRESENCE_SCALE["harmonic-ferrofluid"], 1.5);
+  assert.match(core, /const float CORE_MACRO_SCALE = 2\.4;/);
+  assert.match(core, /vec3 localEye = u_eye \/ CORE_MACRO_SCALE;/);
+  assert.match(core, /valleyOcclusion/, "dark carved valleys on Mandelbulb sculpture");
+  assert.match(core, /specular/, "bright specular extruded tips on Mandelbulb sculpture");
+  assert.match(sim, /const float FERRO_PRESENCE = 1\.50;/);
+  assert.match(sim, /bassLowMidDrive/, "doubled Ferrofluid spike extrusion on bass/lowMid hits");
+
+  // D. Anti-navy electric cyan-violet lift + True Silence Gate invariant (maxRGB === 0) + protected winners untouched
+  const darkNavy = [0.0, 0.02, 1.0]; // #0018FF low SDR luma
+  const lifted = pm.liftDarkNavy(darkNavy);
+  const oldLuma = 0.2126 * darkNavy[0] + 0.7152 * darkNavy[1] + 0.0722 * darkNavy[2];
+  const newLuma = 0.2126 * lifted[0] + 0.7152 * lifted[1] + 0.0722 * lifted[2];
+  assert.ok(newLuma > oldLuma * 5.0 && lifted[1] > 0.55 && lifted[0] > 0.30, `dark navy lifted to electric cyan-violet (luma ${oldLuma.toFixed(3)} -> ${newLuma.toFixed(3)})`);
+  assert.deepEqual(pm.liftDarkNavy([0, 0, 0]), [0, 0, 0], "True Silence Gate [0,0,0] stays [0,0,0] (maxRGB === 0)");
+  assert.deepEqual(pm.liftDarkNavy([1.0, 0.0, 0.5]), [1.0, 0.0, 0.5], "Electric Magenta winner untouched");
+
+  // E. Shader D3D11 hygiene (zero dynamic vec[] indexing, clean sources) + 0 yanked scene remnants + localhost SW unregister
+  for (const [label, glsl] of [["sim.vert", sim], ["render.vert", vert], ["render.frag", frag], ["core.frag", core], ["kaleido.frag", stripComments(read("src/shaders/kaleido.frag.glsl"))]]) {
+    assert.doesNotMatch(glsl, /\bids\[/, `${label} has zero dynamic local array indexing`);
+    assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
+  }
+  assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v22";/);
+  assert.match(swSrc, /self\.skipWaiting\(\)/);
+  assert.match(swSrc, /self\.clients\.claim\(\)/);
+  assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
+  assert.match(mainSrc, /reg\.unregister\(\)/, "unregisters SW on localhost/127.0.0.1");
 });
 
 

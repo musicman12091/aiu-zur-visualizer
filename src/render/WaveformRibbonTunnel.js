@@ -309,12 +309,12 @@ vec3 hueRotateSat(vec3 c, float turns) {
 }
 
 vec3 tunnelPalette(float t, float pk, int mode) {
-  vec3 cInner;
-  vec3 cRim;
-  vec3 cMidA;
-  vec3 cMidB;
-  vec3 cOuterA;
-  vec3 cOuterB;
+  vec3 cInner  = vec3(1.0);
+  vec3 cRim    = vec3(1.0);
+  vec3 cMidA   = vec3(1.0);
+  vec3 cMidB   = vec3(1.0);
+  vec3 cOuterA = vec3(1.0);
+  vec3 cOuterB = vec3(1.0);
 
   if (mode == 1) {
     // AIU Kintsugi: #FFF3D1 -> #D4AF37 (24k gold) -> #E1061D (blood crimson)
@@ -358,7 +358,7 @@ vec3 tunnelPalette(float t, float pk, int mode) {
     cOuterB = vec3(0.0196, 0.4824, 0.6824);
   }
 
-  vec3 col;
+  vec3 col = vec3(0.0);
   if (t < 0.18) {
     float u = t / 0.18;
     col = mix(cInner, cRim, u * (1.0 - pk * 0.38));

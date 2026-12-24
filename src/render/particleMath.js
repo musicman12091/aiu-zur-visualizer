@@ -1013,7 +1013,7 @@ export const PRESENCE_SCALE = Object.freeze({
   wormhole: 1.48,
   "neural-brain": 1.62,
   "supermassive-blackhole": 1.0,
-  "harmonic-ferrofluid": 1.0,
+  "harmonic-ferrofluid": 1.5,
   "living-galaxy": 1.0,
   "logo-attractor": 1.2,
 });
@@ -1150,4 +1150,40 @@ export function countHueSectors(samples) {
     if (s >= 0) sectors.add(s);
   }
   return sectors.size;
+}
+
+// ---- ZUR v7.2 O(1) 3D Neural Network, Macro-Spiked Core & Anti-Navy JS mirrors ----
+
+export const NEURAL_HUB_COUNT = 64;
+export const NEURAL_AXON_COUNT = 256;
+export const NEURAL_SOMA_PERCENT = 18;
+export const CORTEX_AXON_BASELINE = 0.22;
+export const CORE_MACRO_SCALE = 2.4;
+
+export function neuralNeighborHub(srcHub, slot) {
+  const h = Math.max(0, Math.min(63, Math.floor(srcHub)));
+  const hemi = Math.floor(h / 32);
+  const local = h - hemi * 32;
+  const stepOff = slot === 1 ? 3 : slot === 2 ? 5 : slot === 3 ? 9 : 1;
+  return hemi * 32 + ((local + stepOff) % 32);
+}
+
+export function actionPotentialPacket(s, pulsePos, cleanGate = 1) {
+  const g = Math.max(0, Math.min(1, Number.isFinite(cleanGate) ? cleanGate : 0));
+  if (g <= 0) return 0;
+  const d = (s - pulsePos) * 14.0;
+  return Math.exp(-(d * d)) * g;
+}
+
+export function liftDarkNavy([r, g, b]) {
+  const rgMax = Math.max(r, g);
+  const navyMask = smoothstep(0.18, 0.55, b - rgMax) * (1 - smoothstep(0.22, 0.52, g));
+  const cvR = Math.max(r, b * 0.38);
+  const cvG = Math.max(g, b * 0.68);
+  const w = navyMask * 0.88;
+  return [
+    r + (cvR - r) * w,
+    g + (cvG - g) * w,
+    b,
+  ];
 }

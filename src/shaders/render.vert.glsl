@@ -44,6 +44,7 @@ uniform float u_reactivityGain; // Reactivity Punch 0.5..5.0
 uniform float u_activeCount;    // live agent count
 uniform int u_kineticMode;      // 0 off, 1 synapse-cascade, 2 accretion-warp, 3 ribbon-curtain, 4 shock-shatter
 uniform int u_reactivityMode;   // ZUR-GH-013: 0 true-gate (silence = black), 1 ember-floor (0.06), 2 ambient-vj
+uniform float u_neuralPhase;    // ZUR v7.2: audio-accelerated monotonic action-potential clock
 
 out vec2 v_local;               // style quad coords (px along / across the screen direction)
 out vec2 v_uv;                  // normalized capsule trail UV (v_uv.y = 0 at head, 1 at tail tip)
@@ -107,21 +108,23 @@ mat3 velocityFrame(vec3 velocity) {
 }
 
 vec3 dartVertex(int index) {
-  // nose, left, right, top fin, keel
-  if (index == 0) return vec3(0.0, 0.0, 1.0);
-  if (index == 1) return vec3(-0.42, 0.0, -0.55);
-  if (index == 2) return vec3(0.42, 0.0, -0.55);
-  if (index == 3) return vec3(0.0, 0.26, -0.38);
-  return vec3(0.0, -0.18, -0.42);
+  // nose, left, right, top fin, keel (single-exit return for ANGLE D3D11)
+  vec3 v = vec3(0.0, -0.18, -0.42);
+  if (index == 0) v = vec3(0.0, 0.0, 1.0);
+  else if (index == 1) v = vec3(-0.42, 0.0, -0.55);
+  else if (index == 2) v = vec3(0.42, 0.0, -0.55);
+  else if (index == 3) v = vec3(0.0, 0.26, -0.38);
+  return v;
 }
 
 int dartIndex(int face, int corner) {
-  // faces: (N,L,T) (N,T,R) (N,R,K) (N,K,L)
-  if (corner == 0) return 0;
-  if (face == 0) return corner == 1 ? 1 : 3;
-  if (face == 1) return corner == 1 ? 3 : 2;
-  if (face == 2) return corner == 1 ? 2 : 4;
-  return corner == 1 ? 4 : 1;
+  // faces: (N,L,T) (N,T,R) (N,R,K) (N,K,L) (single-exit return for ANGLE D3D11)
+  int idx = corner == 1 ? 4 : 1;
+  if (corner == 0) idx = 0;
+  else if (face == 0) idx = corner == 1 ? 1 : 3;
+  else if (face == 1) idx = corner == 1 ? 3 : 2;
+  else if (face == 2) idx = corner == 1 ? 2 : 4;
+  return idx;
 }
 
 // ZUR-GH-013 true silence-to-peak gate, identical to FeatureExtractor.js cleanGate().
@@ -131,9 +134,25 @@ float cleanGateFromBands() {
 }
 
 float emissionFor(float cleanGate) {
-  if (u_reactivityMode == 0) return cleanGate;             // true-gate: silence = 0.00 emission (black)
-  if (u_reactivityMode == 1) return max(cleanGate, 0.06);  // ember-floor: 0.06 outline between beats
-  return 1.0;                                              // ambient-vj: legacy always-lit VJ look
+  float em = 1.0;
+  if (u_reactivityMode == 0) em = cleanGate;             // true-gate: silence = 0.00 emission (black)
+  else if (u_reactivityMode == 1) em = max(cleanGate, 0.06); // ember-floor: 0.06 outline between beats
+  return em;
+}
+
+float bandAtRender(int idx) {
+  float v = u_bands[0];
+  if (idx == 1) v = u_bands[1];
+  else if (idx == 2) v = u_bands[2];
+  else if (idx == 3) v = u_bands[3];
+  else if (idx == 4) v = u_bands[4];
+  return clamp(v, 0.0, 1.5);
+}
+
+float axonPulsePosition(int srcHub, int slot) {
+  float hOff = hashf(uint(srcHub) ^ 0x51ed270bu);
+  float cyc = fract(u_neuralPhase * 0.85 + hOff + float(slot) * 0.17);
+  return cyc * 1.38 - 0.16;
 }
 
 void offscreen() {
@@ -162,7 +181,7 @@ bool pulseLatticeNode(uint iid, int latticeLayout, out vec3 p, out int band) {
       float rr = sqrt(max(0.0, 1.0 - y * y));
       float az = (i + 0.5) * 2.39996323 + u_time * 0.10;
       band = int(clamp(floor((y * 0.5 + 0.5) * 5.0), 0.0, 4.0));
-      float level = clamp(u_bands[band], 0.0, 1.5);
+      float level = bandAtRender(band);
       p = vec3(cos(az) * rr, y, sin(az) * rr) * 3.4 * (1.0 + 0.16 * level);
       valid = true;
     }
@@ -179,7 +198,7 @@ bool pulseLatticeNode(uint iid, int latticeLayout, out vec3 p, out int band) {
         float dir = fb * 1.2566370614;
         float k = 0.6 + 0.35 * fb;
         float w = 0.8 + 0.7 * fb;
-        h += clamp(u_bands[b], 0.0, 1.5) * sin(k * (x * cos(dir) + z * sin(dir)) + u_time * w);
+        h += bandAtRender(b) * sin(k * (x * cos(dir) + z * sin(dir)) + u_time * w);
       }
       band = int(mod(ix + iz, 5.0));
       float pitch = 0.5585053606; // 32 degrees
@@ -197,7 +216,7 @@ bool pulseLatticeNode(uint iid, int latticeLayout, out vec3 p, out int band) {
         float fb = float(band);
         float a = fb * 1.2566370614;
         vec3 center = vec3(cos(a) * 2.6, sin(a) * 1.7, sin(fb * 1.7) * 1.6);
-        float level = clamp(u_bands[band], 0.0, 1.5);
+        float level = bandAtRender(band);
         float spin = u_time * (0.15 + 0.1 * fb);
         vec3 q = vec3(cos(spin) * g.x + sin(spin) * g.z, g.y, -sin(spin) * g.x + cos(spin) * g.z);
         p = center + q * (0.85 + 0.45 * level);
@@ -211,6 +230,7 @@ bool pulseLatticeNode(uint iid, int latticeLayout, out vec3 p, out int band) {
 void main() {
   uint iid = uint(gl_InstanceID);
   v_local = vec2(0.0);
+  v_uv = vec2(0.0);
   v_normal = vec3(0.0, 1.0, 0.0);
   v_view = vec3(0.0, 0.0, 1.0);
   v_seed = 0.0;
@@ -259,6 +279,7 @@ void main() {
   v_hue = (hashf(iid ^ 0x2545f491u) - 0.5) * 0.028;
   v_axon = hashf(iid ^ 0xb5297a4du) < 0.8 ? 0.0 : 1.0;
   float sparkHash = hashf(iid ^ 0x9c1f4e3bu);
+  float actionPacket = 0.0;
 
   // Audio-only firing wave: amplitude comes strictly from the bands (0 in silence); time only moves the front.
   float audioDrive = clamp(u_bands[0] * 0.5 + u_bass * 0.8 + u_onset * 1.3 + u_treble * 0.6, 0.0, 1.5);
@@ -266,23 +287,52 @@ void main() {
   float wave = sin(length(center) * 14.0 - u_time * 9.0 - u_onset * 5.0);
   v_neuralPulse = smoothstep(0.72, 0.98, wave) * audioDrive;
   if (u_formationType == 6) {
+    // ZUR v7.2 O(1) 64-Soma / 256-Bezier-Axon Neural Network:
+    // ~18% soma hub clusters + ~82% curved Bezier axon filaments (s in [0.0, 1.0]).
+    // Action-potential packets exp(-pow((s - pulsePos) * 14.0, 2.0)) originate at source neuron A (s = 0),
+    // race visibly along the dim-cyan axon filament, and ignite destination neuron B (s = 1) on arrival.
+    bool isBrainSoma = (iid % 100u) < 18u;
+    v_axon = isBrainSoma ? 0.0 : 1.0;
     float region = hashf(iid ^ 0x68e31da4u);
     v_region = region < BRAIN_CEREBRUM_FRAC ? 0.0 : (region < BRAIN_CEREBRUM_FRAC + BRAIN_CEREBELLUM_FRAC ? 1.0 : 2.0);
+    if (isBrainSoma) {
+      uint somaRank = (iid / 100u) * 18u + (iid % 18u);
+      int hubId = int(somaRank & 63u);
+      int hemi = hubId / 32;
+      int local = hubId - hemi * 32;
+      float out0 = exp(-pow((0.0 - axonPulsePosition(hubId, 0)) * 9.5, 2.0));
+      int inSrc0 = hemi * 32 + ((local + 31) & 31);
+      int inSrc1 = hemi * 32 + ((local + 29) & 31);
+      int inSrc2 = hemi * 32 + ((local + 27) & 31);
+      int inSrc3 = hemi * 32 + ((local + 23) & 31);
+      float arr0 = exp(-pow((1.0 - axonPulsePosition(inSrc0, 0)) * 10.5, 2.0));
+      float arr1 = exp(-pow((1.0 - axonPulsePosition(inSrc1, 1)) * 10.5, 2.0));
+      float arr2 = exp(-pow((1.0 - axonPulsePosition(inSrc2, 2)) * 10.5, 2.0));
+      float arr3 = exp(-pow((1.0 - axonPulsePosition(inSrc3, 3)) * 10.5, 2.0));
+      actionPacket = max(out0 * 0.85, max(max(arr0, arr1), max(arr2, arr3))) * cleanGate;
+    } else {
+      uint axonRank = (iid / 100u) * 82u + ((iid % 100u) - 18u);
+      int axonId = int(axonRank & 255u);
+      int srcHub = axonId / 4;
+      int slot = axonId - srcHub * 4;
+      uint slotOnAxon = axonRank >> 8u;
+      float perAxon = max(u_activeCount * 0.82 / 256.0, 1.0);
+      float s = clamp((float(slotOnAxon) + 0.5 + (seed - 0.5) * 0.35) / perAxon, 0.0, 1.0);
+      float pulsePos = axonPulsePosition(srcHub, slot);
+      actionPacket = exp(-pow((s - pulsePos) * 14.0, 2.0)) * cleanGate;
+    }
     // brainstem -> cortex conduction wave, launched from the base of the brainstem
     float c = cos(2.1293017);   // brain view yaw (32 degrees + 90 degrees), sim.vert.glsl brainView()
-    float s = sin(2.1293017);
-    vec3 stemBase = vec3(c * 0.0 + s * -0.20, -0.86, -s * 0.0 + c * -0.20) * BRAIN_SCALE;
+    float sYaw = sin(2.1293017);
+    vec3 stemBase = vec3(c * 0.0 + sYaw * -0.20, -0.86, -sYaw * 0.0 + c * -0.20) * BRAIN_SCALE;
     float travel = length(center - stemBase) / BRAIN_SCALE;
-    float conduction = sin(travel * 11.0 - u_time * 8.0 - u_onset * 4.0);
-    v_neuralPulse = smoothstep(0.55, 0.95, conduction) * audioDrive;
+    v_neuralPulse = actionPacket > 0.08 ? (0.56 + 0.44 * actionPacket) : (actionPacket * 0.5);
     if (u_kineticMode == 1) {
-      // ZUR-GH-014 polish: kineticMode synapse-cascade no longer pushes agents (sim.vert removes the radial part on
-      // surface formations, so the brain swell stays ~1.00x). Instead a crisp electric front races from the brainstem
-      // base across the cortical folds on every hit: v_neuralPulse fires (cyan-white) and the tint peaks at 2.4x.
+      // ZUR-GH-014 polish: kineticMode synapse-cascade render-only front composited cleanly over O(1) axon packets.
       float hit = cleanGate * clamp(CASCADE_HIT_FLOOR + CASCADE_ONSET_GAIN * u_onset, 0.0, 1.0);
-      float front = fract(u_time * CASCADE_SPEED) * CASCADE_TRAVEL;              // brainstem (0) -> frontal cortex
+      float front = fract(u_time * CASCADE_SPEED) * CASCADE_TRAVEL;
       float fd = (travel - front) / CASCADE_WIDTH;
-      float folds = 0.75 + 0.25 * sin(travel * 23.0 + seed * 6.2831853);         // ripple along the gyri
+      float folds = 0.75 + 0.25 * sin(travel * 23.0 + seed * 6.2831853);
       cascadePulse = exp(-fd * fd) * folds * hit;
       v_neuralPulse = max(v_neuralPulse, cascadePulse > 0.02 ? 0.56 + 0.44 * cascadePulse : 0.0);
     }
@@ -298,13 +348,17 @@ void main() {
   float pxPerUnit = u_projScale * 0.5 * u_resolution.y / w * u_cameraZoom;
   bool pulse = u_pulseLayout >= 0;
   int band = u_pulseLayout >= 0 ? latticeBand : int(iid % 5u);
-  float bandLevel = pulse ? clamp(u_bands[band], 0.0, 1.5) : 0.0;
+  float bandLevel = pulse ? bandAtRender(band) : 0.0;
   if (pulse) v_band = float(band);
+  // ZUR v7.2: 1080p resolution-scaled particle point sizes (1.5x at 1080p vs 720p baseline) + low-tier clarity lift.
+  float resScale = clamp(u_resolution.y / 720.0, 1.0, 2.25);
+  float lowTierScale = mix(1.48, 1.0, clamp(log2(max(u_activeCount, 8192.0) / 8192.0) / 3.0, 0.0, 1.0));
   float sizePulse = 1.0 + 0.45 * u_reactivityGain * (u_bass * 0.5 + u_onset * 0.5) * cleanGate;
   float worldSize = 0.055 * u_size * u_densityScaleBoost * (0.65 + 0.7 * seed) * (1.0 + 0.45 * bandLevel) * sizePulse;
   float zoomDamp = u_cameraZoom > 1.0 ? 1.0 / pow(u_cameraZoom, 0.35) : 1.0;
-  float radiusPx = min(worldSize * pxPerUnit * zoomDamp, 14.0);
-  if (u_formationType == 5) radiusPx = max(radiusPx, LOGO_MIN_RADIUS_PX);
+  float radiusPx = min(worldSize * pxPerUnit * zoomDamp, 14.0 * resScale);
+  if (u_formationType == 5) radiusPx = max(radiusPx, LOGO_MIN_RADIUS_PX * resScale);
+  if (u_formationType == 1) radiusPx = max(radiusPx, 2.75 * resScale);
   worldSize = radiusPx / max(pxPerUnit, 1e-4);
   float floorScale = radiusPx < u_minRadiusPx ? u_minRadiusPx / max(radiusPx, 1e-4) : 1.0;
 
@@ -330,6 +384,18 @@ void main() {
     tint *= mix(0.35, 1.7, step(0.5, fract(u_time * (3.0 + 5.0 * u_trailLength) + seed)));
   }
   tint *= 1.0 + (CASCADE_PULSE_GAIN - 1.0) * cascadePulse;   // ZUR-GH-014 polish: 2.4x crisp cascade brightness
+  if (u_formationType == 6) {
+    // O(1) Neural Network: ~0.22 dim-cyan structural axon web baseline + blazing action-potential packets & soma ignitions
+    float webBase = v_axon > 0.5 ? 0.52 : 1.15;
+    tint *= webBase + 2.35 * actionPacket;
+  } else if (u_formationType == 1) {
+    // Neon Vortex luminous spiral boost (inner ring & spiral arms stay bright & legible)
+    tint *= 1.45;
+  } else if (u_formationType == 10) {
+    // Ferrofluid macro-spiked contrast: recessed dark valleys (~0.32x) -> blazing specular spike tips (~1.95x)
+    float tipNorm = smoothstep(1.65, 3.35, length(center));
+    tint *= mix(0.32, 1.95, tipNorm);
+  }
   v_tint = tint;
 
   if (u_shape == 0 && u_particleStyle == 1) {
@@ -355,7 +421,8 @@ void main() {
   }
 
   // Screen-space quads (4-vertex strip).
-  vec2 corner = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, (gl_VertexID & 2) == 0 ? -1.0 : 1.0);
+  uint vid = uint(gl_VertexID);
+  vec2 corner = vec2((vid & 1u) == 0u ? -1.0 : 1.0, (vid & 2u) == 0u ? -1.0 : 1.0);
   vec4 clipAhead = u_viewProj * vec4(center + vel * 0.05, 1.0);
   vec2 ndc0 = clipCenter.xy / w * u_cameraZoom;
   vec2 ndc1 = clipAhead.xy / max(clipAhead.w, 0.05) * u_cameraZoom;
@@ -364,7 +431,7 @@ void main() {
   vec2 dir = length(deltaPx) > 1e-3 ? normalize(deltaPx) : vec2(1.0, 0.0);
   vec2 perp = vec2(-dir.y, dir.x);
   float radius = max(radiusPx, u_minRadiusPx);
-  vec2 offsetPx;
+  vec2 offsetPx = vec2(0.0);
   if (u_shape == 2) {
     // dart3d >= 131072 agents: one velocity-oriented quad, dart silhouette shaded per fragment (0.55x).
     float lengthPx = radius * 2.2 * 1.55 * DART_SCALE;
@@ -375,26 +442,32 @@ void main() {
     v_local = corner;
     v_style = vec4(halfL, halfW, 1.0, halfW);
   } else {
-    // ZUR v6.4 crisp-dot head + anchored fluid capsule trail (0.20x floor, razor pinpoint core).
-    float headR = clamp(radius * 1.5, 2.5, CRISP_DOT_MAX_PX);
+    // ZUR v6.4 / v7.2: 1080p resolution-scaled crisp-dot head + anchored fluid capsule trail (>= 2.5px bright core).
+    float maxDotPx = CRISP_DOT_MAX_PX * resScale;
+    float headR = clamp(radius * 1.5, 2.5 * resScale, maxDotPx);
     if (u_particleStyle == 0 || pulse) {
-      // ZUR-GH-014/v6.4 true pinpoint: 1.4 px @ 64k -> 0.95 px @ 256k (x Particle Size); 0.65 px floor for 0.20x sharpness.
-      float base = crispDotRadiusPx(u_activeCount) * u_size * (pulse ? 2.0 + 0.6 * bandLevel : 1.0);
-      headR = clamp(base * mix(0.9, 1.15, clamp(sizePulse - 1.0, 0.0, 1.0)), 0.65, CRISP_DOT_MAX_PX);
+      float base = crispDotRadiusPx(u_activeCount) * lowTierScale * resScale * u_size * (pulse ? 2.0 + 0.6 * bandLevel : 1.0);
+      headR = clamp(base * mix(0.95, 1.20, clamp(sizePulse - 1.0, 0.0, 1.0)), 1.30 * resScale, maxDotPx);
     }
-    if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5);
-    bool spark = u_particleStyle == 2 && sparkHash < SYNAPSE_SPARK_FRACTION;
+    if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5 * resScale);
+    if (u_formationType == 1) headR = max(headR, 1.85 * resScale);
+    if (u_formationType == 6) {
+      headR = v_axon > 0.5
+        ? clamp((1.15 + 1.10 * actionPacket) * resScale, 1.10 * resScale, maxDotPx)
+        : clamp((2.15 + 1.25 * actionPacket) * resScale, 1.90 * resScale, maxDotPx);
+    }
+    bool spark = u_particleStyle == 2 && u_formationType != 6 && sparkHash < SYNAPSE_SPARK_FRACTION;
     v_spark = spark ? 1.0 : 0.0;
     float stretch = 1.0;
-    if (u_particleStyle == 3 || spark) {
+    if ((u_particleStyle == 3 || spark) && u_formationType != 6) {
       // star-streak: stretches along the projected 2D screen velocity, crisp head at rest (stretch == 1)
       stretch = 1.0 + clamp(length(vScreen) * (16.0 + 45.0 * u_bass + 60.0 * u_onset), 0.0, 18.0);
-      stretch = min(stretch + 2.5 * (u_bass + u_rms) * cleanGate, 19.0);  // sustained bass / RMS -> streak stretch
+      stretch = min(stretch + 2.5 * (u_bass + u_rms) * cleanGate, 19.0);
       if (spark) stretch = 1.0 + clamp(length(vScreen) * 40.0 + 8.0 * u_onset, 0.0, 18.0);
     }
     float streakTail = headR * (stretch - 1.0);
-    // Bridge frame-step distance smoothly along -normalize(vel) so trails anchor directly to the head.
-    float stepTail = (!pulse && u_trailType != 4 && u_trailLength > 0.01)
+    // Bridge frame-step distance smoothly along -normalize(vel) so trails anchor directly to the head (pinned 0 on neural network).
+    float stepTail = (!pulse && u_formationType != 6 && u_trailType != 4 && u_trailLength > 0.01)
       ? clamp(length(vScreen) * (0.45 + 1.85 * u_trailLength), 0.0, headR * (2.5 + 12.0 * u_trailLength))
       : 0.0;
     float tailPx = max(streakTail, stepTail);

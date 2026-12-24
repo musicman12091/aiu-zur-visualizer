@@ -198,7 +198,7 @@ const RENDER_UNIFORMS = [
   "u_particleSize", "u_activeCount", "u_viewportXOffset", "u_viewportYOffset", "u_trailEnergyNorm",
   "u_cameraZoom", "u_particleStyle", "u_colorPalette", "u_formationType", "u_reactivityGain",
   "u_bass", "u_onset", "u_treble", "u_spectralCentroid", "u_kineticMode", "u_megastructure",
-  "u_reactivityMode", "u_highMid", "u_hueShift",
+  "u_reactivityMode", "u_highMid", "u_hueShift", "u_neuralPhase",
 ];
 const POST_UNIFORMS = [
   "u_scene", "u_resolution", "u_kaleidoSegments", "u_kaleidoAngle", "u_kaleidoZoom",
@@ -221,6 +221,7 @@ export class ParticleSystem3D {
     this.height = 0;
     this.read = 0;
     this.simTime = 0;
+    this.neuralPhase = 0;
     this.stepsLastFrame = 0;
     this.dartVerts = 12;
     this.coreEye = null;
@@ -271,7 +272,7 @@ export class ParticleSystem3D {
       this.trailLoc = locations(gl, this.trailProgram, ["u_fade", "u_trailType", "u_trailLength", "u_time"]);
       this.postLoc = locations(gl, this.postProgram, POST_UNIFORMS);
       this.coreLoc = locations(gl, this.coreProgram, [
-        "u_resolution", "u_eye", "u_forward", "u_right", "u_up", "u_palette", "u_time", "u_bass", "u_steps",
+        "u_resolution", "u_eye", "u_forward", "u_right", "u_up", "u_palette", "u_time", "u_bass", "u_lowMid", "u_onset", "u_steps",
         "u_cameraZoom", "u_colorPalette", "u_spectralCentroid", "u_viewportXOffset", "u_viewportYOffset", "u_emission", "u_hueShift",
       ]);
 
@@ -497,6 +498,7 @@ export class ParticleSystem3D {
     const steps = pulse ? 0 : Math.min(plan.steps, MAX_STEPS_PER_FRAME);
     const simDt = plan.simDt;
     if (pulse) this.simTime += simDt;
+    this.neuralPhase = (this.neuralPhase + simDt * (0.68 + 2.45 * onset + 0.85 * (frame.bass || 0)) * gate) % 1024;
     this.stepsLastFrame = steps;
     this.simPaused = pulse;
 
@@ -567,19 +569,22 @@ export class ParticleSystem3D {
     const t = this.simTime;
     // Tunnel / ring formations face the camera down the Z axis (sim.vert.glsl adds the 12° tilt), with a gentle sway.
     const downZ = !pulse && (particles.formationType === "neon-tunnel" || particles.formationType === "polygon-rings");
+    const neonVortex = !pulse && !extras.megastructure && particles.formationType === "neon-tunnel";
     const waveGrid = pulse && particles.pulseLayout === "wave-grid";
     const cameraMode = visual?.cameraMode || "orbit-3d";
     // ZUR-GH-012: the megastructure raymarch eye follows the camera mode visibly: Orbit 3D circles the core at 0.20 rad/s,
     // Tunnel Fly dollies in and out along a swaying path (u_eye / u_forward in core.frag.glsl are built from this.eye).
     const mega = Boolean(extras.megastructure);
     const orbit = cameraMode === "static" ? 0
-      : downZ ? Math.sin(t * 0.09) * 0.18 : t * (mega ? 0.20 : 0.06);
-    let dist = 11.5 - (frame.bass || 0) * 1.2;
-    if (mega && cameraMode === "tunnel-fly") dist = 8.5 + Math.sin(t * 0.55) * 3.0 - (frame.bass || 0) * 1.2;
+      : downZ ? Math.sin(t * 0.09) * 0.14 : t * (mega ? 0.20 : 0.06);
+    let dist = neonVortex ? (7.2 - (frame.bass || 0) * 0.45) : (11.5 - (frame.bass || 0) * 1.2);
+    if (mega && cameraMode === "tunnel-fly") dist = 9.4 + Math.sin(t * 0.55) * 2.2 - (frame.bass || 0) * 0.9;
     this.eye[0] = Math.sin(orbit) * dist;
     this.eye[1] = waveGrid ? 0 : cameraMode === "static" ? (downZ ? 0 : 2.2)
-      : downZ ? Math.sin(t * 0.07) * 0.4 : 2.2 + Math.sin(t * 0.07) * 1.6;
-    this.eye[2] = cameraMode === "tunnel-fly" && !mega ? 9.5 + Math.sin(t * 0.4) * 0.3 : Math.cos(orbit) * dist;
+      : downZ ? Math.sin(t * 0.07) * 0.32 : 2.2 + Math.sin(t * 0.07) * 1.6;
+    this.eye[2] = neonVortex
+      ? dist + Math.sin(t * 0.35) * 0.18
+      : (cameraMode === "tunnel-fly" && !mega ? 9.5 + Math.sin(t * 0.4) * 0.3 : Math.cos(orbit) * dist);
     if (mega && cameraMode === "tunnel-fly") this.eye[0] += Math.sin(t * 0.8) * 1.2;
     const aspect = this.width / this.height;
     perspective(this.proj, ((waveGrid ? 36 : 50) * Math.PI) / 180, aspect, 0.1, 60);
@@ -652,6 +657,8 @@ export class ParticleSystem3D {
       gl.uniform3fv(C.u_palette, palette);
       gl.uniform1f(C.u_time, t);
       gl.uniform1f(C.u_bass, frame.bass || 0);
+      if (C.u_lowMid) gl.uniform1f(C.u_lowMid, this.bands[2]);
+      if (C.u_onset) gl.uniform1f(C.u_onset, onset);
       gl.uniform1f(C.u_cameraZoom, zoom);
       gl.uniform1i(C.u_colorPalette, paletteIndex);
       gl.uniform1f(C.u_spectralCentroid, centroid);
@@ -697,6 +704,7 @@ export class ParticleSystem3D {
     gl.uniform1i(R.u_reactivityMode, reactivityIndex);
     gl.uniform1f(R.u_spectralCentroid, centroid);
     gl.uniform1f(R.u_hueShift, visual?.hueShift || 0);
+    if (R.u_neuralPhase) gl.uniform1f(R.u_neuralPhase, this.neuralPhase);
     gl.uniform1f(R.u_size, particles.particleSize);
     gl.uniform1f(R.u_particleSize, particles.particleSize);
     gl.uniform1f(R.u_activeCount, count);

@@ -56,7 +56,8 @@ const float TAU = 6.28318530718;
 const float WORMHOLE_PRESENCE = 1.48;
 const float BRAIN_PRESENCE = 1.62;
 const float HOLE_PRESENCE = 1.0;
-const float FERRO_PRESENCE = 1.0;
+const float FERRO_PRESENCE = 1.50;
+const float CORE_MACRO_SCALE = 2.4;
 const float GALAXY_PRESENCE = 1.0;
 const float LOGO_PRESENCE = 1.2;
 
@@ -84,6 +85,7 @@ vec4 permute(vec4 x) { return mod289(((x * 34.0) + 10.0) * x); }
 vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
 
 float simplexValueGradient(vec3 v, out vec3 gradient) {
+  gradient = vec3(0.0);
   const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
   const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
   vec3 i = floor(v + dot(v, C.yyy));
@@ -135,7 +137,9 @@ float simplexValueGradient(vec3 v, out vec3 gradient) {
 // Divergence-free curl of a 3-component simplex potential. Not normalized,
 // so the field stays incompressible.
 vec3 curlAnalytic(vec3 q) {
-  vec3 gx; vec3 gy; vec3 gz;
+  vec3 gx = vec3(0.0);
+  vec3 gy = vec3(0.0);
+  vec3 gz = vec3(0.0);
   simplexValueGradient(q, gx);
   simplexValueGradient(q + vec3(31.416, -47.853, 12.793), gy);
   simplexValueGradient(q + vec3(-19.731, 73.137, -59.413), gz);
@@ -145,7 +149,9 @@ vec3 curlAnalytic(vec3 q) {
 // Exact frozen-force drag: dv/dt = F - k v over dt.
 void integrateFrozenDrag(inout vec3 pos, inout vec3 vel, vec3 forcing, float k, float dt) {
   float kd = k * dt;
-  float E; float A; float B;
+  float E = 1.0;
+  float A = dt;
+  float B = 0.5 * dt * dt;
   if (abs(kd) < 1e-3) {
     E = 1.0 - kd + kd * kd * 0.5 - kd * kd * kd / 6.0;
     A = dt - k * dt * dt * 0.5 + k * k * dt * dt * dt / 6.0;
@@ -161,8 +167,11 @@ void integrateFrozenDrag(inout vec3 pos, inout vec3 vel, vec3 forcing, float k, 
 
 vec3 clampSpeed(vec3 v, float lo, float hi, vec3 fallbackDir) {
   float s = length(v);
-  if (s < 1e-5) return fallbackDir * lo;
-  return v * (clamp(s, lo, hi) / s);
+  vec3 result = fallbackDir * lo;
+  if (s >= 1e-5) {
+    result = v * (clamp(s, lo, hi) / s);
+  }
+  return result;
 }
 
 // Five orbiting Lissajous attractors (mirrored in particleMath.js lissajous()).
@@ -177,12 +186,21 @@ vec3 lissajous(int index, float t) {
 
 // ZUR-GH-008: School of Fish bait-ball leaders. Y offsets sum to zero (mirrored in particleMath.js FISH_LEADER_Y).
 const float FISH_LEADER_Y[6] = float[6](0.9, -0.9, 0.55, -0.55, 0.25, -0.25);
+float fishLeaderOffset(int index) {
+  float y = -0.25;
+  if (index == 0) y = FISH_LEADER_Y[0];
+  else if (index == 1) y = FISH_LEADER_Y[1];
+  else if (index == 2) y = FISH_LEADER_Y[2];
+  else if (index == 3) y = FISH_LEADER_Y[3];
+  else if (index == 4) y = FISH_LEADER_Y[4];
+  return y;
+}
 vec3 fishLeader(int index, float t) {
   float i = float(index);
   float a = i * 1.0471975512 + t * 0.35;
   // equally spaced bob phases: the six bobs also sum to zero at every t
   float bob = sin(t * 0.5 + i * 1.0471975512) * 0.25;
-  return vec3(cos(a) * 3.0, FISH_LEADER_Y[index] + bob, sin(a) * 3.0);
+  return vec3(cos(a) * 3.0, fishLeaderOffset(index) + bob, sin(a) * 3.0);
 }
 
 // ZUR-GH-008: Gas toroidal circulation ring radius and Y wrap height (mirrored in particleMath.js).
@@ -240,10 +258,13 @@ float physarumField(vec3 p) {
 }
 
 float sdCore(vec3 p) {
-  float angle = atan(p.y, p.x);
-  float lobes = sin(angle * 7.0 + u_time * 0.7) * cos(atan(p.z, length(p.xy)) * 5.0 - u_time * 0.4);
-  float radius = 0.88 + 0.18 * lobes + 0.08 * sin(p.x * 5.0 + p.y * 4.0 + u_time) + 0.12 * u_bass;
-  return length(p) - radius;
+  vec3 q = p / CORE_MACRO_SCALE;
+  float lowMid = clamp(u_bands[2], 0.0, 1.5);
+  float angle = atan(q.y, q.x);
+  float lobes = sin(angle * 7.0 + u_time * 0.7) * cos(atan(q.z, length(q.xy)) * 5.0 - u_time * 0.4);
+  float spikeAmp = 0.28 + 0.34 * u_bass + 0.26 * lowMid;
+  float radius = 0.90 + spikeAmp * lobes + 0.08 * sin(q.x * 5.0 + q.y * 4.0 + u_time) + 0.16 * u_bass;
+  return (length(q) - radius) * CORE_MACRO_SCALE;
 }
 
 // ZUR-GH-007: glyph oscillation is scaled to 8% so Oscillation 3.00 cannot smear the letters.
@@ -270,6 +291,14 @@ vec3 rotateAxis(vec3 v, vec3 axis, float angle) {
 // across five tilted orbital planes that counter-rotate, layered in depth, with radial audio-reactive
 // breathing that dives into the sdCore() valleys. 30% of agents ride outward streams along the 7 lobes.
 const float MEGA_SWARM_INNER_R = 0.62;
+float bandLevelAt(int idx) {
+  float v = u_bands[0];
+  if (idx == 1) v = u_bands[1];
+  else if (idx == 2) v = u_bands[2];
+  else if (idx == 3) v = u_bands[3];
+  else if (idx == 4) v = u_bands[4];
+  return clamp(v, 0.0, 1.5);
+}
 vec3 fractalCoreTarget(float seed, uint uid) {
   float n = float(max(u_count, 1));
   float i = float(uid) + 0.5;
@@ -280,28 +309,31 @@ vec3 fractalCoreTarget(float seed, uint uid) {
   float fo = float(orbit);
   vec3 axis = normalize(vec3(sin(fo * 1.2566370614 + 0.4), 0.35 + 1.1 * cos(fo * 0.9), cos(fo * 1.2566370614 + 0.4)));
   float spinDir = mod(fo, 2.0) < 0.5 ? 1.0 : -1.0;
-  float band = clamp(u_bands[orbit], 0.0, 1.5);
+  float band = bandLevelAt(orbit);
+  float lowMid = bandLevelAt(2);
   float stream = hashf(uid ^ 0x51ed270bu);
   vec3 result = vec3(0.0);
   if (stream < 0.30) {
-    // Lobe streams: flow outward from the core along the 7 azimuthal lobe peaks of sdCore().
+    // Macro-spiked lobe streams: extrude outward from the 2.4x Mandelbulb core along the 7 harmonic lobe peaks.
     float k = floor(hashf(uid ^ 0x2545f491u) * 7.0);
     float lobeAz = (1.5707963 - u_time * 0.7 + TAU * k) / 7.0;
     float el = (hashf(uid ^ 0x68e31da4u) - 0.5) * 1.9 + 0.25 * sin(u_time * 0.3 + k);
     vec3 lobeDir = vec3(cos(el) * cos(lobeAz), cos(el) * sin(lobeAz), sin(el));
     lobeDir = rotateAxis(lobeDir, axis, u_time * 0.05 * spinDir);
     float travel = fract(seed * 3.7 + u_time * (0.18 + 0.25 * band));
-    float R = 1.15 + travel * (2.6 + 1.2 * band) + 0.12 * u_bass;
+    float spikeBoost = 1.0 + 0.85 * u_bass + 0.65 * lowMid;
+    float R = CORE_MACRO_SCALE * (0.98 + travel * 0.92 * spikeBoost) + 0.24 * u_bass;
     result = lobeDir * R;
   } else {
     dir = rotateAxis(dir, axis, u_time * (0.16 + 0.06 * fo) * spinDir);
     float lobes = sin(atan(dir.y, dir.x) * 7.0 + u_time * 0.7) * cos(atan(dir.z, length(dir.xy)) * 5.0 - u_time * 0.4);
-    float coreRadius = 0.88 + 0.18 * lobes + 0.12 * u_bass;
+    float spikeExtrude = (0.34 + 0.42 * u_bass + 0.32 * lowMid) * lobes;
+    float coreRadius = (0.88 + spikeExtrude + 0.14 * u_bass) * CORE_MACRO_SCALE;
     float valley = max(-lobes, 0.0);
     float layer = fract(seed * 5.0 + i * 0.6180339887);
-    float breathe = 0.18 * sin(u_time * 1.6 + fo * 1.3 + layer * 3.0) + 0.45 * band;
-    // ZUR-GH-012: the orbit swarm keeps a clear inner shell (r >= coreRadius + 0.62) so the Mandelbulb is never buried.
-    float R = coreRadius + MEGA_SWARM_INNER_R + 1.0 * layer + breathe * (1.0 - 0.5 * valley) - valley * (0.25 + 0.35 * band);
+    float breathe = 0.24 * sin(u_time * 1.6 + fo * 1.3 + layer * 3.0) + 0.75 * band;
+    // ZUR-GH-012 / v7.2: orbit swarm clears the 2.4x macro Mandelbulb core with doubled harmonic valley/tip contrast.
+    float R = coreRadius + MEGA_SWARM_INNER_R + 0.95 * layer + breathe * (1.0 - 0.5 * valley) - valley * (0.25 + 0.35 * band);
     result = dir * max(R, coreRadius + MEGA_SWARM_INNER_R);
   }
   return result;
@@ -313,24 +345,31 @@ vec4 fetchNeighbor(int id, int texel) {
   return texelFetch(u_neighbors, ivec2(col, row), 0);
 }
 
-// Topological 6-neighbor ring (id±1..3): separation, alignment, cohesion.
+// Topological 6-neighbor ring (id±1..3): separation, alignment, cohesion (unrolled — zero dynamic [] indexing).
 void ringFlock(int id, vec3 pos, vec3 vel, float sepRadius, out vec3 sep, out vec3 align, out vec3 cohesion) {
   sep = vec3(0.0);
+  align = vec3(0.0);
+  cohesion = vec3(0.0);
   vec3 sumV = vec3(0.0);
   vec3 sumP = vec3(0.0);
   for (int k = 1; k <= 3; k++) {
-    int ids[2];
-    ids[0] = (id + k) % u_count;
-    ids[1] = (id - k + u_count) % u_count;
-    for (int n = 0; n < 2; n++) {
-      vec3 np = fetchNeighbor(ids[n], 0).xyz;
-      vec3 nv = fetchNeighbor(ids[n], 1).xyz;
-      vec3 d = pos - np;
-      float dist = length(d) + 1e-4;
-      if (dist < sepRadius) sep += (d / dist) * (sepRadius - dist) / sepRadius;
-      sumV += nv;
-      sumP += np;
-    }
+    int idA = (id + k) % u_count;
+    int idB = (id - k + u_count) % u_count;
+    vec3 npA = fetchNeighbor(idA, 0).xyz;
+    vec3 nvA = fetchNeighbor(idA, 1).xyz;
+    vec3 dA = pos - npA;
+    float distA = length(dA) + 1e-4;
+    if (distA < sepRadius) sep += (dA / distA) * (sepRadius - distA) / sepRadius;
+    sumV += nvA;
+    sumP += npA;
+
+    vec3 npB = fetchNeighbor(idB, 0).xyz;
+    vec3 nvB = fetchNeighbor(idB, 1).xyz;
+    vec3 dB = pos - npB;
+    float distB = length(dB) + 1e-4;
+    if (distB < sepRadius) sep += (dB / distB) * (sepRadius - distB) / sepRadius;
+    sumV += nvB;
+    sumP += npB;
   }
   align = sumV / 6.0 - vel;
   cohesion = sumP / 6.0 - pos;
@@ -369,11 +408,6 @@ const float WORMHOLE_SCALE = 2.6 * WORMHOLE_PRESENCE;
 // ZUR-GH-014: on surface formations Flow turbulence is only a surface-tangent drift of <= 0.035 x the formation radius.
 const float SURFACE_TURBULENCE_CAP = 0.035;
 const float SURFACE_KINETIC_CAP_SCALE = 3.0;   // kinetic tangent push <= 3 x 0.035 x radius x pull on surface formations
-
-// 80% cortical soma / 20% interior white-matter axon tracts (render.vert.glsl mirrors this split for the gold tint).
-bool isCorticalSoma(uint uid) {
-  return hashf(uid ^ 0xb5297a4du) < 0.8;
-}
 
 // ---- ZUR-GH-013 Anatomical 3D Brain (replaces the lung / egg ovals). Brain frame: +x lateral (right), +y up,
 // +z anterior (frontal pole). Region split (render.vert.glsl mirrors it with the same hash): 82% cerebral lobes,
@@ -455,31 +489,101 @@ vec3 brainView(vec3 p) {
   return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
 }
 
-vec3 neuralBrainTarget(float seed, uint uid) {
-  vec3 h = hash3(uid ^ 0x1b873593u);
-  float region = brainRegion(uid);
-  vec3 pos;
-  if (region < BRAIN_CEREBRUM_FRAC) {
-    float side = hashf(uid ^ 0x2f6b1a7du) < 0.5 ? -1.0 : 1.0;
-    vec3 d = unitSphere(h.xy);
-    if (isCorticalSoma(uid)) {
-      pos = cerebrumSurface(d, side) * (1.0 + 0.04 * u_onset * u_cleanGate);
-    } else {
-      // white-matter tract: arcs from a cortical site down toward the brainstem (stays inside one hemisphere)
-      float s = fract(seed * 9.0 + u_time * 0.22);
-      vec3 cortex = cerebrumSurface(d, side);
-      vec3 core = vec3(side * 0.14, -0.08, -0.04);
-      pos = mix(cortex, core, s * 0.85);
-    }
-  } else if (region < BRAIN_CEREBRUM_FRAC + BRAIN_CEREBELLUM_FRAC) {
-    pos = cerebellumSurface(unitSphere(h.xy));
-  } else {
-    pos = brainstemPoint(h);
-  }
-  return brainView(pos) * BRAIN_SCALE;
+// ZUR v7.2 O(1) Two-Hemisphere 3D Neural Network (64 deterministic cortical neuron soma hubs, 256 curved 3D Bezier axons,
+// ~18% tight soma clusters + ~82% Bezier axon filaments, distinct left/right cerebral lobes with clean medial fissure).
+const int NEURAL_HUB_COUNT = 64;
+const int NEURAL_AXON_COUNT = 256;
+const uint NEURAL_SOMA_PCT = 18u;
+
+bool isCorticalSoma(uint uid) {
+  return (uid % 100u) < NEURAL_SOMA_PCT;
 }
 
-// ---- ZUR-GH-013 Harmonic Ferrofluid (replaces Blood): 70% spherical-harmonic spike shell on 5 FFT bands + 30% EQ rings.
+int neuralNeighborHub(int srcHub, int slot) {
+  int hemi = srcHub / 32;
+  int local = srcHub - hemi * 32;
+  int stepOff = 1;
+  if (slot == 1) stepOff = 3;
+  else if (slot == 2) stepOff = 5;
+  else if (slot == 3) stepOff = 9;
+  return hemi * 32 + ((local + stepOff) & 31);
+}
+
+vec3 corticalHubLocal(int hubIdx) {
+  int hIdx = clamp(hubIdx, 0, 63);
+  int hemi = hIdx / 32;
+  int local = hIdx - hemi * 32;
+  float side = hemi == 0 ? -1.0 : 1.0;
+  float fi = float(local) + 0.5;
+  float region = fi / 32.0;
+  float z = 1.0 - 2.0 * (fi / 32.0);
+  float rr = sqrt(max(0.0, 1.0 - z * z));
+  float az = fi * 2.39996323 + float(hemi) * 0.61803399;
+  vec3 d = vec3(cos(az) * rr, z, sin(az) * rr);
+  vec3 pos = vec3(0.0);
+  if (region < BRAIN_CEREBRUM_FRAC) {
+    vec3 surf = cerebrumSurface(d, side) * (1.0 + 0.04 * u_onset * u_cleanGate);
+    float depthTier = ((local - (local / 5) * 5) == 4) ? 0.72 : 1.0;
+    pos = surf * depthTier;
+    pos.x = side * max(side * pos.x, BRAIN_GAP * 0.65);
+  } else if (region < BRAIN_CEREBRUM_FRAC + BRAIN_CEREBELLUM_FRAC) {
+    pos = cerebellumSurface(d);
+    pos.x = side * max(abs(pos.x), BRAIN_GAP * 0.65);
+  } else {
+    vec3 bh = vec3(float(local - 30) * 0.45 + 0.15, float(hemi) * 0.5 + 0.25, 0.5);
+    pos = brainstemPoint(bh);
+    pos.x = side * max(abs(pos.x) + 0.055, BRAIN_GAP * 0.65);
+  }
+  return pos;
+}
+
+vec3 neuralAxonBezierLocal(int axonId, float s) {
+  int aId = clamp(axonId, 0, 255);
+  int srcHub = aId / 4;
+  int slot = aId - srcHub * 4;
+  int dstHub = neuralNeighborHub(srcHub, slot);
+  vec3 pA = corticalHubLocal(srcHub);
+  vec3 pB = corticalHubLocal(dstHub);
+  float side = srcHub < 32 ? -1.0 : 1.0;
+  vec3 mid = 0.5 * (pA + pB);
+  vec3 chord = pB - pA;
+  float chordLen = length(chord);
+  vec3 hemiCore = vec3(side * 0.20, -0.04, 0.0);
+  vec3 inward = normalize(hemiCore - mid + vec3(1e-4));
+  vec3 ortho = normalize(cross(chord + vec3(1e-4, 0.0, 0.0), inward) + vec3(1e-4));
+  float archSign = (slot & 1) == 0 ? 1.0 : -1.0;
+  vec3 ctrl = mid + (inward * 0.16 + ortho * (0.12 * archSign)) * chordLen;
+  ctrl.x = side * max(side * ctrl.x, BRAIN_GAP * 0.65);
+  float omt = 1.0 - s;
+  vec3 curve = omt * omt * pA + 2.0 * omt * s * ctrl + s * s * pB;
+  curve.x = side * max(side * curve.x, BRAIN_GAP * 0.55);
+  return curve;
+}
+
+vec3 neuralBrainTarget(float seed, uint uid) {
+  vec3 h = hash3(uid ^ 0x1b873593u);
+  vec3 localPos = vec3(0.0);
+  if (isCorticalSoma(uid)) {
+    uint somaRank = (uid / 100u) * NEURAL_SOMA_PCT + (uid % NEURAL_SOMA_PCT);
+    int hubId = int(somaRank & 63u);
+    float side = hubId < 32 ? -1.0 : 1.0;
+    vec3 jitter = unitSphere(h.xy) * (0.014 * sqrt(h.z));
+    localPos = corticalHubLocal(hubId) + jitter;
+    localPos.x = side * max(side * localPos.x, BRAIN_GAP * 0.5);
+  } else {
+    uint axonRank = (uid / 100u) * 82u + ((uid % 100u) - NEURAL_SOMA_PCT);
+    int axonId = int(axonRank & 255u);
+    uint slotOnAxon = axonRank >> 8u;
+    float totalAxonAgents = max(float(max(u_count, 1)) * 0.82, 256.0);
+    float perAxon = max(totalAxonAgents / 256.0, 1.0);
+    float s = clamp((float(slotOnAxon) + 0.5 + (seed - 0.5) * 0.35) / perAxon, 0.0, 1.0);
+    localPos = neuralAxonBezierLocal(axonId, s);
+  }
+  return brainView(localPos) * BRAIN_SCALE;
+}
+
+// ---- ZUR-GH-013 / v7.2 Macro-Spiked Harmonic Ferrofluid (~2.4x core sculpture radius = 55%-68% screen height,
+// doubled radial magnetic spike extrusion on bass/lowMid hits with deep recessed valleys):
 const float FERRO_SHELL_FRAC = 0.70;
 const float FERRO_SCALE = 2.4 * FERRO_PRESENCE;
 
@@ -504,19 +608,20 @@ vec3 harmonicFerrofluidTarget(float seed, uint uid) {
     float y4 = st * st * st * st * cos(4.0 * (phi - spin));
     float y6 = st * st * st * st * st * st * cos(6.0 * phi + spin * 2.0);
     float y8 = pow(st, 8.0) * sin(8.0 * phi - spin * 3.0);
-    float field = b0 * y2 * 0.55 + b1 * y3 * 0.75 + b2 * y4 * 0.7 + b3 * y6 * 0.8 + b4 * y8 * 0.9;
-    // ferrofluid spikes: sharpened positive lobes, dots spread along each spike
-    // sustained bass / RMS feed the spike amplitude (ZUR-GH-013 tightening)
-    float spike = pow(clamp(0.5 + 0.5 * field, 0.0, 1.0), 6.0) * (0.25 + 0.55 * (b1 + b4) + 0.30 * u_bass + 0.35 * u_rms);
-    float r = 0.62 + 0.10 * field + spike * h.z;
-    result = d * r * FERRO_SCALE;
+    float field = b0 * y2 * 0.65 + b1 * y3 * 0.95 + b2 * y4 * 0.90 + b3 * y6 * 0.80 + b4 * y8 * 0.85;
+    // ZUR v7.2 macro-spiked ferrofluid sculpture: deep 0.52 core valleys + doubled radial magnetic spike extrusion on bass/lowMid hits
+    float bassLowMidDrive = 0.52 + 1.35 * (b1 + b2) + 0.85 * u_bass + 0.45 * b4 + 0.45 * u_rms;
+    float spike = pow(clamp(0.5 + 0.55 * field, 0.0, 1.0), 4.4) * bassLowMidDrive;
+    float coneFill = pow(h.z, 0.58);
+    float r = 0.52 + 0.14 * field + spike * coneFill;
+    result = d * max(r, 0.36) * FERRO_SCALE;
   } else {
-    // concentric 3D live EQ waveform rings (one per band), tilted toward the camera
+    // concentric 3D live EQ waveform rings (one per band), framing the macro ferrofluid core
     int ring = int(uid % 5u);
     float level = clamp(u_bands[ring], 0.0, 1.5);
     float a = h.x * TAU;
-    float radius = 0.92 + 0.13 * float(ring);
-    float wave = sin(a * (5.0 + 2.0 * float(ring)) + u_time * (1.5 + 0.4 * float(ring))) * (0.04 + 0.22 * level);
+    float radius = 0.86 + 0.11 * float(ring);
+    float wave = sin(a * (5.0 + 2.0 * float(ring)) + u_time * (1.5 + 0.4 * float(ring))) * (0.05 + 0.28 * level);
     vec3 ringPos = vec3(cos(a) * radius, wave + (h.y - 0.5) * 0.015, sin(a) * radius);
     float tilt = 0.42 + 0.08 * float(ring);
     float c = cos(tilt);
@@ -539,7 +644,7 @@ vec3 rotateY(vec3 p, float a) {
 vec3 livingGalaxyTarget(float seed, uint uid) {
   vec3 h = hash3(uid ^ 0x2c1b3c6du);
   float kind = hashf(uid ^ 0x27d4eb2fu);
-  vec3 pos;
+  vec3 pos = vec3(0.0);
   const float SPIN = 0.06;
   if (kind < 0.18) {
     // central bulge: dense, slightly flattened ball that rotates rigidly-ish
@@ -593,9 +698,11 @@ void blackHoleBasis(out vec3 right, out vec3 up, out vec3 toward) {
 vec3 blackHoleTarget(float seed, uint uid) {
   vec3 h = hash3(uid ^ 0x3c6ef372u);
   float kind = hashf(uid ^ 0x4cf5ad43u);
-  vec3 right; vec3 up; vec3 toward;
+  vec3 right = vec3(1.0, 0.0, 0.0);
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 toward = vec3(0.0, 0.0, 1.0);
   blackHoleBasis(right, up, toward);
-  vec3 pos;
+  vec3 pos = vec3(0.0);
   if (kind < BH_DISK_FRAC) {
     // edge-on accretion disk: three log-spiral arms, Keplerian shear (Doppler beaming lives in render.vert.glsl)
     float rd = BH_DISK_INNER + 0.85 * pow(h.x, 1.25);
@@ -631,7 +738,9 @@ vec3 blackHoleTarget(float seed, uint uid) {
 
 /// Hard exclusion: no agent may rest inside the event horizon sphere or the camera-facing shadow cylinder.
 vec3 blackHoleExclude(vec3 pos) {
-  vec3 right; vec3 up; vec3 toward;
+  vec3 right = vec3(1.0, 0.0, 0.0);
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 toward = vec3(0.0, 0.0, 1.0);
   blackHoleBasis(right, up, toward);
   float rr = BH_HORIZON * HOLE_SCALE;
   float rs = BH_SHADOW * HOLE_SCALE;
@@ -660,7 +769,7 @@ const float WORMHOLE_TRACK_FRAC = 0.75;
 vec3 wormholeTarget(float seed, uint uid) {
   vec3 h = hash3(uid ^ 0x5be0cd19u);
   float spin = u_time * 0.12;
-  vec3 p;
+  vec3 p = vec3(0.0);
   if (hashf(uid ^ 0x7a3c19e5u) < WORMHOLE_TRACK_FRAC) {
     float u = fract(h.x + u_time * 0.035);
     float theta = u * TAU;
@@ -696,9 +805,12 @@ bool surfaceFormation() {
 // Smooth spherical containment: radius r > CONTAIN_R_SOFT is compressed with tanh so it never exceeds CONTAIN_R_MAX.
 vec3 containRadial(vec3 p) {
   float r = length(p);
-  if (r <= CONTAIN_R_SOFT) return p;
-  float band = CONTAIN_R_MAX - CONTAIN_R_SOFT;
-  return p * ((CONTAIN_R_SOFT + band * tanh((r - CONTAIN_R_SOFT) / band)) / r);
+  vec3 result = p;
+  if (r > CONTAIN_R_SOFT) {
+    float band = CONTAIN_R_MAX - CONTAIN_R_SOFT;
+    result = p * ((CONTAIN_R_SOFT + band * tanh((r - CONTAIN_R_SOFT) / band)) / r);
+  }
+  return result;
 }
 
 // Uniform point in a ball (spherical reseed: never a cube).
@@ -711,15 +823,23 @@ vec3 ballPoint(uint key, float radius) {
 vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
   vec3 result = pos;
   if (u_formationType == 1) {
-    // neon-tunnel (v6.2): 3D depth-tapered helical hex vortex with Z depth ribs; streams toward +Z
-    vec3 local = tiltToFormation(pos);
-    float zNorm = clamp((local.z + VOLUME_WORLD) / (2.0 * VOLUME_WORLD), 0.0, 1.0);
-    float depthTaper = 0.42 + 0.78 * zNorm;
-    float rib = 1.0 + 0.10 * sin(local.z * 2.4 - u_time * 3.0);
-    float theta = atan(local.y, local.x) + 0.24 + 0.35 * local.z + 0.25 * u_rms;
-    float lane = (0.68 + 0.32 * seed) * depthTaper * rib;
-    float ringRadius = polygonRadius(theta, 6.0, 4.6) * lane;
-    vec3 target = local;
+    // ZUR v7.2 Neon Vortex: Full-screen 6-arm logarithmic accretion spiral (~31% screen-height glowing inner ring,
+    // 75%-85% 1080p outer spiral arm span; deterministic per-agent spiral coords never collapse into a center speck).
+    float innerRim = (uid % 5u) == 0u ? 1.0 : 0.0;
+    int arm = int(uid % 6u);
+    float armProgress = innerRim > 0.5
+      ? hashf(uid ^ 0x51ed270bu) * 0.06
+      : fract(seed * 3.17 - u_time * (0.12 + 0.15 * u_bass + 0.18 * u_onset));
+    float rSpiral = mix(1.02, 2.74, pow(armProgress, 0.78));
+    float spiralTwist = log(max(rSpiral / 1.02, 1.0)) * 2.65;
+    float armJitter = innerRim > 0.5
+      ? hashf(uid ^ 0x3c6ef372u) * TAU
+      : (hashf(uid ^ 0x3c6ef372u) - 0.5) * (0.11 + 0.08 * armProgress);
+    float spin = u_time * (0.42 + 0.28 * u_rms + 0.22 * u_bass);
+    float theta = (innerRim > 0.5 ? armJitter : float(arm) * (TAU / 6.0) - spiralTwist + armJitter) + spin;
+    float rib = 1.0 + 0.08 * u_bass + 0.06 * sin(armProgress * 12.0 - u_time * 3.0);
+    float ringRadius = rSpiral * rib;
+    vec3 target = vec3(0.0, 0.0, mix(0.35, -1.35, armProgress));
     target.xy = ringRadius * vec2(cos(theta), sin(theta));
     result = tiltToWorld(target);
   } else if (u_formationType == 2) {
@@ -761,30 +881,34 @@ vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
 
 // Stage 3 oscillation offset applied to the formation target.
 vec3 oscillationOffset(vec3 pos, float seed, float phase) {
-  if (u_oscillationType == 0 || u_oscillationAmount <= 0.0) return vec3(0.0);
-  float t = u_time * u_oscillationSpeed;
-  float amt = u_oscillationAmount * (1.0 + 0.6 * u_bass);
-  if (u_formationType == 5) amt *= LOGO_OSCILLATION_SCALE; // keep glyph targets sharp
-  float ang = pos.z * 1.1 + t * 2.0 + seed * TAU;
-  vec3 radialDir = normalize(vec3(pos.xy, 0.0) + vec3(1e-4, 0.0, 0.0));
-  if (u_oscillationType == 1) {
-    return vec3(0.0, sin(pos.z * 1.3 + t * 2.0) * 0.7 * amt, cos(pos.x * 1.1 + t * 1.7) * 0.35 * amt);
+  vec3 result = vec3(0.0);
+  if (u_oscillationType != 0 && u_oscillationAmount > 0.0 && u_formationType != 6) {
+    float t = u_time * u_oscillationSpeed;
+    float amt = u_oscillationAmount * (1.0 + 0.6 * u_bass);
+    if (u_formationType == 5) amt *= LOGO_OSCILLATION_SCALE; // keep glyph targets sharp
+    if (u_formationType == 1) amt *= 0.18;                    // keep accretion spiral arms crisp
+    float ang = pos.z * 1.1 + t * 2.0 + seed * TAU;
+    vec3 radialDir = normalize(vec3(pos.xy, 0.0) + vec3(1e-4, 0.0, 0.0));
+    if (u_oscillationType == 1) {
+      result = vec3(0.0, sin(pos.z * 1.3 + t * 2.0) * 0.7 * amt, cos(pos.x * 1.1 + t * 1.7) * 0.35 * amt);
+    } else if (u_oscillationType == 2) {
+      result = vec3(cos(ang), sin(ang), 0.0) * 0.55 * amt;
+    } else if (u_oscillationType == 3) {
+      result = radialDir * abs(sin(t * 2.0 + seed * TAU)) * 0.9 * amt;
+    } else {
+      float breathe = sin(t * 3.0 - length(pos) * 0.8);
+      result = normalize(pos + vec3(1e-4)) * breathe * 0.7 * amt;
+    }
   }
-  if (u_oscillationType == 2) {
-    return vec3(cos(ang), sin(ang), 0.0) * 0.55 * amt;
-  }
-  if (u_oscillationType == 3) {
-    return (radialDir * abs(sin(t * 2.0 + seed * TAU)) * 0.9 + vec3(0.0, 0.0, 0.0)) * amt;
-  }
-  float breathe = sin(t * 3.0 - length(pos) * 0.8);
-  return normalize(pos + vec3(1e-4)) * breathe * 0.7 * amt;
+  return result;
 }
 
 // Stage 3 pulse-field target: every agent belongs to band id % 5.
 vec3 pulseTarget(int id, vec3 pos, float seed, uint uid, out float stiffness) {
   int band = id % 5;
-  float level = clamp(u_bands[band], 0.0, 1.5);
+  float level = bandLevelAt(band);
   stiffness = 4.0;
+  vec3 result = vec3(0.0);
   if (u_pulseLayout == 1) {
     float i = float(id) + 0.5;
     float n = float(max(u_count, 1));
@@ -792,9 +916,8 @@ vec3 pulseTarget(int id, vec3 pos, float seed, uint uid, out float stiffness) {
     float rr = sqrt(max(0.0, 1.0 - y * y));
     float az = i * 2.39996323 + u_time * (0.12 + 0.5 * level);
     float R = 3.2 * (1.0 + 0.28 * level);
-    return vec3(cos(az) * rr, y, sin(az) * rr) * R;
-  }
-  if (u_pulseLayout == 2) {
+    result = vec3(cos(az) * rr, y, sin(az) * rr) * R;
+  } else if (u_pulseLayout == 2) {
     float g = ceil(sqrt(float(max(u_count, 1))));
     float ix = float(id % int(g));
     float iz = float(id / int(g));
@@ -805,21 +928,24 @@ vec3 pulseTarget(int id, vec3 pos, float seed, uint uid, out float stiffness) {
       float fb = float(b);
       float dir = fb * 1.2566370614;
       float k = 0.6 + 0.35 * fb;
-      float w = 0.8 + 0.7 * fb + 1.5 * clamp(u_bands[b], 0.0, 1.5);
-      h += clamp(u_bands[b], 0.0, 1.5) * sin(k * (x * cos(dir) + z * sin(dir)) + u_time * w);
+      float bLev = bandLevelAt(b);
+      float w = 0.8 + 0.7 * fb + 1.5 * bLev;
+      h += bLev * sin(k * (x * cos(dir) + z * sin(dir)) + u_time * w);
     }
     stiffness = 7.0;
     float pitch = 0.5585053606; // 32 degrees
-    return vec3(x, h * 1.1 * cos(pitch) - z * sin(pitch), h * 1.1 * sin(pitch) + z * cos(pitch));
+    result = vec3(x, h * 1.1 * cos(pitch) - z * sin(pitch), h * 1.1 * sin(pitch) + z * cos(pitch));
+  } else {
+    // band-clouds: five clouds around a pentagon; level sets swirl speed and shell scale
+    float fb = float(band);
+    float a = fb * 1.2566370614;
+    vec3 center = vec3(cos(a) * 2.6, sin(a) * 1.7, sin(fb * 1.7) * 1.6);
+    vec3 rel = pos - center;
+    vec3 dir = normalize(rel + (hash3(uid) - 0.5) * 0.05 + vec3(1e-4));
+    float R = 0.7 + 0.6 * seed + 0.9 * level;
+    result = center + dir * R;
   }
-  // band-clouds: five clouds around a pentagon; level sets swirl speed and shell scale
-  float fb = float(band);
-  float a = fb * 1.2566370614;
-  vec3 center = vec3(cos(a) * 2.6, sin(a) * 1.7, sin(fb * 1.7) * 1.6);
-  vec3 rel = pos - center;
-  vec3 dir = normalize(rel + (hash3(uid) - 0.5) * 0.05 + vec3(1e-4));
-  float R = 0.7 + 0.6 * seed + 0.9 * level;
-  return center + dir * R;
+  return result;
 }
 
 
@@ -936,7 +1062,9 @@ void main() {
     F += curlAnalytic(pos * 0.3 + vec3(u_time * 0.1)) * 1.4;
     F += shockwaveAcceleration(pos);
     if (u_useNeighbors == 1) {
-      vec3 sep; vec3 align; vec3 coh;
+      vec3 sep = vec3(0.0);
+      vec3 align = vec3(0.0);
+      vec3 coh = vec3(0.0);
       ringFlock(id, pos, vel, 0.35, sep, align, coh);
       F += sep * 6.0 + align * 1.8 + coh * 0.7;
     }
@@ -966,7 +1094,9 @@ void main() {
     F += cross(normalize(vel + 1e-4), vec3(0.0, 1.0, 0.0)) * sin(phase * 50.0 + u_time * 31.0) * u_high * 6.0;
     F += shockwaveAcceleration(pos) * 0.7;
     if (u_useNeighbors == 1) {
-      vec3 sep; vec3 align; vec3 coh;
+      vec3 sep = vec3(0.0);
+      vec3 align = vec3(0.0);
+      vec3 coh = vec3(0.0);
       ringFlock(id, pos, vel, 0.25, sep, align, coh);
       F += sep * 7.0 + align * 4.5 + coh * 0.5;
     }
@@ -1000,9 +1130,9 @@ void main() {
   float surfaceDriftMax = 0.0;
   if (u_pulseLayout >= 0) {
     // Stage 3 pulse-field: spring to the layout target, swirl speed driven by the agent's band.
-    float stiff;
+    float stiff = 4.0;
     vec3 target = pulseTarget(id, pos, seed, uid, stiff);
-    float level = clamp(u_bands[id % 5], 0.0, 1.5);
+    float level = bandLevelAt(id % 5);
     F = (target - pos) * stiff - vel * 1.2;
     if (u_pulseLayout == 0) {
       float a = float(id % 5) * 1.2566370614;
@@ -1021,7 +1151,7 @@ void main() {
     // brightness, tracer speed, streak stretch and ferrofluid spikes instead.
     if (structuredFormation()) kick = 1.0 + STRUCTURED_ONSET_PULSE * clamp(u_onset, 0.0, 1.0) * u_cleanGate;
     vec3 target = (formationTarget(pos, seed, phase, uid) + oscillationOffset(pos, seed, phase)) * kick;
-    float pull = u_formationType == 0 ? 1.5 : (u_formationType == 5 ? 16.0 : 7.0);
+    float pull = u_formationType == 0 ? 1.5 : (u_formationType == 5 ? 16.0 : (u_formationType == 6 ? 22.0 : (u_formationType == 1 ? 11.0 : 7.0)));
     // ZUR-GH-010 formation confinement lock (Stage 5 formations, u_formation >= 6): tether never below 4.2 and the
     // turbulent curl displacement is capped at 0.18 * formationRadius so the shape cannot dissolve.
     float formationRadius = max(length(target), 1.0);
@@ -1030,6 +1160,7 @@ void main() {
     if (u_formationType == 1 || u_formationType == 2) F *= 0.15;
     if (u_formationType == 5) F *= 0.05; // damp random curl jitter for readable text
     if (u_formationType == 4) F *= 0.25;
+    if (u_formationType == 6) F *= 0.02; // lock O(1) 3D neural network somas and Bezier axons cleanly (no confetti swirl)
     if (u_formationType >= 6) {
       F *= 0.25; // volumetric targets dominate the flow field
       // ZUR-GH-013: structured shapes keep audio-driven turbulence to a third of the cap so loud flows cannot inflate them.
@@ -1050,19 +1181,19 @@ void main() {
       lo = 0.0;                     // no minimum-speed orbiting around the target (murmuration / fish / physarum)
       hi = min(hi, 6.0);
     }
-    float damp = u_formationType == 0 ? 0.0 : (u_formationType == 5 ? 5.5 : 2.6);
+    float damp = u_formationType == 0 ? 0.0 : (u_formationType == 5 ? 5.5 : (u_formationType == 6 ? 8.5 : (u_formationType == 1 ? 4.2 : 2.6)));
     F += (target - pos) * pull - vel * damp;
-    if (u_formationType == 1) F += tiltToWorld(vec3(0.0, 0.0, 1.8 + 3.0 * u_rms + 2.0 * u_bass));
-    // ZUR-GH-007: glyph agents must be able to come to rest on their targets. The murmuration / fish
-    // minimum-speed clamp (lo > 0) kept them orbiting ~0.2 world units around each glyph pixel -> pink cloud.
+    if (u_formationType == 1) F += tiltToWorld(vec3(0.0, 0.0, 1.8 + 3.0 * u_rms + 2.0 * u_bass)) * 0.12;
+    // ZUR-GH-007: glyph & neural-connectome agents settle cleanly on their exact 3D targets.
     if (u_formationType == 5) { lo = 0.0; hi = 6.0; }
+    if (u_formationType == 6) { lo = 0.0; hi = 6.0; }
   }
 
   // Soft spherical boundary keeps every agent in the camera volume.
   float over = max(length(pos) - CONTAIN_R_SOFT, 0.0);
   F += -normalize(pos + 1e-5) * over * over * 6.0;
 
-  if (u_kineticMode >= 1) {
+  if (u_kineticMode >= 1 && u_formationType != 6) {
     vec3 kf = kineticForce(pos, vel, seed, uid);
     if (surfaceDriftMax > 0.0) {
       // ZUR-GH-014: on surface formations a kinetic mode (e.g. synapse-cascade) fires ALONG the surface only: the
@@ -1074,14 +1205,14 @@ void main() {
     }
     F += kf;
   }
-  // ZUR-GH-009: onset velocity impulse (kept even when Oscillation amount == 0); glyph targets only feel 15%.
-  float onsetKick = u_onset * 2.2 * u_reactivityGain * (u_formationType == 5 ? 0.15 : 1.0);
+  // ZUR-GH-009: onset velocity impulse (kept even when Oscillation amount == 0); glyph & neural graph stay razor-locked.
+  float onsetKick = u_onset * 2.2 * u_reactivityGain * (u_formationType == 5 ? 0.15 : (u_formationType == 6 ? 0.04 : 1.0));
   vec3 kickDir = normalize(radial + (hash3(uid ^ 0x7f4a7c15u) - 0.5) * 0.9 + vec3(1e-4));
   // ZUR-GH-013: structured shapes take onset impulses at 0.35x so a transient pulse stays a micro-pulse (<= ~1.08x).
   float structuredImpulse = structuredFormation() ? 0.35 : 1.0;
   vel += kickDir * onsetKick * dt * 3.0 * structuredImpulse;
   // ZUR-GH-013 true-gate: beats (gate open) add an explosive radial displacement + velocity burst; silence damps motion.
-  float glyphScale = u_formationType == 5 ? 0.1 : 1.0;
+  float glyphScale = u_formationType == 5 ? 0.1 : (u_formationType == 6 ? 0.05 : 1.0);
   if (u_reactivityMode != 2) {
     // Onset-dominated so the burst is transient: a sustained bass bed only breathes the shape (equilibrium offset
     // ~ burst / pull), while each transient throws agents outward before the formation spring snaps them back.
@@ -1091,8 +1222,8 @@ void main() {
     pos += radial * u_cleanGate * u_onset * 1.4 * dt * (u_reactivityGain / 2.5) * glyphScale * structuredImpulse;
     k += (1.0 - u_cleanGate) * 5.0;  // damped motion between beats
   }
-  // ZUR-GH-013 synapse-node: 15% axon tracer sparks race along the formation surface on onsets / high-mids.
-  if (u_particleStyle == 2 && hashf(uid ^ 0x9c1f4e3bu) < 0.15) {
+  // ZUR-GH-013 synapse-node: 15% axon tracer sparks race along the formation surface on onsets / high-mids (render-only on neural-brain).
+  if (u_particleStyle == 2 && u_formationType != 6 && hashf(uid ^ 0x9c1f4e3bu) < 0.15) {
     vec3 along = normalize(cross(radial, vec3(0.0, 1.0, 0.0)) + cross(radial, vec3(1.0, 0.0, 0.0)) * 0.35 + vec3(1e-4));
     vel += along * (u_onset * 9.0 + u_high * 6.0 + u_bass * 4.0 + u_rms * 3.0) * u_cleanGate * dt * 6.0;  // sustained bass / RMS -> tracer speed
   }

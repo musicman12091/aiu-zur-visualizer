@@ -47,6 +47,7 @@ const float RADIANCE_BUDGET = 1.6;
 const float CORTEX_SOMA_ALPHA = 0.52;
 const float CORTEX_SOMA_RADIANCE = 1.85;
 const float CORTEX_PULSE_BOOST = 3.2;
+const float CORTEX_AXON_BASELINE = 0.22;
 const float LOGO_NEON_RADIANCE = 1.9;
 const float MEGA_SWARM_ALPHA = 0.35;
 const float CRISP_DOT_GAIN = 2.4;
@@ -99,23 +100,39 @@ vec3 fullSpectrum(float t) {
   return clamp((c - m * 0.85) / max(M - m * 0.85, 1e-3), 0.0, 1.0);
 }
 
-// Returns the un-tinted palette colour (peak channel ~1) for this fragment's agent.
+// ZUR v7.2: Shifts low-SDR-luma pure dark-blue / navy (#0018FF) toward luminous electric cyan-violet (#38B6FF / #7B4DFF)
+// while leaving cyan, magenta, crimson, gold, and silence (vec3(0.0)) 100% untouched.
+vec3 liftDarkNavy(vec3 c) {
+  float b = c.b;
+  float rgMax = max(c.r, c.g);
+  float navyMask = smoothstep(0.18, 0.55, b - rgMax) * (1.0 - smoothstep(0.22, 0.52, c.g));
+  vec3 cyanViolet = vec3(max(c.r, b * 0.38), max(c.g, b * 0.68), b);
+  return mix(c, cyanViolet, navyMask * 0.88);
+}
+
+// Returns the un-tinted palette colour (peak channel ~1) for this fragment's agent (single-exit return for ANGLE D3D11).
 vec3 palettePick(float rim) {
   float t = gradientT();
-  if (u_colorPalette == 1) return fullSpectrum(t);
-  if (u_colorPalette == 4) {
-    // golden-cortex: metallic gold soma gradient, cyan-white axon tracts and firing waves
-    if (v_neuralPulse > 0.55) return mix(vec3(0.0, 1.0, 1.0), vec3(1.0), clamp(v_neuralPulse - 0.55, 0.0, 1.0) * 1.2);
-    if (v_axon > 0.5) return mix(vec3(0.0, 1.0, 1.0), vec3(0.6867, 0.8388, 1.0), 0.45 + 0.4 * fract(v_seed * 3.1));
-    return mix(vec3(1.0, 0.6795, 0.0), vec3(1.0, 0.3916, 0.0), 0.5 + 0.5 * cos(TAU * t)) * CORTEX_SOMA_RADIANCE;
-  }
-  if (u_colorPalette == 2) {
+  vec3 picked = trueNeon(t);
+  if (u_colorPalette == 1) {
+    picked = fullSpectrum(t);
+  } else if (u_colorPalette == 4) {
+    // golden-cortex: metallic gold soma gradient, dim-cyan structural axon web, blazing white-gold / electric-amber packets
+    vec3 somaGold = mix(vec3(1.0, 0.6795, 0.0), vec3(1.0, 0.3916, 0.0), 0.5 + 0.5 * cos(TAU * t)) * CORTEX_SOMA_RADIANCE;
+    if (v_neuralPulse > 0.55) {
+      float fireT = clamp((v_neuralPulse - 0.55) * 2.2, 0.0, 1.0);
+      picked = mix(vec3(1.0, 0.68, 0.08), vec3(1.0, 0.97, 0.85), fireT);
+    } else if (v_axon > 0.5) {
+      picked = mix(vec3(0.0, 0.82, 1.0), vec3(0.38, 0.92, 1.0), 0.35 + 0.35 * fract(v_seed * 3.1));
+    } else {
+      picked = somaGold;
+    }
+  } else if (u_colorPalette == 2) {
     // white-static: #FFFFFF core, #D8ECFF rim; treble flicker is a mild gate so it never clips
     float flick = step(0.35, fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + u_time * 43.0) * 43758.5453)) * u_treble;
     vec3 c = mix(vec3(1.0), vec3(0.6867, 0.8388, 1.0), clamp(rim + 0.3 * (0.5 + 0.5 * cos(TAU * t)), 0.0, 1.0));
-    return c * (0.55 + 0.45 * flick);
-  }
-  if (u_colorPalette == 3) {
+    picked = c * (0.55 + 0.45 * flick);
+  } else if (u_colorPalette == 3) {
     // crimson-pulse: #2B0005 -> #D90416 -> #FF2A38 gradient, ruby flash on beat / onset
     float k = clamp(0.35 + 0.65 * (0.5 + 0.5 * cos(TAU * t)) + 0.5 * u_onset, 0.0, 1.0);
     vec3 c = mix(mix(vec3(0.0242, 0.0, 0.0015), vec3(0.6939, 0.0012, 0.0080), smoothstep(0.0, 0.5, k)),
@@ -123,9 +140,19 @@ vec3 palettePick(float rim) {
     if (u_formationType == 6) {
       c = v_neuralPulse > 0.65 ? BRAIN_SCARLET_FLASH : mix(BRAIN_CRIMSON_DEEP, BRAIN_CRIMSON, 0.5 + 0.5 * cos(TAU * t));
     }
-    return c * (1.0 + 0.8 * clamp(u_bass * 0.6 + u_onset, 0.0, 1.0));
+    picked = c * (1.0 + 0.8 * clamp(u_bass * 0.6 + u_onset, 0.0, 1.0));
   }
-  return trueNeon(t);
+
+  // O(1) 3D Neural Network override on non-crimson palettes: dim-cyan structural axon web + blazing white-gold packets
+  if (u_formationType == 6 && u_colorPalette != 3 && u_colorPalette != 4) {
+    if (v_neuralPulse > 0.55) {
+      float fireT = clamp((v_neuralPulse - 0.55) * 2.2, 0.0, 1.0);
+      picked = mix(vec3(1.0, 0.68, 0.08), vec3(1.0, 0.97, 0.85), fireT);
+    } else if (v_axon > 0.5) {
+      picked = vec3(0.0, 0.80, 1.0);
+    }
+  }
+  return liftDarkNavy(picked);
 }
 
 void shade() {
@@ -181,8 +208,14 @@ void shade() {
     float conserve = 1.0 / (1.0 + 0.35 * (stretch - 1.0));
     float shape = max(headShape, capsule) * conserve;
     vec3 base = palettePick(sqrt(min(r2, 1.0)));
+    if (u_formationType == 1) {
+      // Neon Vortex active peak-channel floor: max(R,G,B) >= 0.88 on spiral arms (still strictly scaled by v_tint -> 0 in silence)
+      float bPeak = max(base.r, max(base.g, base.b));
+      if (bPeak > 1e-4 && bPeak < 0.88) base *= 0.88 / bPeak;
+    }
     float lum = v_tint * u_radianceScale * exposure * energyNorm * paletteBoost * logoBoost * CRISP_DOT_GAIN;
     if (cortexSoma) lum *= CORTEX_SOMA_ALPHA * 1.6;
+    if (u_formationType == 6 && v_axon > 0.5 && !cortexFiring) lum *= CORTEX_AXON_BASELINE * 2.2;
     vec3 outC = base * shape * lum;
     if (v_spark > 0.5) {
       // synapse-node axon tracer spark: only lit by onsets / high-mids (dark otherwise)
@@ -190,8 +223,10 @@ void shade() {
       vec3 flashC = u_colorPalette == 3 ? BRAIN_SCARLET_FLASH : vec3(0.7454, 1.0, 1.0);
       outC = mix(base, flashC, 0.6) * shape * lum * sparkGate * 1.6;
     }
-    // pinpoint hot centre (tiny white core, no blow-out)
-    outC += vec3(1.0) * exp(-r2 * 64.0) * step(r2, 1.0) * lum * (disc ? 0.32 : 0.24) * sizeNorm * (v_spark > 0.5 ? 0.0 : 1.0);
+    // Bright white-hot pinpoint centre (plus specular spike tip gleam on Ferrofluid & Fractal Core sculptures)
+    float tipSpec = u_formationType == 10 ? smoothstep(2.15, 3.45, length(v_worldPos)) * 0.55 : 0.0;
+    float coreWhiteGain = (disc ? 0.44 : 0.34) + tipSpec;
+    outC += vec3(1.0) * exp(-r2 * 48.0) * step(r2, 1.0) * lum * coreWhiteGain * sizeNorm * (v_spark > 0.5 ? 0.0 : 1.0);
     if (max(max(outC.r, outC.g), outC.b) < 1e-4) discard;
     fragColor = vec4(outC, 1.0);
     return;
@@ -231,20 +266,24 @@ void shade() {
   fragColor = vec4((dartColor * (0.4 + 0.6 * halo) + hot) * u_radianceScale * 4.0 * sqrt(crowdNorm) * energyNorm * logoBoost, 1.0);
 }
 
-// Luma-preserving hue rotation (turns), identical to palettes.js shiftPalette().
+// Luma-preserving hue rotation (turns), single-exit return + anti-navy lift so rotated hues never collapse to dark #0018FF.
 vec3 hueRotate(vec3 c, float turns) {
-  if (abs(turns) < 1e-4) return c;
-  float a = turns * TAU;
-  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  float cb = c.b - y;
-  float cr = c.r - y;
-  float nr = y + (cb * sin(a) + cr * cos(a));
-  float nb = y + (cb * cos(a) - cr * sin(a));
-  float ng = (y - 0.2126 * nr - 0.0722 * nb) / 0.7152;
-  return max(vec3(nr, ng, nb), vec3(0.0));
+  vec3 result = c;
+  if (abs(turns) >= 1e-4) {
+    float a = turns * TAU;
+    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float cb = c.b - y;
+    float cr = c.r - y;
+    float nr = y + (cb * sin(a) + cr * cos(a));
+    float nb = y + (cb * cos(a) - cr * sin(a));
+    float ng = (y - 0.2126 * nr - 0.0722 * nb) / 0.7152;
+    result = liftDarkNavy(max(vec3(nr, ng, nb), vec3(0.0)));
+  }
+  return result;
 }
 
 void main() {
+  fragColor = vec4(0.0);
   shade();
   fragColor.rgb = hueRotate(fragColor.rgb, u_hueShift);
   // ZUR-GH-012: the orbit swarm is a faint halo around the Mandelbulb core, never a fog bank in front of it.
