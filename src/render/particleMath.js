@@ -7,16 +7,9 @@
 export const PARTICLE_SCENE_ID = "particle-swarm-3d";
 export const PULSE_SCENE_ID = "pulse-field-3d";
 export const MEGASTRUCTURE_SCENE_ID = "megastructure-3d";
-export const POLAR_TUNNEL_SCENE_ID = "polar-waveform-tunnel";
-export const DOMAIN_PLASMA_SCENE_ID = "domain-warp-plasma";
-export const SDF_MANDALA_SCENE_ID = "sdf-oscilloscope-mandala";
 export const RIBBON_TUNNEL_SCENE_ID = "waveform-ribbon-tunnel";
-export const SINGLE_PASS_SCENE_IDS = Object.freeze([
-  POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID,
-]);
 export const SCENE_IDS = Object.freeze([
-  PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID,
-  POLAR_TUNNEL_SCENE_ID, DOMAIN_PLASMA_SCENE_ID, SDF_MANDALA_SCENE_ID, RIBBON_TUNNEL_SCENE_ID,
+  PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID, RIBBON_TUNNEL_SCENE_ID,
 ]);
 /** Scenes drawn by the transform-feedback ParticleSystem3D. */
 export const PARTICLE_SCENE_IDS = Object.freeze([PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID]);
@@ -94,7 +87,11 @@ export const COLOR_PALETTE_LABELS = Object.freeze({
   "crimson-pulse": "Crimson Pulse",
   "golden-cortex": "Golden Cortex",
 });
-export const COLOR_PALETTE_ALIASES = Object.freeze({ "blood-red": "crimson-pulse" });
+export const COLOR_PALETTE_ALIASES = Object.freeze({
+  "blood-red": "crimson-pulse",
+  "aloboi-electric": "true-neon",
+  "aiu-kintsugi": "golden-cortex",
+});
 /** Index = `u_kineticMode`. ZUR-GH-013: splatter-run was deleted with the Blood mode (legacy saves fall back to off). */
 export const KINETIC_MODES = Object.freeze([
   "off", "synapse-cascade", "accretion-warp", "ribbon-curtain", "shock-shatter",
@@ -598,9 +595,6 @@ const SCENE_SHORT = {
   [PARTICLE_SCENE_ID]: "particles",
   [PULSE_SCENE_ID]: "pulse",
   [MEGASTRUCTURE_SCENE_ID]: "mega",
-  [POLAR_TUNNEL_SCENE_ID]: "polar",
-  [DOMAIN_PLASMA_SCENE_ID]: "plasma",
-  [SDF_MANDALA_SCENE_ID]: "mandala",
   [RIBBON_TUNNEL_SCENE_ID]: "ribbon",
 };
 
@@ -647,13 +641,11 @@ export function decodePresetParam(value) {
     if (raw == null) continue;
     matched = true;
     if (key === "scene") {
-      if (raw === "aurora" || raw === "canyon") result.sceneId = RIBBON_TUNNEL_SCENE_ID;
-      else if (raw === "particles") result.sceneId = PARTICLE_SCENE_ID;
+      if (raw === "aurora" || raw === "canyon" || raw === "polar" || raw === "plasma" || raw === "mandala") {
+        result.sceneId = RIBBON_TUNNEL_SCENE_ID;
+      } else if (raw === "particles") result.sceneId = PARTICLE_SCENE_ID;
       else if (raw === "pulse") result.sceneId = PULSE_SCENE_ID;
       else if (raw === "mega") result.sceneId = MEGASTRUCTURE_SCENE_ID;
-      else if (raw === "polar") result.sceneId = POLAR_TUNNEL_SCENE_ID;
-      else if (raw === "plasma") result.sceneId = DOMAIN_PLASMA_SCENE_ID;
-      else if (raw === "mandala") result.sceneId = SDF_MANDALA_SCENE_ID;
       else if (raw === "ribbon") result.sceneId = RIBBON_TUNNEL_SCENE_ID;
     } else if (key === "flow") result.particles.flowMode = raw;
     else if (key === "shape") result.particles.shape = raw;

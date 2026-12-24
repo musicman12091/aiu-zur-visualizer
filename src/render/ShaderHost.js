@@ -74,18 +74,25 @@ uniform float u_emission;   // ZUR-GH-013 reactivity emission: 0.00 in true-gate
 out vec4 fragColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / u_resolution;
-  vec2 px = 4.0 / u_resolution;
   vec3 color = texture(u_frame, uv).rgb;
-  vec3 blur = (
-    texture(u_frame, uv + vec2(px.x, 0.0)).rgb +
-    texture(u_frame, uv - vec2(px.x, 0.0)).rgb +
-    texture(u_frame, uv + vec2(0.0, px.y)).rgb +
-    texture(u_frame, uv - vec2(0.0, px.y)).rgb
-  ) * 0.25;
+  vec3 blur = vec3(0.0);
+  if (u_bloom > 0.001) {
+    vec2 px = 4.0 / u_resolution;
+    blur = (
+      texture(u_frame, uv + vec2(px.x, 0.0)).rgb +
+      texture(u_frame, uv - vec2(px.x, 0.0)).rgb +
+      texture(u_frame, uv + vec2(0.0, px.y)).rgb +
+      texture(u_frame, uv - vec2(0.0, px.y)).rgb
+    ) * 0.25;
+  }
   vec3 linear = (color + blur * u_bloom) * u_emission;
   fragColor = vec4(pow(max(linear, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);
 }
 `;
+
+export function shouldBypassBloomPass(bloom) {
+  return !(Number.isFinite(bloom) && bloom > 0.001);
+}
 
 export function trailDecay(deltaSeconds, trailHalfLifeMs) {
   if (!(trailHalfLifeMs > 0) || !(deltaSeconds >= 0)) return 0;
@@ -148,7 +155,7 @@ export class ShaderHost {
     this.sceneSource = "";
     this.sceneSources = new Map();
     this.scenePrograms = new Map();
-    this.activeSceneId = "polar-waveform-tunnel";
+    this.activeSceneId = "waveform-ribbon-tunnel";
     this.audioPacker = new AudioTexturePacker();
     this.audioTexture = null;
     this.noiseTexture = null;
@@ -315,7 +322,7 @@ void main() {
   setActiveSceneId(sceneId) {
     if (!sceneId) return;
     this.activeSceneId = sceneId;
-    const entry = this.scenePrograms.get(sceneId) || this.scenePrograms.get("polar-waveform-tunnel") || this.scenePrograms.values().next().value;
+    const entry = this.scenePrograms.get(sceneId) || this.scenePrograms.values().next().value;
     if (entry) {
       this.composite = entry.program;
       this.compositeLoc = entry.loc;
@@ -341,7 +348,35 @@ void main() {
 
   setSceneSource(source) {
     this.sceneSource = source;
-    this.registerSceneSource("polar-waveform-tunnel", source);
+    this.registerSceneSource("custom-scene", source);
+  }
+
+  _disposeTargets() {
+    const gl = this.gl;
+    if (!gl || !this.targets.length) return;
+    for (const target of this.targets) {
+      if (target.framebuffer) gl.deleteFramebuffer(target.framebuffer);
+      if (target.texture) gl.deleteTexture(target.texture);
+    }
+    this.targets = [];
+  }
+
+  _ensureTargets() {
+    if (!this.gl || this.lost || !this.width || !this.height) return;
+    if (this.targets.length === 2 && this._targetW === this.width && this._targetH === this.height) return;
+    const gl = this.gl;
+    this._disposeTargets();
+    this.targets = [makeTarget(gl, this.width, this.height), makeTarget(gl, this.width, this.height)];
+    this._targetW = this.width;
+    this._targetH = this.height;
+    this.index = 0;
+    for (const target of this.targets) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+      gl.viewport(0, 0, this.width, this.height);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   resize(width, height) {
@@ -351,13 +386,11 @@ void main() {
     const gl = this.gl;
     this.canvas.width = this.width;
     this.canvas.height = this.height;
-    this.targets = [makeTarget(gl, this.width, this.height), makeTarget(gl, this.width, this.height)];
-    this.index = 0;
-    for (const target of this.targets) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-      gl.viewport(0, 0, this.width, this.height);
-      gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+    // ZUR v7.1 FirePro V3900 DDR3 fast path: skip allocating offscreen post-FX RGBA8 FBOs unless a custom GLSL scene is registered.
+    if (this.scenePrograms.size > 0) {
+      this._ensureTargets();
+    } else {
+      this._disposeTargets();
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
@@ -377,11 +410,60 @@ void main() {
   }
 
   render() {
-    if (!this.ready || this.lost || !this.gl || this.targets.length < 2) return;
+    if (!this.ready || this.lost || !this.gl || !this.composite) return;
     const gl = this.gl;
+    const frame = this.frame;
+    const bypassBloom = shouldBypassBloomPass(frame.bloom);
+    const bypassHistory = !(frame.trailHalfLifeMs > 1);
+    // ZUR v7.1 DDR3 fast path: when bloom <= 0.001 and no trail history FBO is needed, render directly to default framebuffer.
+    if (bypassBloom && bypassHistory) {
+      gl.bindVertexArray(this.vao);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      if ((Number.isFinite(frame.emission) ? frame.emission : 1) <= 0.001) {
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        return;
+      }
+      gl.useProgram(this.composite);
+      const loc = this.compositeLoc;
+      gl.uniform1f(loc.time, frame.time);
+      gl.uniform1f(loc.delta, frame.delta);
+      gl.uniform2f(loc.resolution, this.width, this.height);
+      gl.uniform1f(loc.rms, frame.rms);
+      gl.uniform1f(loc.sub, frame.sub);
+      gl.uniform1f(loc.bass, frame.bass);
+      gl.uniform1f(loc.mid, frame.mid);
+      gl.uniform1f(loc.high, frame.high);
+      gl.uniform1f(loc.onset, frame.onset);
+      gl.uniform1f(loc.beat, frame.beat);
+      gl.uniform3fv(loc.palette, this.palette);
+      gl.uniform1f(loc.gain, frame.gain);
+      gl.uniform1f(loc.complexity, frame.complexity);
+      gl.uniform1f(loc.trail, 0.001);
+      gl.uniform1f(loc.shake, frame.cameraShake);
+      if (loc.viewportXOffset) gl.uniform1f(loc.viewportXOffset, frame.viewportXOffset || 0);
+      if (loc.viewportYOffset) gl.uniform1f(loc.viewportYOffset, frame.viewportYOffset || 0);
+      if (loc.cleanGate) gl.uniform1f(loc.cleanGate, Number.isFinite(frame.cleanGate) ? frame.cleanGate : 1);
+      if (loc.kaleidoSegments) gl.uniform1f(loc.kaleidoSegments, frame.kaleidoSegments ?? 0);
+      if (this.audioTexture && loc.audioTex) {
+        gl.activeTexture(gl.TEXTURE0 + AUDIO_TEX_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, this.audioTexture);
+        gl.uniform1i(loc.audioTex, AUDIO_TEX_UNIT);
+      }
+      if (this.noiseTexture && loc.noiseTex) {
+        gl.activeTexture(gl.TEXTURE0 + NOISE_TEX_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, this.noiseTexture);
+        gl.uniform1i(loc.noiseTex, NOISE_TEX_UNIT);
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return;
+    }
+
+    this._ensureTargets();
+    if (this.targets.length < 2) return;
     const read = this.targets[this.index];
     const write = this.targets[1 - this.index];
-    const frame = this.frame;
     gl.bindVertexArray(this.vao);
     gl.bindFramebuffer(gl.FRAMEBUFFER, write.framebuffer);
     gl.viewport(0, 0, this.width, this.height);
@@ -424,10 +506,11 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.present);
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, write.texture);
     gl.uniform1i(this.presentLoc.frame, 0);
     gl.uniform2f(this.presentLoc.resolution, this.width, this.height);
-    gl.uniform1f(this.presentLoc.bloom, this.activeSceneId === "sdf-oscilloscope-mandala" ? 0.0 : frame.bloom);
+    gl.uniform1f(this.presentLoc.bloom, bypassBloom ? 0.0 : frame.bloom);
     gl.uniform1f(this.presentLoc.emission, Number.isFinite(frame.emission) ? frame.emission : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.index = 1 - this.index;

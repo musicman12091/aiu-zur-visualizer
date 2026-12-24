@@ -1,4 +1,3 @@
-import { NEON_PALETTE_IDS } from "../controls/palettes.js";
 import { COLOR_PALETTES, normalizeParticles } from "../render/particleMath.js";
 
 export const VJ_DWELL_SECONDS = 12;
@@ -50,8 +49,5 @@ export function autopilotPreset(preset, phaseIndex) {
   particles.kaleidoSegments = KALEIDO_BY_PHASE[phaseIndex % KALEIDO_BY_PHASE.length];
   particles.colorPalette = AUTOPILOT_PALETTES[phaseIndex % AUTOPILOT_PALETTES.length];
   next.particles = particles;
-  if (["polar-waveform-tunnel", "domain-warp-plasma", "sdf-oscilloscope-mandala"].includes(next.sceneId)) {
-    next.visual = { ...next.visual, paletteId: NEON_PALETTE_IDS[phaseIndex % NEON_PALETTE_IDS.length] };
-  }
   return next;
 }

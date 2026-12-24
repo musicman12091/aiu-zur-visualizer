@@ -1,7 +1,7 @@
 import { clamp01, frameCleanGate } from "../audio/FeatureExtractor.js";
 import { universalPalette } from "../controls/palettes.js";
 import {
-  COUNT_TIERS, HUD_DESKTOP_X_OFFSET, PARTICLE_SCENE_IDS, PULSE_SCENE_ID, SINGLE_PASS_SCENE_IDS, maxDprForProfile, normalizeParticles,
+  COUNT_TIERS, HUD_DESKTOP_X_OFFSET, PARTICLE_SCENE_IDS, PULSE_SCENE_ID, maxDprForProfile, normalizeParticles,
   reactivityEmission, resolveFboSize, spectralCentroidFromBands,
 } from "./particleMath.js";
 import { TrailTransitionGuard, transitionSignature } from "./PostProcessPass.js";
@@ -309,13 +309,12 @@ export class RenderHost {
     }
   }
 
-  /** Scene actually drawn this frame: requested ready scene, falling back to waveform-ribbon-tunnel / polar-waveform-tunnel. */
+  /** Scene actually drawn this frame: requested ready scene, falling back cleanly to waveform-ribbon-tunnel. */
   resolveScene(preset) {
     if (PARTICLE_SCENE_IDS.includes(preset?.sceneId) && this.particleSystem?.ready) return preset.sceneId;
     if (preset?.sceneId === "waveform-ribbon-tunnel" && this.waveformTunnel?.ready) return preset.sceneId;
-    if (SINGLE_PASS_SCENE_IDS.includes(preset?.sceneId) && this.shaderHost?.scenePrograms?.has(preset.sceneId)) return preset.sceneId;
-    if (this.waveformTunnel?.ready) return "waveform-ribbon-tunnel";
-    return "polar-waveform-tunnel";
+    if (this.shaderHost?.scenePrograms?.has(preset?.sceneId)) return preset.sceneId;
+    return "waveform-ribbon-tunnel";
   }
 
   applySize() {
@@ -457,7 +456,7 @@ export class RenderHost {
       this.activeScene = scene;
     }
     if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
-    if (SINGLE_PASS_SCENE_IDS.includes(scene) || scene === "waveform-ribbon-tunnel") {
+    if (scene === "waveform-ribbon-tunnel" || this.shaderHost?.scenePrograms?.has(scene)) {
       this.shaderHost.setActiveSceneId(scene);
       const analyser = this.getAnalyser?.() ?? null;
       this.shaderHost.updateAudioTexture({
@@ -468,7 +467,7 @@ export class RenderHost {
       });
     }
     if (scene === "waveform-ribbon-tunnel") {
-      this.waveformTunnel.render({
+      this.waveformTunnel?.render({
         audioData: this.shaderHost.audioPacker.data,
         audioTexture: this.shaderHost.audioTexture,
         frame: this.shaderHost.frame,
@@ -480,6 +479,8 @@ export class RenderHost {
         cleanGate: gate,
         hueShift: visual.hueShift || 0,
         gain: visual.gain ?? 1,
+        palette: preset.particles?.colorPalette || "true-neon",
+        cameraMode: visual.cameraMode || "tunnel-fly",
       });
     } else if (PARTICLE_SCENE_IDS.includes(scene)) {
       {

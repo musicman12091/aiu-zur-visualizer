@@ -1,27 +1,43 @@
 /**
- * ZUR v6.5 — Scripted Light Show Director (Full-Arsenal Curated Deck + Fisher-Yates Shuffle-Bag).
+ * ZUR v7.1 — Scripted Light Show Director (WMP / MilkDrop 45s/60s/90s Pacing + Crisp 4-Scene Shuffle-Bag).
  *
- * Cycles through ZUR's entire visual arsenal across all 5 shader scenes and every major 3D formation
- * using a per-vibe Fisher-Yates shuffle bag (zero repeats per cycle, zero seam duplicates across
- * reshuffles) plus safe per-visit micro-variation (hueShift / cameraMode / kaleidoSpin).
+ * Cycles through ZUR's razor-crisp visual roster (`waveform-ribbon-tunnel`, `particle-swarm-3d`,
+ * `megastructure-3d`, `pulse-field-3d`) using a per-vibe Fisher-Yates shuffle bag (zero repeats per cycle,
+ * zero consecutive seam duplicates across reshuffles) plus safe per-visit micro-variation.
+ *
+ * WMP / MILKDROP PACING:
+ * - Chaos = 45s, Club = 60s, Chill = 90s, with hard floor MINIMUM_DWELL_SECONDS = 45.
  *
  * STRICT GUARDS:
  * - tick() is a complete no-op when mode === "manual", hold === true, or document.hidden === true.
  * - Look transitions NEVER overwrite audio capture source, suppressLocalAudio, System audio,
  *   Pre-Amp Gain, Noise Gate, Visual Gain, or Particle Tier.
  * - NEVER pairs gas/fluid flow with neural-brain, wormhole, or supermassive-blackhole.
- * - Keeps particleSize crisp (0.35..0.65) and caps ribbon trailLength <= 0.55.
+ * - Keeps particleSize crisp (0.40..0.60) and caps ribbon trailLength <= 0.42 (<= 0.55).
  */
 import { normalizeParticles } from "../render/particleMath.js";
 
 export const DIRECTOR_MODES = Object.freeze(["chill", "club", "chaos", "manual"]);
 export const DIRECTOR_VIBES = Object.freeze(["chill", "club", "chaos"]);
 
-export const VIBE_WINDOWS_SEC = Object.freeze({
-  chill: Object.freeze({ min: 35, max: 55 }),
-  club: Object.freeze({ min: 20, max: 35 }),
-  chaos: Object.freeze({ min: 12, max: 22 }),
+export const MINIMUM_DWELL_SECONDS = 45;
+
+export const VIBE_DWELL_SECONDS = Object.freeze({
+  chaos: 45,
+  club: 60,
+  chill: 90,
 });
+
+export const VIBE_WINDOWS_SEC = Object.freeze({
+  chaos: Object.freeze({ min: 45, max: 58 }),
+  club: Object.freeze({ min: 60, max: 75 }),
+  chill: Object.freeze({ min: 90, max: 112 }),
+});
+
+export function dwellForVibe(vibe) {
+  const raw = VIBE_DWELL_SECONDS[vibe] ?? VIBE_DWELL_SECONDS.club;
+  return Math.max(MINIMUM_DWELL_SECONDS, raw);
+}
 
 export const TRACK_CHANGE_SILENCE_SEC = 1.8;
 export const STRONG_ONSET_THRESHOLD = 0.45;
@@ -48,17 +64,22 @@ function look(id, vibe, name, sceneId, visual, particles) {
 }
 
 /**
- * Full-Arsenal Curated Look Deck (44 looks: 10 chill, 12 club, 22 chaos).
- * Covers all 5 scenes and every major 3D formation with crisp particleSize (0.35..0.65).
- * Enum mappings for legacy/alias names:
- * - ferrofluid -> "harmonic-ferrofluid"
- * - blood-red -> "crimson-pulse"
- * - synapse-spark -> "synapse-node"
- * - blood-drop -> "crisp-dot"
- * - splatter-run -> "shock-shatter"
+ * Crisp 4-Scene Curated Look Deck (50 looks: 12 chill, 14 club, 24 chaos).
+ * Features multiple distinct `waveform-ribbon-tunnel` palettes/dynamics (Aloboi Electric, AIU Kintsugi,
+ * Crimson Kintsugi, Cyber Spectrum, Monochrome Scope) + crisp 16k-32k `particle-swarm-3d` formations,
+ * `megastructure-3d`, and all 3 `pulse-field-3d` layouts. Zero blurry/washed-out legacy GLSL scenes.
  */
 export const CURATED_LOOKS = Object.freeze([
-  // ==================== CHILL (10 looks: 35-55s) ====================
+  // ==================== CHILL (12 looks: 90s dwell) ====================
+  look("chill-ribbon-aloboi", "chill", "Aloboi Electric Cliff Tunnel", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0 },
+    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chill-ribbon-kintsugi", "chill", "AIU Kintsugi Gold Cliffs", "waveform-ribbon-tunnel",
+    { cameraMode: "orbit-3d", hueShift: 0.0 },
+    { colorPalette: "golden-cortex", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chill-ribbon-spectrum", "chill", "Cyber Cyan Contour Drift", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: -0.06 },
+    { colorPalette: "full-spectrum", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.44 }),
   look("chill-wormhole", "chill", "Deep Wormhole Drift", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0 },
     { formationType: "wormhole", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
@@ -97,20 +118,25 @@ export const CURATED_LOOKS = Object.freeze([
     { cameraMode: "orbit-3d", hueShift: -0.10 },
     { pulseLayout: "geodesic-sphere", colorPalette: "golden-cortex", trailType: "comet", trailLength: 0.14,
       kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "off", particleSize: 0.46, cameraZoom: 1.0 }),
-  look("chill-polar-tunnel", "chill", "Velvet Polar Tunnel", "polar-waveform-tunnel",
-    { cameraMode: "tunnel-fly", hueShift: 0.04 },
-    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, particleSize: 0.42 }),
-  look("chill-domain-plasma", "chill", "Liquid Nebula Plasma", "domain-warp-plasma",
-    { cameraMode: "orbit-3d", hueShift: -0.06 },
-    { colorPalette: "golden-cortex", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
-  look("chill-sdf-mandala", "chill", "Sacred Scope Mandala", "sdf-oscilloscope-mandala",
-    { cameraMode: "orbit-3d", hueShift: 0.10 },
-    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.10, kaleidoSegments: 8, kaleidoSpin: false, particleSize: 0.40 }),
-  look("chill-ribbon-tunnel", "chill", "Midnight Ribbon Tunnel", "waveform-ribbon-tunnel",
-    { cameraMode: "tunnel-fly", hueShift: 0.0 },
-    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chill-neon-rings", "chill", "Velvet Polygon Rings", "particle-swarm-3d",
+    { cameraMode: "tunnel-fly", hueShift: 0.06 },
+    { formationType: "polygon-rings", flowMode: "murmuration", particleStyle: "crisp-dot", colorPalette: "true-neon",
+      kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
+      oscillationType: "wave", oscillationAmount: 0.45, oscillationSpeed: 0.85, particleSize: 0.44, cameraZoom: 1.0 }),
 
-  // ==================== CLUB (12 looks: 20-35s) ====================
+  // ==================== CLUB (14 looks: 60s dwell) ====================
+  look("club-ribbon-aloboi", "club", "Aloboi Electric Ridge Wall", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0 },
+    { colorPalette: "true-neon", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("club-ribbon-kintsugi", "club", "AIU Kintsugi 24k Tunnel", "waveform-ribbon-tunnel",
+    { cameraMode: "orbit-3d", hueShift: 0.0 },
+    { colorPalette: "golden-cortex", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("club-ribbon-crimson", "club", "Crimson Lacquer Cliff Drive", "waveform-ribbon-tunnel",
+    { cameraMode: "beat-bank", hueShift: 0.0 },
+    { colorPalette: "crimson-pulse", trailType: "electric", trailLength: 0.15, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("club-ribbon-prism", "club", "Prism Contour Canyon", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.08 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.15, kaleidoSegments: 0, particleSize: 0.46 }),
   look("club-tunnel", "club", "Neon Vortex", "particle-swarm-3d",
     { cameraMode: "tunnel-fly", hueShift: 0.0 },
     { formationType: "neon-tunnel", flowMode: "physarum", particleStyle: "crisp-dot", colorPalette: "true-neon",
@@ -160,20 +186,23 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "supernova-shell", flowMode: "fish", particleStyle: "star-streak", colorPalette: "crimson-pulse",
       kineticMode: "shock-shatter", trailType: "comet", trailLength: 0.18, kaleidoSegments: 6, kaleidoSpin: true,
       oscillationType: "pulse", oscillationAmount: 0.8, oscillationSpeed: 1.35, particleSize: 0.54, cameraZoom: 1.0 }),
-  look("club-polar-tunnel", "club", "Neon Polar Waveform Tunnel", "polar-waveform-tunnel",
-    { cameraMode: "tunnel-fly", hueShift: 0.12 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
-  look("club-domain-plasma", "club", "Bass-Warp Plasma Surge", "domain-warp-plasma",
-    { cameraMode: "beat-bank", hueShift: -0.10 },
-    { colorPalette: "true-neon", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, particleSize: 0.46 }),
-  look("club-sdf-mandala", "club", "Laser Oscilloscope Mandala", "sdf-oscilloscope-mandala",
-    { cameraMode: "beat-bank", hueShift: 0.22 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.12, kaleidoSegments: 8, kaleidoSpin: true, particleSize: 0.46 }),
-  look("club-ribbon-tunnel", "club", "Synthwave Ribbon Tunnel", "waveform-ribbon-tunnel",
-    { cameraMode: "tunnel-fly", hueShift: 0.0 },
-    { colorPalette: "true-neon", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
 
-  // ==================== CHAOS (22 looks: 12-22s — FULL ARSENAL) ====================
+  // ==================== CHAOS (24 looks: 45s dwell — FULL CRISP ARSENAL) ====================
+  look("chaos-ribbon-aloboi", "chaos", "Aloboi Electric Topographic Cliffs", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0 },
+    { colorPalette: "true-neon", trailType: "electric", trailLength: 0.18, kaleidoSegments: 0, particleSize: 0.48 }),
+  look("chaos-ribbon-kintsugi", "chaos", "AIU Kintsugi Crimson Cliffs", "waveform-ribbon-tunnel",
+    { cameraMode: "orbit-3d", hueShift: 0.0 },
+    { colorPalette: "golden-cortex", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.48 }),
+  look("chaos-ribbon-crimson-bank", "chaos", "Blood & Gold Cliff Overdrive", "waveform-ribbon-tunnel",
+    { cameraMode: "beat-bank", hueShift: 0.0 },
+    { colorPalette: "crimson-pulse", trailType: "strobe", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
+  look("chaos-ribbon-cyber-spectrum", "chaos", "Cyber Spectrum Ridge Storm", "waveform-ribbon-tunnel",
+    { cameraMode: "beat-bank", hueShift: 0.14 },
+    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.48 }),
+  look("chaos-ribbon-silver-scope", "chaos", "Silver Scope Cliff Wall", "waveform-ribbon-tunnel",
+    { cameraMode: "tunnel-fly", hueShift: 0.0 },
+    { colorPalette: "white-static", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, particleSize: 0.44 }),
   look("chaos-wormhole-vortex", "chaos", "Wormhole Hyper-Rift", "particle-swarm-3d",
     { cameraMode: "tunnel-fly", hueShift: 0.0 },
     { formationType: "wormhole", flowMode: "physarum", particleStyle: "star-streak", colorPalette: "true-neon",
@@ -266,24 +295,6 @@ export const CURATED_LOOKS = Object.freeze([
     { cameraMode: "tunnel-fly", hueShift: 0.26 },
     { pulseLayout: "band-clouds", colorPalette: "golden-cortex", trailType: "ribbon", trailLength: 0.32,
       kaleidoSegments: 4, kaleidoSpin: true, oscillationType: "wave", particleSize: 0.50, cameraZoom: 1.0 }),
-  look("chaos-polar-hyperdrive", "chaos", "Polar Waveform Hyperdrive", "polar-waveform-tunnel",
-    { cameraMode: "tunnel-fly", hueShift: 0.18 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.20, kaleidoSegments: 0, particleSize: 0.48 }),
-  look("chaos-polar-crimson", "chaos", "Crimson Polar Vortex", "polar-waveform-tunnel",
-    { cameraMode: "beat-bank", hueShift: 0.0 },
-    { colorPalette: "crimson-pulse", trailType: "strobe", trailLength: 0.18, kaleidoSegments: 0, particleSize: 0.46 }),
-  look("chaos-plasma-shatter", "chaos", "Chromatic Domain Warp", "domain-warp-plasma",
-    { cameraMode: "beat-bank", hueShift: 0.30 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.48 }),
-  look("chaos-mandala-16x", "chaos", "16x Hyper Scope Mandala", "sdf-oscilloscope-mandala",
-    { cameraMode: "beat-bank", hueShift: -0.22 },
-    { colorPalette: "true-neon", trailType: "strobe", trailLength: 0.14, kaleidoSegments: 16, kaleidoSpin: true, particleSize: 0.48 }),
-  look("chaos-ribbon-centerpiece", "chaos", "Hyper Waveform Ribbon Tunnel", "waveform-ribbon-tunnel",
-    { cameraMode: "tunnel-fly", hueShift: 0.0 },
-    { colorPalette: "full-spectrum", trailType: "electric", trailLength: 0.18, kaleidoSegments: 0, particleSize: 0.48 }),
-  look("chaos-ribbon-violet-drive", "chaos", "Ultraviolet Ribbon Overdrive", "waveform-ribbon-tunnel",
-    { cameraMode: "beat-bank", hueShift: 0.14 },
-    { colorPalette: "crimson-pulse", trailType: "strobe", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.46 }),
 ]);
 
 export function looksForVibe(vibe) {
@@ -369,7 +380,7 @@ export function applyLookToPreset(preset, nextLook) {
   };
   delete next.visual.chromaticAberration;
   delete next.visual.godRays;
-  // Particle aesthetic keys only — preserve particleCountTier, densityAutoScale, reactivityMode, reactivityGain.
+  // Particle aesthetic keys only — preserve particleCountTier (crisp 16k-32k default), densityAutoScale, reactivityMode, reactivityGain.
   const lp = nextLook.particles || {};
   const {
     particleCountTier: _ignoredTier,
@@ -387,10 +398,21 @@ export function applyLookToPreset(preset, nextLook) {
 }
 
 export class ShowDirector {
-  constructor({ mode = "club", hold = false, onApplyLook = null, onStatusChange = null, rng = Math.random } = {}) {
+  constructor({
+    mode = "club",
+    hold = false,
+    minimumDwellSeconds = MINIMUM_DWELL_SECONDS,
+    onApplyLook = null,
+    onStatusChange = null,
+    rng = Math.random,
+  } = {}) {
     this.mode = DIRECTOR_MODES.includes(mode) ? mode : "club";
     this.vibe = DIRECTOR_VIBES.includes(this.mode) ? this.mode : "club";
     this.hold = Boolean(hold);
+    this.minimumDwellSeconds = Math.max(
+      MINIMUM_DWELL_SECONDS,
+      Number.isFinite(minimumDwellSeconds) ? minimumDwellSeconds : MINIMUM_DWELL_SECONDS,
+    );
     this.onApplyLook = onApplyLook;
     this.onStatusChange = onStatusChange;
     this.rng = typeof rng === "function" ? rng : Math.random;
@@ -417,6 +439,13 @@ export class ShowDirector {
     this.visitCounts.set(base.id, visits + 1);
     this.lastIdByVibe[v] = base.id;
     return applyVisitVariation(base, visits, this.rng);
+  }
+
+  _windowForVibe(vibe = this.vibe) {
+    const win = VIBE_WINDOWS_SEC[vibe] || VIBE_WINDOWS_SEC.club;
+    const min = Math.max(MINIMUM_DWELL_SECONDS, this.minimumDwellSeconds, win.min);
+    const max = Math.max(min + 10, win.max);
+    return { min, max };
   }
 
   setMode(mode, { applyImmediately = true } = {}) {
@@ -488,7 +517,7 @@ export class ShowDirector {
       return { transitioned: true, reason: "track-change", look: next };
     }
 
-    const win = VIBE_WINDOWS_SEC[this.vibe] || VIBE_WINDOWS_SEC.club;
+    const win = this._windowForVibe(this.vibe);
     if (this.elapsedSec >= win.min && strongBeat) {
       const next = this.nextLook({ reason: "beat-window" });
       return { transitioned: true, reason: "beat-window", look: next };
@@ -501,7 +530,7 @@ export class ShowDirector {
   }
 
   getStatus() {
-    const win = VIBE_WINDOWS_SEC[this.vibe] || VIBE_WINDOWS_SEC.club;
+    const win = this._windowForVibe(this.vibe);
     return {
       mode: this.mode,
       vibe: this.vibe,
@@ -509,6 +538,8 @@ export class ShowDirector {
       activeLookId: this.activeLook?.id || "",
       activeLookName: this.activeLook?.name || "",
       elapsedSec: Number(this.elapsedSec.toFixed(2)),
+      dwellSeconds: win.min,
+      minimumDwellSeconds: this.minimumDwellSeconds,
       windowMinSec: win.min,
       windowMaxSec: win.max,
       silenceSec: Number(this.silenceSec.toFixed(2)),

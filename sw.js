@@ -1,4 +1,4 @@
-const CACHE = "zur-shell-v21";
+const CACHE = "zur-shell-v22";
 const ASSETS = [
   "./",
   "./index.html",
@@ -16,9 +16,6 @@ const ASSETS = [
   "./src/controls/ControlHUD.js",
   "./src/controls/palettes.js",
   "./src/controls/hudTabs.js",
-  "./src/scenes/polar-waveform-tunnel.glsl",
-  "./src/scenes/domain-warp-plasma.glsl",
-  "./src/scenes/sdf-oscilloscope-mandala.glsl",
   "./src/render/VelocityMedia.js",
   "./src/render/WaveformRibbonTunnel.js",
   "./src/render/ParticleSystem3D.js",

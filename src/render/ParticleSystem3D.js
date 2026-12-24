@@ -306,7 +306,7 @@ export class ParticleSystem3D {
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, AGENTS_PER_ROW * 2, MAX_PARTICLES / AGENTS_PER_ROW);
       gl.bindTexture(gl.TEXTURE_2D, null);
 
-      this.hdrSupported = Boolean(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+      this.hdrSupported = false;
       this.read = 0;
       this.scene = null;
       this.ready = true;
@@ -382,14 +382,9 @@ export class ParticleSystem3D {
       gl.deleteTexture(this.scene.texture);
       this.scene = null;
     }
-    if (this.hdrSupported) {
-      this.scene = this._makeSceneTarget(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
-      if (this.scene) this.sceneFormat = "RGBA16F";
-    }
-    if (!this.scene) {
-      this.scene = this._makeSceneTarget(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
-      this.sceneFormat = "RGBA8";
-    }
+    // ZUR v7.1 FirePro V3900 DDR3 bandwidth fast path: always use RGBA8 offscreen FBO (halves bandwidth vs RGBA16F).
+    this.scene = this._makeSceneTarget(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    this.sceneFormat = "RGBA8";
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer);
     gl.viewport(0, 0, this.width, this.height);
     gl.clearColor(0, 0, 0, 1);

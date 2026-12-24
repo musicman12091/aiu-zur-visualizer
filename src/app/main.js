@@ -177,7 +177,7 @@ function applyExtractor(preset) {
   extractor.setMediumEnvelope(preset.audio.attackMs, preset.audio.releaseMs);
   setFftSize(preset.audio.fftSize || 2048);
   transition.mode = preset.transition.mode;
-  transition.minimumDwellSeconds = preset.transition.minimumDwellSeconds;
+  transition.minimumDwellSeconds = Math.max(45, preset.transition.minimumDwellSeconds || 45);
   transition.blendSeconds = preset.transition.blendSeconds;
 }
 
@@ -285,7 +285,7 @@ function getGpuRenderer() {
 function buildQaJson() {
   return {
     timestamp: new Date().toISOString(),
-    version: "v6.3",
+    version: "v7.1",
     gpuRenderer: getGpuRenderer(),
     dpr: window.devicePixelRatio || 1,
     canvas: { width: canvas.width, height: canvas.height },
@@ -569,21 +569,6 @@ async function boot() {
     webgl: shaderHost.gl ? "webgl2" : "unavailable",
     capture: "idle",
   });
-  const sceneFiles = [
-    ["polar-waveform-tunnel", "../scenes/polar-waveform-tunnel.glsl"],
-    ["domain-warp-plasma", "../scenes/domain-warp-plasma.glsl"],
-    ["sdf-oscilloscope-mandala", "../scenes/sdf-oscilloscope-mandala.glsl"],
-  ];
-  const fetchedScenes = await Promise.all(
-    sceneFiles.map(async ([id, path]) => {
-      const res = await fetch(new URL(path, import.meta.url));
-      if (!res.ok) throw new Error(`Could not load ${path}`);
-      return [id, await res.text()];
-    }),
-  );
-  for (const [id, src] of fetchedScenes) {
-    shaderHost.registerSceneSource(id, src);
-  }
   host.getAnalyser = getAnalyser;
   let particleSystem = null;
   if (shaderHost.gl) {

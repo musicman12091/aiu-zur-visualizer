@@ -7,10 +7,7 @@ import {
   LOGO_TEXT_PRESETS,
   MEGASTRUCTURE_SCENE_ID,
   PULSE_SCENE_ID,
-  DOMAIN_PLASMA_SCENE_ID,
-  POLAR_TUNNEL_SCENE_ID,
   RIBBON_TUNNEL_SCENE_ID,
-  SDF_MANDALA_SCENE_ID,
   NOISE_GATE_DEFAULT,
   NOISE_GATE_RANGE,
   RUNTIME_PROFILES,
@@ -169,14 +166,11 @@ const STAGE2_BASE_PRESET = {
 // ZUR-GH-013 deleted the HUD tabs, TAB_RULES, enforceTabConstraints and the Blood & Swarm tab. Every control is always
 // available and nothing snaps back: presets only validate and clamp ranges.
 
-/** Engine Selector: the five renderers, mapped to scene ids. */
+/** Engine Selector: the four crisp active renderers, mapped to scene ids. */
 export const ENGINES = Object.freeze([
   Object.freeze({ id: "particles", sceneId: PARTICLE_SCENE_ID, label: "3D Particle Engine" }),
   Object.freeze({ id: "megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, label: "Megastructure" }),
   Object.freeze({ id: "pulse", sceneId: PULSE_SCENE_ID, label: "3D Pulse Field" }),
-  Object.freeze({ id: "polar-tunnel", sceneId: POLAR_TUNNEL_SCENE_ID, label: "Polar Waveform Tunnel" }),
-  Object.freeze({ id: "domain-plasma", sceneId: DOMAIN_PLASMA_SCENE_ID, label: "Domain Warp Plasma" }),
-  Object.freeze({ id: "sdf-mandala", sceneId: SDF_MANDALA_SCENE_ID, label: "SDF Oscilloscope Mandala" }),
   Object.freeze({ id: "ribbon-tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, label: "Waveform Ribbon Tunnel" }),
 ]);
 export const ENGINE_IDS = Object.freeze(ENGINES.map((engine) => engine.id));
@@ -359,15 +353,23 @@ function isObject(value) {
 }
 
 /** v6.1 persisted state (ZUR-GH-014): `{ storageSchema, preset }` under this key. Older keys are migrated on load. */
-export const STORAGE_KEY = "zur_state_v6_8";
-export const STORAGE_SCHEMA = 6.8;
+export const STORAGE_KEY = "zur_state_v6_9";
+export const STORAGE_SCHEMA = 6.9;
+export const MINIMUM_DWELL_FLOOR_SECONDS = 45;
+export const REMOVED_SCENE_IDS = Object.freeze([
+  "aurora-ribbons",
+  "spectral-canyon-3d",
+  "polar-waveform-tunnel",
+  "domain-warp-plasma",
+  "sdf-oscilloscope-mandala",
+]);
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
 export const LEGACY_STORAGE_KEYS = Object.freeze([
-  "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
+  "zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
 ]);
 /** Forced on any cached state older than v3.2 or still on copper-teal (grey-prone, small, dim). */
@@ -454,17 +456,19 @@ export function upgradeToV61(preset) {
 }
 
 /**
- * ZUR v7.0 shared sanitizer (runs on BOTH localStorage N-1 -> N migration AND JSON preset import):
+ * ZUR v7.1 shared sanitizer (runs on BOTH localStorage N-1 -> N migration AND JSON preset import):
  * - Permanently strips chromaticAberration and godRays.
- * - Remaps removed D-tier scenes (aurora-ribbons, spectral-canyon-3d) to waveform-ribbon-tunnel.
+ * - Remaps all removed scenes (aurora-ribbons, spectral-canyon-3d, polar-waveform-tunnel,
+ *   domain-warp-plasma, sdf-oscilloscope-mandala) cleanly to waveform-ribbon-tunnel.
+ * - Enforces hard floor transition.minimumDwellSeconds >= 45 (migrating saved/imported values < 45 up to 45).
  * - Upgrades locked qualityTier: "safe" / fps: 30 to "auto" / 60 while preserving user audio settings
  *   (inputMode, suppressLocalAudio, bandGain, preAmpGain, masterGain, noiseGateThreshold).
  */
-export function sanitizePresetV70(preset, { upgradeLockedSafe = true } = {}) {
+export function sanitizePresetV71(preset, { upgradeLockedSafe = true } = {}) {
   if (!isObject(preset)) return { preset, changed: false };
   const next = JSON.parse(JSON.stringify(preset));
   let changed = false;
-  if (next.sceneId === "aurora-ribbons" || next.sceneId === "spectral-canyon-3d") {
+  if (REMOVED_SCENE_IDS.includes(next.sceneId)) {
     next.sceneId = RIBBON_TUNNEL_SCENE_ID;
     changed = true;
   }
@@ -488,8 +492,18 @@ export function sanitizePresetV70(preset, { upgradeLockedSafe = true } = {}) {
       }
     }
   }
+  if (isObject(next.transition)) {
+    if (typeof next.transition.minimumDwellSeconds === "number"
+      && Number.isFinite(next.transition.minimumDwellSeconds)
+      && next.transition.minimumDwellSeconds < MINIMUM_DWELL_FLOOR_SECONDS) {
+      next.transition.minimumDwellSeconds = MINIMUM_DWELL_FLOOR_SECONDS;
+      changed = true;
+    }
+  }
   return { preset: next, changed };
 }
+
+export const sanitizePresetV70 = sanitizePresetV71;
 
 export function serializeStoredState(preset) {
   return JSON.stringify({ storageSchema: STORAGE_SCHEMA, preset });
@@ -510,17 +524,15 @@ export function migrateStoredPayload(raw) {
   // Blood detection runs on the raw save, before normalizeParticles() maps blood-drop / splatter-run away.
   const blood = schema < V60_STORAGE_SCHEMA && isLegacyBloodPreset(sourcePreset);
   delete sourcePreset.hud;
-  // ZUR v6.8 (N-1 -> N): remap removed D-tier scenes (aurora-ribbons, spectral-canyon-3d) to waveform-ribbon-tunnel.
-  let remappedRemovedScene = false;
-  if (sourcePreset.sceneId === "aurora-ribbons" || sourcePreset.sceneId === "spectral-canyon-3d") {
-    sourcePreset.sceneId = RIBBON_TUNNEL_SCENE_ID;
-    remappedRemovedScene = true;
-  }
-  if (isObject(sourcePreset.particles)) sourcePreset.particles = normalizeParticles(sourcePreset.particles);
-  const checked = validatePreset(sourcePreset);
+  // ZUR v7.1 (N-1 -> N): pre-sanitize removed scenes & < 45s dwell floor before validatePreset().
+  const preSanitized = sanitizePresetV71(sourcePreset, { upgradeLockedSafe: schema < 6.8 });
+  const candidatePreset = preSanitized.preset;
+  const remappedOrClamped = preSanitized.changed;
+  if (isObject(candidatePreset.particles)) candidatePreset.particles = normalizeParticles(candidatePreset.particles);
+  const checked = validatePreset(candidatePreset);
   if (!checked.ok) return null;
   let preset = checked.preset;
-  let migrated = remappedRemovedScene;
+  let migrated = remappedOrClamped || schema < STORAGE_SCHEMA;
   let forcedNeon = false;
   const isCopper = checked.preset.visual.paletteId === "copper-teal";
   if (schema < 3.2 || (schema < STORAGE_SCHEMA && isCopper)) {
@@ -573,8 +585,8 @@ export function migrateStoredPayload(raw) {
     };
     migrated = true;
   }
-  // ZUR v7.0 (N-1 -> N): run shared sanitizer (strip chromaticAberration/godRays, upgrade locked safe/30 -> auto/60, preserve audio settings).
-  const sanitized = sanitizePresetV70(preset, { upgradeLockedSafe: schema < STORAGE_SCHEMA });
+  // ZUR v7.1 (N-1 -> N): run shared sanitizer (strip CA/godRays, remap removed scenes, enforce >= 45s dwell floor).
+  const sanitized = sanitizePresetV71(preset, { upgradeLockedSafe: schema < 6.8 });
   preset = sanitized.preset;
   if (sanitized.changed) migrated = true;
   return { preset, migrated, forcedNeon, blood };
@@ -849,8 +861,8 @@ export class AppState {
     }
     // Stage 2 presets lack the Stage 3 keys (and use `countTier`); fill them from defaults.
     if (isObject(parsed) && isObject(parsed.particles)) parsed.particles = normalizeParticles(parsed.particles);
-    // ZUR v7.0: run the same sanitizer as localStorage migration on JSON preset import.
-    const sanitized = sanitizePresetV70(parsed, { upgradeLockedSafe: true }).preset;
+    // ZUR v7.1: run the same shared sanitizer as localStorage migration on JSON preset import.
+    const sanitized = sanitizePresetV71(parsed, { upgradeLockedSafe: true }).preset;
     return this.replacePreset(sanitized);
   }
 }

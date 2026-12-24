@@ -8,7 +8,7 @@ export class TransitionController {
     onsetThreshold = 0.65,
   } = {}) {
     this.mode = mode;
-    this.minimumDwellSeconds = minimumDwellSeconds;
+    this.minimumDwellSeconds = Math.max(45, Number.isFinite(minimumDwellSeconds) ? minimumDwellSeconds : 45);
     this.blendSeconds = blendSeconds;
     this.onsetThreshold = onsetThreshold;
     this.activeSceneId = sceneId;
@@ -20,7 +20,8 @@ export class TransitionController {
   update(deltaSeconds, onset) {
     const dt = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
     this.elapsed += dt;
-    const dwellMet = this.elapsed >= this.minimumDwellSeconds;
+    const dwellFloor = Math.max(45, Number.isFinite(this.minimumDwellSeconds) ? this.minimumDwellSeconds : 45);
+    const dwellMet = this.elapsed >= dwellFloor;
     const onsetHit = Number.isFinite(onset) && onset >= this.onsetThreshold;
     let started = false;
     if (!this.switching && this.mode === "timer-then-onset" && dwellMet && onsetHit) {
