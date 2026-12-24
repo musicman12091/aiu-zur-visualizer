@@ -64,6 +64,8 @@ flat out vec4 v_style;          // style extents: x head radius px, y tail px, z
 flat out float v_band;          // pulse-field band 0..4 (-1 = swarm)
 
 const float LOGO_MIN_RADIUS_PX = 2.6;
+const float SPHERE_DOT_MIN_HEAD_720 = 1.80; // >= 2.70px (>= 2.6px) at 1080p (resScale = 1.5)
+const float SPHERE_DOT_RADIANCE_BOOST = 1.6;
 const float DART_SCALE = 0.55;          // ZUR-GH-013: tighter darts (no furry needles)
 const float CRISP_DOT_MAX_PX = 10.0;
 const float SYNAPSE_SPARK_FRACTION = 0.15;
@@ -356,9 +358,10 @@ void main() {
   float sizePulse = 1.0 + 0.45 * u_reactivityGain * (u_bass * 0.5 + u_onset * 0.5) * cleanGate;
   float worldSize = 0.055 * u_size * u_densityScaleBoost * (0.65 + 0.7 * seed) * (1.0 + 0.45 * bandLevel) * sizePulse;
   float zoomDamp = u_cameraZoom > 1.0 ? 1.0 / pow(u_cameraZoom, 0.35) : 1.0;
+  bool sphereDots = (u_pulseLayout == 1) || (u_pulseLayout < 0 && (u_formationType == 3 || u_formationType == 9));
   float radiusPx = min(worldSize * pxPerUnit * zoomDamp, 14.0 * resScale);
   if (u_formationType == 5) radiusPx = max(radiusPx, LOGO_MIN_RADIUS_PX * resScale);
-  if (u_formationType == 1) radiusPx = max(radiusPx, 2.75 * resScale);
+  if (u_formationType == 1 || sphereDots) radiusPx = max(radiusPx, 2.75 * resScale);
   worldSize = radiusPx / max(pxPerUnit, 1e-4);
   float floorScale = radiusPx < u_minRadiusPx ? u_minRadiusPx / max(radiusPx, 1e-4) : 1.0;
 
@@ -369,7 +372,11 @@ void main() {
   // sustained bass / RMS -> brightness (the structured formations no longer swell with them)
   float beatBoost = u_reactivityMode == 2 ? 1.0 : 1.0 + cleanGate * (0.9 * u_onset + 0.5 * u_bass + 0.35 * u_rms);
   float tint = energy * shimmer * depthCue * u_intensity * emission * beatBoost;
-  if (pulse) tint = (0.45 + 2.6 * bandLevel) * depthCue * u_intensity * emission;
+  if (pulse) {
+    float pulseBase = u_pulseLayout == 1 ? (0.72 + 2.85 * bandLevel) : (0.45 + 2.6 * bandLevel);
+    tint = pulseBase * depthCue * u_intensity * emission;
+  }
+  if (sphereDots) tint *= SPHERE_DOT_RADIANCE_BOOST;
   if (u_formationType == 8) {
     // Doppler beaming: the disk side rotating toward camera-right brightens
     vec3 camRight = vec3(u_viewProj[0][0], u_viewProj[1][0], u_viewProj[2][0]);
@@ -451,6 +458,7 @@ void main() {
     }
     if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5 * resScale);
     if (u_formationType == 1) headR = max(headR, 1.85 * resScale);
+    if (sphereDots) headR = max(headR, SPHERE_DOT_MIN_HEAD_720 * resScale);
     if (u_formationType == 6) {
       headR = v_axon > 0.5
         ? clamp((1.15 + 1.10 * actionPacket) * resScale, 1.10 * resScale, maxDotPx)

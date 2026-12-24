@@ -1,4 +1,4 @@
-const CACHE = "zur-shell-v22";
+const CACHE = "zur-shell-v23";
 const ASSETS = [
   "./",
   "./index.html",

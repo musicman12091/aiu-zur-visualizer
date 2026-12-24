@@ -1151,7 +1151,7 @@ void main() {
     // brightness, tracer speed, streak stretch and ferrofluid spikes instead.
     if (structuredFormation()) kick = 1.0 + STRUCTURED_ONSET_PULSE * clamp(u_onset, 0.0, 1.0) * u_cleanGate;
     vec3 target = (formationTarget(pos, seed, phase, uid) + oscillationOffset(pos, seed, phase)) * kick;
-    float pull = u_formationType == 0 ? 1.5 : (u_formationType == 5 ? 16.0 : (u_formationType == 6 ? 22.0 : (u_formationType == 1 ? 11.0 : 7.0)));
+    float pull = u_formationType == 0 ? 1.5 : (u_formationType == 5 ? 16.0 : (u_formationType == 6 ? 26.0 : (u_formationType == 1 ? 11.0 : 7.0)));
     // ZUR-GH-010 formation confinement lock (Stage 5 formations, u_formation >= 6): tether never below 4.2 and the
     // turbulent curl displacement is capped at 0.18 * formationRadius so the shape cannot dissolve.
     float formationRadius = max(length(target), 1.0);
@@ -1160,7 +1160,7 @@ void main() {
     if (u_formationType == 1 || u_formationType == 2) F *= 0.15;
     if (u_formationType == 5) F *= 0.05; // damp random curl jitter for readable text
     if (u_formationType == 4) F *= 0.25;
-    if (u_formationType == 6) F *= 0.02; // lock O(1) 3D neural network somas and Bezier axons cleanly (no confetti swirl)
+    if (u_formationType == 6) F *= 0.006; // ZUR v7.3: damp orbital flow swirl on Synapse Cortex so 64 hubs + 256 Bezier axons hold steady
     if (u_formationType >= 6) {
       F *= 0.25; // volumetric targets dominate the flow field
       // ZUR-GH-013: structured shapes keep audio-driven turbulence to a third of the cap so loud flows cannot inflate them.
@@ -1181,7 +1181,7 @@ void main() {
       lo = 0.0;                     // no minimum-speed orbiting around the target (murmuration / fish / physarum)
       hi = min(hi, 6.0);
     }
-    float damp = u_formationType == 0 ? 0.0 : (u_formationType == 5 ? 5.5 : (u_formationType == 6 ? 8.5 : (u_formationType == 1 ? 4.2 : 2.6)));
+    float damp = u_formationType == 0 ? 0.0 : (u_formationType == 5 ? 5.5 : (u_formationType == 6 ? 11.5 : (u_formationType == 1 ? 4.2 : 2.6)));
     F += (target - pos) * pull - vel * damp;
     if (u_formationType == 1) F += tiltToWorld(vec3(0.0, 0.0, 1.8 + 3.0 * u_rms + 2.0 * u_bass)) * 0.12;
     // ZUR-GH-007: glyph & neural-connectome agents settle cleanly on their exact 3D targets.
@@ -1206,13 +1206,13 @@ void main() {
     F += kf;
   }
   // ZUR-GH-009: onset velocity impulse (kept even when Oscillation amount == 0); glyph & neural graph stay razor-locked.
-  float onsetKick = u_onset * 2.2 * u_reactivityGain * (u_formationType == 5 ? 0.15 : (u_formationType == 6 ? 0.04 : 1.0));
+  float onsetKick = u_onset * 2.2 * u_reactivityGain * (u_formationType == 5 ? 0.15 : (u_formationType == 6 ? 0.015 : 1.0));
   vec3 kickDir = normalize(radial + (hash3(uid ^ 0x7f4a7c15u) - 0.5) * 0.9 + vec3(1e-4));
   // ZUR-GH-013: structured shapes take onset impulses at 0.35x so a transient pulse stays a micro-pulse (<= ~1.08x).
   float structuredImpulse = structuredFormation() ? 0.35 : 1.0;
   vel += kickDir * onsetKick * dt * 3.0 * structuredImpulse;
   // ZUR-GH-013 true-gate: beats (gate open) add an explosive radial displacement + velocity burst; silence damps motion.
-  float glyphScale = u_formationType == 5 ? 0.1 : (u_formationType == 6 ? 0.05 : 1.0);
+  float glyphScale = u_formationType == 5 ? 0.1 : (u_formationType == 6 ? 0.02 : 1.0);
   if (u_reactivityMode != 2) {
     // Onset-dominated so the burst is transient: a sustained bass bed only breathes the shape (equilibrium offset
     // ~ burst / pull), while each transient throws agents outward before the formation spring snaps them back.

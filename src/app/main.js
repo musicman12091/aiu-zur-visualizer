@@ -285,7 +285,7 @@ function getGpuRenderer() {
 function buildQaJson() {
   return {
     timestamp: new Date().toISOString(),
-    version: "v7.1",
+    version: "v7.3",
     gpuRenderer: getGpuRenderer(),
     dpr: window.devicePixelRatio || 1,
     canvas: { width: canvas.width, height: canvas.height },

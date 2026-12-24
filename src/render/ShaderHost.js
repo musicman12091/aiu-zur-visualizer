@@ -128,7 +128,7 @@ function link(gl, vertexSource, fragmentSource) {
   return program;
 }
 
-function makeTarget(gl, width, height) {
+export function makeTarget(gl, width, height) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -136,15 +136,29 @@ function makeTarget(gl, width, height) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  const depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  let status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE && gl.DEPTH_COMPONENT16) {
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  gl.bindTexture(gl.TEXTURE_2D, null);
   if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.deleteFramebuffer(framebuffer);
+    gl.deleteRenderbuffer(depth);
+    gl.deleteTexture(texture);
     throw new Error(`Trail framebuffer incomplete (${status})`);
   }
-  return { texture, framebuffer };
+  return { texture, depth, framebuffer };
 }
 
 export class ShaderHost {
@@ -219,7 +233,7 @@ export class ShaderHost {
     const gl = this.canvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
-      depth: false,
+      depth: true,
       stencil: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: false,
@@ -356,6 +370,7 @@ void main() {
     if (!gl || !this.targets.length) return;
     for (const target of this.targets) {
       if (target.framebuffer) gl.deleteFramebuffer(target.framebuffer);
+      if (target.depth) gl.deleteRenderbuffer(target.depth);
       if (target.texture) gl.deleteTexture(target.texture);
     }
     this.targets = [];
@@ -374,7 +389,7 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
       gl.viewport(0, 0, this.width, this.height);
       gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }

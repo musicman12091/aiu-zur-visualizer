@@ -570,27 +570,38 @@ export class ParticleSystem3D {
     // Tunnel / ring formations face the camera down the Z axis (sim.vert.glsl adds the 12° tilt), with a gentle sway.
     const downZ = !pulse && (particles.formationType === "neon-tunnel" || particles.formationType === "polygon-rings");
     const neonVortex = !pulse && !extras.megastructure && particles.formationType === "neon-tunnel";
+    const neuralBrain = !pulse && !extras.megastructure && particles.formationType === "neural-brain";
     const waveGrid = pulse && particles.pulseLayout === "wave-grid";
     const cameraMode = visual?.cameraMode || "orbit-3d";
     // ZUR-GH-012: the megastructure raymarch eye follows the camera mode visibly: Orbit 3D circles the core at 0.20 rad/s,
     // Tunnel Fly dollies in and out along a swaying path (u_eye / u_forward in core.frag.glsl are built from this.eye).
+    // ZUR v7.3: Synapse Cortex (neural-brain) damps global 360-deg orbital spin to a gentle +-8 deg 3D parallax cradle.
     const mega = Boolean(extras.megastructure);
     const orbit = cameraMode === "static" ? 0
-      : downZ ? Math.sin(t * 0.09) * 0.14 : t * (mega ? 0.20 : 0.06);
-    let dist = neonVortex ? (7.2 - (frame.bass || 0) * 0.45) : (11.5 - (frame.bass || 0) * 1.2);
+      : downZ ? Math.sin(t * 0.09) * 0.14
+      : neuralBrain ? Math.sin(t * 0.14) * 0.14
+      : t * (mega ? 0.20 : 0.06);
+    let dist = neonVortex ? (7.2 - (frame.bass || 0) * 0.45)
+      : neuralBrain ? (10.9 - (frame.bass || 0) * 0.24)
+      : (11.5 - (frame.bass || 0) * 1.2);
     if (mega && cameraMode === "tunnel-fly") dist = 9.4 + Math.sin(t * 0.55) * 2.2 - (frame.bass || 0) * 0.9;
     this.eye[0] = Math.sin(orbit) * dist;
-    this.eye[1] = waveGrid ? 0 : cameraMode === "static" ? (downZ ? 0 : 2.2)
-      : downZ ? Math.sin(t * 0.07) * 0.32 : 2.2 + Math.sin(t * 0.07) * 1.6;
+    this.eye[1] = waveGrid ? 0 : cameraMode === "static" ? (downZ ? 0 : (neuralBrain ? 1.55 : 2.2))
+      : downZ ? Math.sin(t * 0.07) * 0.32
+      : neuralBrain ? 1.55 + Math.sin(t * 0.11) * 0.26
+      : 2.2 + Math.sin(t * 0.07) * 1.6;
     this.eye[2] = neonVortex
       ? dist + Math.sin(t * 0.35) * 0.18
-      : (cameraMode === "tunnel-fly" && !mega ? 9.5 + Math.sin(t * 0.4) * 0.3 : Math.cos(orbit) * dist);
+      : neuralBrain
+        ? Math.cos(orbit) * dist + Math.sin(t * 0.22) * 0.15
+        : (cameraMode === "tunnel-fly" && !mega ? 9.5 + Math.sin(t * 0.4) * 0.3 : Math.cos(orbit) * dist);
     if (mega && cameraMode === "tunnel-fly") this.eye[0] += Math.sin(t * 0.8) * 1.2;
     const aspect = this.width / this.height;
     perspective(this.proj, ((waveGrid ? 36 : 50) * Math.PI) / 180, aspect, 0.1, 60);
     lookAt(this.view, this.eye, this.origin);
     if (cameraMode === "beat-bank") {
-      const bank = Math.sin(t * 2.0) * 0.07 + (frame.onset || 0) * 0.18;
+      const bankDamp = neuralBrain ? 0.22 : 1.0;
+      const bank = (Math.sin(t * 2.0) * 0.07 + (frame.onset || 0) * 0.18) * bankDamp;
       const c = Math.cos(bank);
       const s = Math.sin(bank);
       for (let column = 0; column < 4; column += 1) {
@@ -739,7 +750,8 @@ export class ParticleSystem3D {
 
     // Pass 2: default framebuffer — kaleidoscope + tone map + sRGB.
     if (particles.kaleidoSpin) {
-      this.kaleidoAngle += dt * (0.12 + 0.6 * (frame.mid || 0) + this.kickVelocity);
+      const spinDamp = neuralBrain ? 0.20 : 1.0;
+      this.kaleidoAngle += dt * (0.12 + 0.6 * (frame.mid || 0) + this.kickVelocity) * spinDamp;
       this.kickVelocity *= Math.exp(-dt * 3.5);
       if (this.kaleidoAngle > Math.PI * 64) this.kaleidoAngle -= Math.PI * 64;
     }

@@ -1262,7 +1262,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22"/);
+  assert.match(sw, /const CACHE = "zur-shell-v23"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1816,7 +1816,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v22"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_9");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 14), ["zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -2653,7 +2653,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v22"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3596,7 +3596,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22"/);
+  assert.match(sw, /const CACHE = "zur-shell-v23"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3663,7 +3663,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v22";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23";/);
 });
 
 
@@ -3764,14 +3764,14 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v22";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v23";/);
 });
 
 
-test("ZUR v6.6 (1) Velocity-PC Low-GPU context { antialias: false, depth: false }, <= 720p Desktop / <= 540p Safe caps, <= 36 raymarch steps", () => {
+test("ZUR v6.6 (1) Velocity-PC Low-GPU context { antialias: false, depth: true }, <= 720p Desktop / <= 540p Safe caps, <= 36 raymarch steps", () => {
   const sh = read("src/render/ShaderHost.js");
   assert.match(sh, /antialias:\s*false/);
-  assert.match(sh, /depth:\s*false/);
+  assert.match(sh, /depth:\s*true/);
   assert.match(sh, /alpha:\s*false/);
   assert.match(sh, /powerPreference:\s*"high-performance"/);
 
@@ -3878,19 +3878,19 @@ test("ZUR v6.6 (3) Crisp 4-scene ShowDirector full arsenal (chaos >= 24, chill >
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22";/);
+  assert.match(sw, /const CACHE = "zur-shell-v23";/);
   assert.match(sw, /VelocityMedia\.js/);
 });
 
 
-test("ZUR v6.7 (1) Flagship waveform-ribbon-tunnel: 96-ring buffer, 128 segments, exact 0===2pi closure, Triangle-Strip only (0 LINE_STRIP), Painter's Algorithm occlusion & True Gate silence", async () => {
+test("ZUR v6.7 (1) Flagship waveform-ribbon-tunnel: 64-ring 3D buffer, 128 segments, exact 0===2pi closure, Triangle-Strip only (0 LINE_STRIP), hardware depth occlusion & True Gate silence", async () => {
   const wt = await import("../src/render/WaveformRibbonTunnel.js");
   const vm = await import("../src/render/VelocityMedia.js");
-  assert.equal(wt.RING_COUNT, 96);
+  assert.equal(wt.RING_COUNT, 64);
   assert.equal(wt.RING_SEGMENTS, 128);
   assert.equal(wt.RIBBON_MIN_THICKNESS, 0.003);
   assert.equal(wt.RIBBON_MAX_THICKNESS, 0.012);
-  assert.equal(wt.SILHOUETTE_HEX, "#030206");
+  assert.equal(wt.SILHOUETTE_HEX, "#020105");
 
   const ringBuf = new wt.RibbonRingBuffer();
   assert.equal(ringBuf.cosTable[wt.RING_SEGMENTS], ringBuf.cosTable[0], "exact 0 === 2pi cos closure");
@@ -3911,13 +3911,14 @@ test("ZUR v6.7 (1) Flagship waveform-ribbon-tunnel: 96-ring buffer, 128 segments
   }
   let maxEnergy = 0;
   for (let r = 0; r < wt.RING_COUNT; r += 1) maxEnergy = Math.max(maxEnergy, ringBuf.energy[r]);
-  assert.equal(maxEnergy, 0, "silence decays all 96 rings cleanly to 0");
+  assert.equal(maxEnergy, 0, "silence decays all 64 rings cleanly to 0");
 
   const src = read("src/render/WaveformRibbonTunnel.js");
   assert.match(src, /gl\.TRIANGLE_STRIP/, "draws with TRIANGLE_STRIP");
   assert.doesNotMatch(src, /gl\.LINE_STRIP/, "NEVER uses GL_LINE_STRIP");
   assert.match(src, /1\.0 - smoothstep\(1\.0 - fw, 1\.0, d\)/, "razor-crisp solid contour core with tight fwidth AA");
-  assert.match(src, /for \(let ageIndex = this\.buffer\.ringCount - 1; ageIndex >= 0; ageIndex -= 1\)/, "Painter's Algorithm back-to-front");
+  assert.match(src, /gl\.enable\(gl\.DEPTH_TEST\)/, "enables hardware gl.DEPTH_TEST");
+  assert.match(src, /gl\.disable\(gl\.DEPTH_TEST\)/, "restores gl.disable(gl.DEPTH_TEST) on exit");
 });
 
 test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 zur_state_v6_5 -> zur_state_v6_9 & sw.js zur-shell-v22", async () => {
@@ -3954,15 +3955,15 @@ test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 z
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22";/);
+  assert.match(sw, /const CACHE = "zur-shell-v23";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
 
-test("ZUR v6.8 (1) Sculpted WaveformRibbonTunnel: high-contrast ridge extrusion (maxRadius/minRadius >= 1.8), balanced pow(t, 1.35) spacing, razor-crisp core & 3D drift", async () => {
+test("ZUR v6.8 (1) Sculpted WaveformRibbonTunnel: high-contrast ridge extrusion (maxRadius/minRadius >= 1.8), pow(t, 1.12) funnel radius spacing, razor-crisp core & oblique 3D camera sway", async () => {
   const wt = await import("../src/render/WaveformRibbonTunnel.js");
   const vm = await import("../src/render/VelocityMedia.js");
-  assert.equal(wt.RING_DEPTH_EXP, 1.35, "balanced perspective depth exponent 1.35");
+  assert.equal(wt.RING_DEPTH_EXP, 1.12, "3D funnel radial exponent 1.12");
   assert.ok(wt.RIBBON_MIN_THICKNESS === 0.003 && wt.RIBBON_MAX_THICKNESS === 0.012, "variable ribbon halfWidth [0.003, 0.012]");
 
   // Synthetic musical frame (kick + mid + high) must produce tall ridges, NOT a smooth bullseye circle
@@ -3983,10 +3984,10 @@ test("ZUR v6.8 (1) Sculpted WaveformRibbonTunnel: high-contrast ridge extrusion 
   assert.equal(ringBuf.radii[base], ringBuf.radii[base + ringBuf.segments], "seamless 0 === 2pi closure preserved");
 
   const src = read("src/render/WaveformRibbonTunnel.js");
-  assert.match(src, /RING_SMOOTH_PASSES = 3/, "3-pass circular smoothing");
+  assert.match(src, /RING_SMOOTH_RADIUS = 2/, "tight radius-2 circular smoothing");
   assert.match(src, /1\.0 - smoothstep\(1\.0 - fw, 1\.0, d\)/, "razor-crisp contour core");
-  assert.match(src, /Math\.sin\(time \* 0\.48 \+ tc \* 1\.60\) \* u \* 0\.065/, "gentle 3D tunnel X sway");
-  assert.match(src, /Math\.cos\(time \* 0\.36 \+ tc \* 1\.30\) \* u \* 0\.050/, "gentle 3D tunnel Y sway");
+  assert.match(src, /Math\.sin\(time \* 0\.32\)/, "oblique 3D camera pitch sway");
+  assert.match(src, /Math\.cos\(time \* 0\.24\)/, "oblique 3D camera yaw sway");
   assert.doesNotMatch(stripComments(src), /LINE_STRIP/, "zero GL_LINE_STRIP");
 });
 
@@ -4004,7 +4005,7 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22";/);
+  assert.match(sw, /const CACHE = "zur-shell-v23";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4024,17 +4025,17 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
 });
 
 
-test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 96 rings, 128 segments, minRadius >= 0.16, contrast >= 2.2, smoothness <= 0.08, core max(R,G,B) >= 0.90, True Silence Gate & zur-shell-v22", async () => {
+test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 kernel, contrast >= 2.2, sculptural wave fingers, core max(R,G,B) >= 0.90, True Silence Gate & zur-shell-v23", async () => {
   const wt = await import("../src/render/WaveformRibbonTunnel.js");
   const vm = await import("../src/render/VelocityMedia.js");
 
-  assert.equal(wt.RING_COUNT, 96, "96 circular-buffer rings");
+  assert.equal(wt.RING_COUNT, 64, "64 well-spaced 3D circular-buffer rings");
   assert.equal(wt.RING_SEGMENTS, 128, "128 angular segments");
-  assert.equal(wt.RING_MIN_RADIUS, 0.16, "strict rMin = 0.16 NDC portal void floor");
-  assert.equal(wt.RING_SMOOTH_PASSES, 3, "3-pass circular wrap-around smoothing");
-  assert.equal(wt.RING_SMOOTH_RADIUS, 5, "radius 5 bins smoothing kernel");
-  assert.equal(wt.RING_DEPTH_EXP, 1.35, "balanced perspective depth exponent 1.35");
-  assert.equal(wt.SILHOUETTE_HEX, "#030206", "opaque #030206 inner occlusion skirt");
+  assert.equal(wt.RING_MIN_RADIUS, 0.16, "rMin = 0.16 displacement base");
+  assert.equal(wt.RING_SMOOTH_PASSES, 2, "2-pass circular wrap-around smoothing");
+  assert.equal(wt.RING_SMOOTH_RADIUS, 2, "tight radius-2 smoothing kernel");
+  assert.equal(wt.RING_DEPTH_EXP, 1.12, "3D funnel radial exponent 1.12");
+  assert.equal(wt.SILHOUETTE_HEX, "#020105", "deep obsidian #020105 3D canyon surface");
 
   // Deterministic math checks across synthetic musical frames
   const packer = new vm.AudioTexturePacker();
@@ -4056,9 +4057,9 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 96 rings, 128 segments, minRadius
     const contrast = maxR / Math.max(minR, 1e-6);
     const smoothness = (sumDiff / ringBuf.segments) / Math.max(maxR - minR, 1e-6);
 
-    assert.ok(minR >= 0.16, `phase ${phase}: minRadius ${minR.toFixed(4)} >= 0.16 (clean black portal)`);
-    assert.ok(contrast >= 2.2, `phase ${phase}: maxRadius/minRadius ${contrast.toFixed(3)} >= 2.2 (towering organic peaks)`);
-    assert.ok(smoothness <= 0.08, `phase ${phase}: smoothness ${smoothness.toFixed(4)} <= 0.08 (no jagged teeth)`);
+    assert.ok(minR >= 0.16, `phase ${phase}: minRadius ${minR.toFixed(4)} >= 0.16`);
+    assert.ok(contrast >= 3.0, `phase ${phase}: maxRadius/minRadius ${contrast.toFixed(3)} >= 3.0 (4.5x boosted sculptural wave fingers)`);
+    assert.ok(smoothness <= 0.16, `phase ${phase}: smoothness ${smoothness.toFixed(4)} <= 0.16 (clean 4-7 sculptural fingers, no Nyquist teeth)`);
     assert.equal(ringBuf.radii[base], ringBuf.radii[base + ringBuf.segments], "exact 0 === 2pi seam closure");
   }
 
@@ -4069,14 +4070,14 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 96 rings, 128 segments, minRadius
     assert.ok(maxRgb >= 0.90, `inner ring t=${t} max(R,G,B)=${maxRgb.toFixed(3)} >= 0.90`);
   }
 
-  // True Silence Gate: 0 audio decays all 96 rings cleanly to 0 energy
+  // True Silence Gate: 0 audio decays all 64 rings cleanly to 0 energy
   const silData = packer.fillSilence();
   for (let i = 0; i < 36; i += 1) {
     ringBuf.pushFrame(silData, { bass: 0, mid: 0, onset: 0, emission: 0, cleanGate: 0 });
   }
   let maxSilenceEnergy = 0;
   for (let r = 0; r < wt.RING_COUNT; r += 1) maxSilenceEnergy = Math.max(maxSilenceEnergy, ringBuf.energy[r]);
-  assert.equal(maxSilenceEnergy, 0, "True Silence Gate decays all 96 rings to 0 energy");
+  assert.equal(maxSilenceEnergy, 0, "True Silence Gate decays all 64 rings to 0 energy");
 
   const src = read("src/render/WaveformRibbonTunnel.js");
   assert.doesNotMatch(stripComments(src), /LINE_STRIP/, "zero GL_LINE_STRIP");
@@ -4085,7 +4086,7 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 96 rings, 128 segments, minRadius
 
   // PWA cache bump zur-shell-v22 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22";/);
+  assert.match(sw, /const CACHE = "zur-shell-v23";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
 
@@ -4263,7 +4264,7 @@ test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out
   assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22";/);
+  assert.match(sw, /const CACHE = "zur-shell-v23";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
   assert.doesNotMatch(sw, /"\/assets\//);
 });
@@ -4315,7 +4316,7 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
 
   // Zero-404 Service Worker precache check on zur-shell-v22
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v22";/);
+  assert.match(sw, /const CACHE = "zur-shell-v23";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
   assert.doesNotMatch(sw, /"\/assets\//, "zero leading-slash /assets/ paths");
   const assetsMatch = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
@@ -4442,32 +4443,22 @@ test("ZUR v7.1 (2) ShowDirector 45s / 60s / 90s WMP / MilkDrop pacing (>= 45s ha
   }
 });
 
-test("ZUR v7.1 (3) 96-ring 3D Topographic Cliff Wall (u=0.35*t+0.65*pow(t,1.35), r>=0.16 black portal, >=78% crisp solid core, +Y ridge occlusion, Aloboi Electric + AIU Kintsugi, True Silence Gate maxRGB===0) & RGBA8/bloom-bypass fast path", async () => {
+test("ZUR v7.1 (3) 64-ring Oblique 3D Topographic Cliff Wall (z=mix(3.4,0.72,pow(t,0.88)), R=mix(0.34,1.95,pow(t,1.12)), >=78% crisp solid core, Aloboi Electric + AIU Kintsugi, True Silence Gate maxRGB===0) & RGBA8/bloom-bypass fast path", async () => {
   const wt = await import("../src/render/WaveformRibbonTunnel.js");
-  const vm = await import("../src/render/VelocityMedia.js");
   const sh = await import("../src/render/ShaderHost.js");
 
-  // 1. 96-ring balanced perspective spacing from rMin = 0.16 out to rMax = 1.34
-  assert.equal(wt.RING_COUNT, 96);
-  assert.equal(wt.RING_MIN_RADIUS, 0.16);
-  assert.equal(wt.RING_MAX_RADIUS, 1.34);
+  // 1. 64-ring 3D funnel depth & base radius spacing
+  assert.equal(wt.RING_COUNT, 64);
+  assert.equal(wt.FUNNEL_Z_THROAT, 3.4);
+  assert.equal(wt.FUNNEL_Z_RIM, 0.72);
+  assert.equal(wt.FUNNEL_R_THROAT, 0.34);
+  assert.equal(wt.FUNNEL_R_RIM, 1.95);
   for (const t of [0, 0.1, 0.25, 0.5, 0.75, 1.0]) {
-    const expectedU = 0.35 * t + 0.65 * Math.pow(t, 1.35);
-    assert.ok(Math.abs(wt.perspectiveDepthU(t) - expectedU) < 1e-12, `u(${t}) exact`);
-    const expectedR = 0.16 + expectedU * (1.34 - 0.16);
-    assert.ok(Math.abs(wt.baseRadiusForAge(t) - expectedR) < 1e-12, `baseRadius(${t}) exact`);
+    const expectedZ = 3.4 + (0.72 - 3.4) * Math.pow(t, 0.88);
+    const expectedR = 0.34 + (1.95 - 0.34) * Math.pow(t, 1.12);
+    assert.ok(Math.abs(wt.funnelDepthZ(t) - expectedZ) < 1e-12, `z(${t}) exact`);
+    assert.ok(Math.abs(wt.baseRadiusForAge(t) - expectedR) < 1e-12, `R(${t}) exact`);
   }
-  let minRingStepPx1080 = Infinity;
-  let maxRingStepPx1080 = 0;
-  for (let ageIdx = 0; ageIdx < wt.RING_COUNT - 1; ageIdx += 1) {
-    const r0 = wt.baseRadiusForAge(ageIdx / (wt.RING_COUNT - 1));
-    const r1 = wt.baseRadiusForAge((ageIdx + 1) / (wt.RING_COUNT - 1));
-    const stepPx = (r1 - r0) * 540; // 1.0 NDC = 540 px at 1080p
-    minRingStepPx1080 = Math.min(minRingStepPx1080, stepPx);
-    maxRingStepPx1080 = Math.max(maxRingStepPx1080, stepPx);
-  }
-  assert.ok(minRingStepPx1080 >= 2.8, `inner rings never crush onto 1px (min step ${minRingStepPx1080.toFixed(2)}px @ 1080p)`);
-  assert.ok(maxRingStepPx1080 <= 9.5, `outer rings never leave wide empty gaps (max step ${maxRingStepPx1080.toFixed(2)}px @ 1080p)`);
 
   // 2. Razor-crisp solid core (>= 78% of strip width at full 1.0 opacity, <= 1px fwidth tight AA edge, zero soft v7.0 blur)
   assert.ok(wt.CREST_SOLID_CORE_MIN >= 0.78, `solid core ${wt.CREST_SOLID_CORE_MIN} >= 0.78`);
@@ -4479,33 +4470,11 @@ test("ZUR v7.1 (3) 96-ring 3D Topographic Cliff Wall (u=0.35*t+0.65*pow(t,1.35),
   }
   const wtSrc = stripComments(read("src/render/WaveformRibbonTunnel.js"));
   assert.doesNotMatch(wtSrc, /crestBand|exp\(-d \* 3\.0\)|pow\(max\(0\.0, 1\.0 - d\)/, "v7.0 wide soft edge blur completely removed");
-  assert.match(wtSrc, /if \(dot\(v_localPos, v_localPos\) < 0\.0256\) discard;/, "shader keeps r < 0.16 center portal pure unobstructed black");
 
-  // 3. Vertical 3D ridge elevation (+Y lift proportional to disp * (1 - 0.35 * t)), occlusion & r >= 0.16 clean portal
+  // 3. Vertical +Y 3D mountain cliff elevation proportional to displacement
   assert.equal(wt.ridgeElevationForAge(0, 0.2), 0, "zero displacement -> zero +Y lift");
-  const liftNear = wt.ridgeElevationForAge(0.30, 0.0);
-  const liftFar = wt.ridgeElevationForAge(0.30, 1.0);
-  assert.ok(Math.abs(liftFar / liftNear - 0.65) < 1e-12, "+Y lift scales by (1.0 - 0.35 * t)");
-  assert.ok(Math.abs(wt.ridgeElevationForAge(0.30, 0.4) / wt.ridgeElevationForAge(0.15, 0.4) - 2.0) < 1e-12, "+Y lift proportional to smoothed displacement");
-
-  const packer = new vm.AudioTexturePacker();
-  const ringBuf = new wt.RibbonRingBuffer();
-  // Push an older quiet valley ring followed by a newer high-energy peak ring and verify 3D cliff occlusion + portal floor
-  packer.packSyntheticBeat({ active: true, phase: 0.8, bass: 0.15, mid: 0.10, high: 0.05 });
-  const valleySlot = ringBuf.pushFrame(packer.data, { bass: 0.15, mid: 0.10, onset: 0.05, emission: 1, cleanGate: 1, phase: 0.8 });
-  packer.packSyntheticBeat({ active: true, phase: 0.8, bass: 0.95, mid: 0.85, high: 0.70 });
-  const crestSlot = ringBuf.pushFrame(packer.data, { bass: 0.95, mid: 0.85, onset: 0.90, emission: 1, cleanGate: 1, phase: 0.8 });
-
-  const olderProj = wt.projectTunnelRing(ringBuf, valleySlot, 6 / 95, { time: 1.5, cameraMode: "tunnel-fly" });
-  const newerProj = wt.projectTunnelRing(ringBuf, crestSlot, 2 / 95, { time: 1.5, cameraMode: "tunnel-fly" });
-  let occludedSegments = 0;
-  for (let i = 0; i < wt.RING_SEGMENTS; i += 1) {
-    const rNew = Math.hypot(newerProj.outX[i], newerProj.outY[i]);
-    const rOld = Math.hypot(olderProj.outX[i], olderProj.outY[i]);
-    assert.ok(rNew >= 0.16 - 1e-6 && rOld >= 0.16 - 1e-6, `projected ring radius >= 0.16 portal floor`);
-    if (rNew > rOld) occludedSegments += 1;
-  }
-  assert.ok(occludedSegments >= 12, `foreground 3D ridge crests physically occlude behind-crest valleys (${occludedSegments} segments)`);
+  assert.ok(Math.abs(wt.ridgeElevationForAge(0.60, 0.5) / wt.ridgeElevationForAge(0.30, 0.5) - 2.0) < 1e-12, "+Y lift proportional to displacement");
+  assert.ok(wt.ridgeElevationForAge(0.80, 0.5, 0) >= 0.55, "strong beats lift +Y cliffs >= 0.55..0.85 world units");
 
   // 4. Palette switching: Aloboi Electric (#FFFFFF -> #E62EFF/#7B2BFF -> #00E5FF) & AIU Kintsugi (#FFF3D1 -> #D4AF37 -> #E1061D)
   const elecCore = wt.sampleTunnelColor(0.0, 0.9, "aloboi-electric");
@@ -4522,12 +4491,12 @@ test("ZUR v7.1 (3) 96-ring 3D Topographic Cliff Wall (u=0.35*t+0.65*pow(t,1.35),
   assert.ok(kintMid[0] > 0.75 && kintMid[1] > 0.50 && kintMid[2] < 0.35, "AIU Kintsugi #D4AF37 24k gold mid wall");
   assert.ok(kintOut[0] > 0.60 && kintOut[1] < 0.10 && kintOut[2] < 0.15, "AIU Kintsugi #E1061D blood crimson outer contours");
 
-  // 5. Strict True Silence Gate (maxRGB === 0 on silence for both skirt slope shading and ring energy)
+  // 5. Strict True Silence Gate (maxRGB === 0 on silence for #020105 canyon wall slope shading)
   const activeSkirt = wt.sampleSkirtColor({ across: 1, peak: 0.9, age: 0.1, energy: 1.0, emission: 1.0 });
-  assert.ok(activeSkirt[2] > 0.02353, "active cliff skirt adds subtle dark-indigo slope shading");
+  assert.ok(activeSkirt[2] > 0.019608 && Math.max(...activeSkirt) <= 0.10, "active #020105 canyon wall adds <= 0.10 slope shading");
   const silentSkirt1 = wt.sampleSkirtColor({ across: 1, peak: 0.9, age: 0.1, energy: 0.0, emission: 1.0 });
   const silentSkirt2 = wt.sampleSkirtColor({ across: 1, peak: 0.9, age: 0.1, energy: 1.0, emission: 0.0 });
-  assert.equal(Math.max(...silentSkirt1, ...silentSkirt2), 0, "True Silence Gate maxRGB === 0 on skirt");
+  assert.equal(Math.max(...silentSkirt1, ...silentSkirt2), 0, "True Silence Gate maxRGB === 0 on canyon surface");
 
   // 6. FirePro V3900 DDR3 bandwidth fast path: RGBA8 offscreen FBOs (no RGBA16F) + bloom bypass when bloom <= 0.001
   assert.equal(sh.shouldBypassBloomPass(0), true);
@@ -4610,11 +4579,279 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
     assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
   }
   assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
-  assert.match(swSrc, /const CACHE = "zur-shell-v22";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v23";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
   assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
   assert.match(mainSrc, /reg\.unregister\(\)/, "unregisters SW on localhost/127.0.0.1");
+});
+
+test("ZUR v7.3 (1) Oblique ~36-degree 3D Topographic Cliff Tunnel, FBO DEPTH_COMPONENT24 attachment + gl.DEPTH_TEST cleanup, True Silence Gate maxRGB===0, 1.6x Dot-Sphere Polish & Synapse Cortex Swirl Damping", async () => {
+  const wt = await import("../src/render/WaveformRibbonTunnel.js");
+  const vm = await import("../src/render/VelocityMedia.js");
+  const sh = await import("../src/render/ShaderHost.js");
+  const rh = await import("../src/render/RenderHost.js");
+  const pm = await import("../src/render/particleMath.js");
+
+  // 1. FBO Depth Attachment & WebGL2 depth: true context contract
+  const shSrc = stripComments(read("src/render/ShaderHost.js"));
+  assert.match(shSrc, /depth:\s*true/, "WebGL2 context preserves depth: true");
+  assert.match(shSrc, /gl\.DEPTH_COMPONENT24/, "ShaderHost makeTarget allocates DEPTH_COMPONENT24");
+  assert.match(shSrc, /gl\.DEPTH_ATTACHMENT/, "ShaderHost makeTarget attaches DEPTH_ATTACHMENT");
+
+  const depthOps = [];
+  const mockFboGl = {
+    TEXTURE_2D: 0x0DE1,
+    TEXTURE_MIN_FILTER: 0x2801,
+    TEXTURE_MAG_FILTER: 0x2800,
+    TEXTURE_WRAP_S: 0x2802,
+    TEXTURE_WRAP_T: 0x2803,
+    LINEAR: 0x2601,
+    CLAMP_TO_EDGE: 0x812F,
+    RGBA8: 0x8058,
+    RGBA: 0x1908,
+    UNSIGNED_BYTE: 0x1401,
+    RENDERBUFFER: 0x8D41,
+    DEPTH_COMPONENT24: 0x81A6,
+    DEPTH_COMPONENT16: 0x81A5,
+    FRAMEBUFFER: 0x8D40,
+    COLOR_ATTACHMENT0: 0x8CE0,
+    DEPTH_ATTACHMENT: 0x8D00,
+    FRAMEBUFFER_COMPLETE: 0x8CD5,
+    createTexture: () => ({ kind: "tex" }),
+    bindTexture: () => {},
+    texParameteri: () => {},
+    texImage2D: () => {},
+    createRenderbuffer: () => ({ kind: "rbo" }),
+    bindRenderbuffer: () => {},
+    renderbufferStorage: (_t, fmt, w, h) => depthOps.push({ op: "storage", fmt, w, h }),
+    createFramebuffer: () => ({ kind: "fbo" }),
+    bindFramebuffer: () => {},
+    framebufferTexture2D: () => {},
+    framebufferRenderbuffer: (_t, att) => depthOps.push({ op: "attach", att }),
+    checkFramebufferStatus: () => 0x8CD5,
+    deleteFramebuffer: () => {},
+    deleteRenderbuffer: () => {},
+    deleteTexture: () => {},
+  };
+  const target = sh.makeTarget(mockFboGl, 1920, 1080);
+  assert.ok(target.depth && target.framebuffer && target.texture, "ShaderHost.makeTarget returns depth renderbuffer");
+  assert.ok(depthOps.some((e) => e.op === "storage" && e.fmt === 0x81A6 && e.w === 1920 && e.h === 1080), "DEPTH_COMPONENT24 allocated at 1920x1080");
+  assert.ok(depthOps.some((e) => e.op === "attach" && e.att === 0x8D00), "attached to gl.DEPTH_ATTACHMENT");
+
+  const customTarget = { framebuffer: { kind: "fbo2" } };
+  rh.ensureTargetDepthAttachment(mockFboGl, customTarget, 1280, 720);
+  assert.equal(customTarget.depthW, 1280);
+  assert.equal(customTarget.depthH, 720);
+
+  // 2. Oblique ~36-degree 3D Funnel Geometry, 64 Rings, Radius-2 Kernel, 4.5x Wave Extrusion & Multi-Ring Occlusion
+  assert.equal(wt.RING_COUNT, 64);
+  assert.equal(wt.RING_SEGMENTS, 128);
+  assert.equal(wt.CANYON_STRIP_COUNT, 63, "63 canyon strips leaving t = 0 throat uncapped");
+  assert.equal(wt.RING_SMOOTH_RADIUS, 2);
+  assert.equal(wt.WAVE_EXTRUSION_BOOST, 4.5);
+  assert.equal(wt.WAVE_POWER_EXP, 1.25);
+  assert.equal(wt.CAMERA_FOV_DEG, 58);
+  assert.equal(wt.CAMERA_BASE_PITCH, 0.63);
+  assert.equal(wt.RIBBON_VIEW_Z_BIAS, -0.006);
+
+  const cam0 = wt.computeTunnelCamera(0, { cameraMode: "tunnel-fly" });
+  assert.ok(Math.abs(cam0.pitch - 0.63) < 1e-9, "base oblique camera pitch = 0.63 rad (~36.1 deg)");
+  assert.ok(Math.abs(cam0.yaw - 0.22) < 1e-9, "yaw(0) = 0.22 * cos(0)");
+  const camT = wt.computeTunnelCamera(2.1, { cameraMode: "tunnel-fly" });
+  assert.ok(Math.abs(camT.pitch - (0.63 + 0.08 * Math.sin(2.1 * 0.32))) < 1e-9, "pitch = 0.63 + 0.08 * sin(uTime * 0.32)");
+  assert.ok(Math.abs(camT.yaw - 0.22 * Math.cos(2.1 * 0.24)) < 1e-9, "yaw = 0.22 * cos(uTime * 0.24)");
+
+  // Verify oblique foreshortening (flat ring is a 3D perspective ellipse, NOT a 1:1 top-down circle)
+  const ringBuf = new wt.RibbonRingBuffer();
+  const flatThroat = wt.projectTunnelRing(ringBuf, 0, 0.0, { time: 0, aspect: 1.0, cameraMode: "static" });
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < wt.RING_SEGMENTS; i += 1) {
+    minX = Math.min(minX, flatThroat.outX[i]);
+    maxX = Math.max(maxX, flatThroat.outX[i]);
+    minY = Math.min(minY, flatThroat.outY[i]);
+    maxY = Math.max(maxY, flatThroat.outY[i]);
+  }
+  const ellipseRatio = (maxY - minY) / Math.max(maxX - minX, 1e-6);
+  assert.ok(ellipseRatio < 0.90 && ellipseRatio > 0.55, `~36-deg pitch foreshortens circular ring into 3D ellipse (ratio=${ellipseRatio.toFixed(3)})`);
+
+  // Verify foreground 3D wave cliffs physically rise above and depth-occlude >= 10 background rings
+  const packer = new vm.AudioTexturePacker();
+  packer.packSyntheticBeat({ active: false, phase: 0.5, bass: 0, mid: 0, high: 0 });
+  for (let k = 0; k < 63; k += 1) {
+    packer.packSyntheticBeat({ active: true, phase: 0.5, bass: 0.08, mid: 0.05, high: 0.02 });
+    ringBuf.pushFrame(packer.data, { bass: 0.08, mid: 0.05, onset: 0.02, emission: 1, cleanGate: 1, phase: 0.5 });
+  }
+  packer.packSyntheticBeat({ active: true, phase: 1.1, bass: 0.96, mid: 0.86, high: 0.72 });
+  const peakSlot = ringBuf.pushFrame(packer.data, { bass: 0.96, mid: 0.86, onset: 0.92, emission: 1, cleanGate: 1, phase: 1.1 });
+
+  // Count distinct sculptural wave finger peaks around the 128-segment ring
+  let fingerCount = 0;
+  const pBase = peakSlot * ringBuf.stride;
+  let maxDisp = 0;
+  for (let i = 0; i < wt.RING_SEGMENTS; i += 1) {
+    const prev = ringBuf.displacements[pBase + ((i + wt.RING_SEGMENTS - 1) % wt.RING_SEGMENTS)];
+    const curr = ringBuf.displacements[pBase + i];
+    const next = ringBuf.displacements[pBase + ((i + 1) % wt.RING_SEGMENTS)];
+    if (curr > maxDisp) maxDisp = curr;
+    if (curr > 0.25 && curr >= prev && curr > next) fingerCount += 1;
+  }
+  assert.ok(maxDisp >= 0.55 && maxDisp <= 0.85 + 1e-6, `strong beat +Y cliff displacement ${maxDisp.toFixed(3)} in [0.55, 0.85]`);
+  assert.ok(fingerCount >= 4 && fingerCount <= 8, `radius-2 kernel preserves ${fingerCount} sculptural wave fingers`);
+
+  // Project foreground cliff ring at k = 36 (t = 36/63) and count how many quiet background rings k < 36 it occludes across the lower foreground cliff wall
+  const fgRingIdx = 36;
+  const fgProj = wt.projectTunnelRing(ringBuf, peakSlot, fgRingIdx / 63, { time: 0, cameraMode: "static" });
+  let bestSeg = 96;
+  let bestLift = -Infinity;
+  for (let i = 82; i <= 110; i += 1) {
+    if (fgProj.outPeak[i] > bestLift) {
+      bestLift = fgProj.outPeak[i];
+      bestSeg = i;
+    }
+  }
+  const valleySlot = ringBuf.slotForAgeIndex(10);
+  const fgBaseProj = wt.projectTunnelRing(ringBuf, valleySlot, fgRingIdx / 63, { time: 0, cameraMode: "static" });
+  let occludedBgRings = 0;
+  for (let bgK = 0; bgK < fgRingIdx; bgK += 1) {
+    const bgProj = wt.projectTunnelRing(ringBuf, valleySlot, bgK / 63, { time: 0, cameraMode: "static" });
+    const bgY = bgProj.outY[bestSeg];
+    if (bgY >= fgBaseProj.outY[bestSeg] && bgY <= fgProj.outY[bestSeg] && fgProj.outNdcZ[bestSeg] < bgProj.outNdcZ[bestSeg]) {
+      occludedBgRings += 1;
+    }
+  }
+  assert.ok(occludedBgRings >= 10, `foreground 3D wave cliff physically occludes ${occludedBgRings} (>= 10) background rings via hardware depth`);
+
+  // 3. Mock WebGL2 state machine verification: DEPTH_TEST (LEQUAL) enabled, DEPTH_BUFFER_BIT cleared, and STRICT cleanup on exit
+  const glState = {
+    depthTest: false,
+    polygonOffsetFill: false,
+    blend: false,
+    depthMask: true,
+    depthFunc: 0,
+    clearedMask: 0,
+    depthWasEnabledDuringDraw: false,
+    drawCalls: 0,
+  };
+  const mockRenderGl = {
+    VERTEX_SHADER: 0x8B31,
+    FRAGMENT_SHADER: 0x8B30,
+    COMPILE_STATUS: 0x8B81,
+    LINK_STATUS: 0x8B82,
+    ARRAY_BUFFER: 0x8892,
+    DYNAMIC_DRAW: 0x88E8,
+    FLOAT: 0x1406,
+    FRAMEBUFFER: 0x8D40,
+    DEPTH_TEST: 0x0B71,
+    CULL_FACE: 0x0B44,
+    BLEND: 0x0BE2,
+    POLYGON_OFFSET_FILL: 0x8037,
+    LEQUAL: 0x0203,
+    COLOR_BUFFER_BIT: 0x4000,
+    DEPTH_BUFFER_BIT: 0x0100,
+    SRC_ALPHA: 0x0302,
+    ONE_MINUS_SRC_ALPHA: 0x0303,
+    TRIANGLE_STRIP: 0x0005,
+    TEXTURE0: 0x84C0,
+    TEXTURE_2D: 0x0DE1,
+    createShader: () => ({}),
+    shaderSource: () => {},
+    compileShader: () => {},
+    getShaderParameter: () => true,
+    deleteShader: () => {},
+    createProgram: () => ({}),
+    attachShader: () => {},
+    linkProgram: () => {},
+    getProgramParameter: () => true,
+    deleteProgram: () => {},
+    getUniformLocation: (_p, name) => ({ name }),
+    createVertexArray: () => ({}),
+    bindVertexArray: () => {},
+    deleteVertexArray: () => {},
+    createBuffer: () => ({}),
+    bindBuffer: () => {},
+    bufferData: () => {},
+    bufferSubData: () => {},
+    deleteBuffer: () => {},
+    enableVertexAttribArray: () => {},
+    vertexAttribPointer: () => {},
+    bindFramebuffer: () => {},
+    viewport: () => {},
+    clearColor: () => {},
+    clear: (mask) => { glState.clearedMask = mask; },
+    enable: (cap) => {
+      if (cap === 0x0B71) glState.depthTest = true;
+      if (cap === 0x8037) glState.polygonOffsetFill = true;
+      if (cap === 0x0BE2) glState.blend = true;
+    },
+    disable: (cap) => {
+      if (cap === 0x0B71) glState.depthTest = false;
+      if (cap === 0x8037) glState.polygonOffsetFill = false;
+      if (cap === 0x0BE2) glState.blend = false;
+    },
+    depthFunc: (fn) => { glState.depthFunc = fn; },
+    depthMask: (flag) => { glState.depthMask = flag; },
+    polygonOffset: () => {},
+    blendFunc: () => {},
+    useProgram: () => {},
+    uniform1f: () => {},
+    uniform1i: () => {},
+    activeTexture: () => {},
+    bindTexture: () => {},
+    drawArrays: () => {
+      glState.drawCalls += 1;
+      if (glState.depthTest) glState.depthWasEnabledDuringDraw = true;
+    },
+  };
+  const tunnel = new wt.WaveformRibbonTunnel(mockRenderGl);
+  tunnel.render({
+    audioData: packer.data,
+    audioTexture: {},
+    frame: { delta: 0.016, bass: 0.9, mid: 0.75, onset: 0.8 },
+    width: 1920,
+    height: 1080,
+    emission: 1,
+    cleanGate: 1,
+  });
+  assert.equal(glState.depthFunc, 0x0203, "WaveformRibbonTunnel uses gl.LEQUAL");
+  assert.equal((glState.clearedMask & 0x0100) !== 0, true, "WaveformRibbonTunnel clears gl.DEPTH_BUFFER_BIT");
+  assert.equal(glState.depthWasEnabledDuringDraw, true, "hardware DEPTH_TEST active during Pass 1 & Pass 2 draws");
+  assert.ok(glState.drawCalls >= 2, "executed Pass 1 canyon + Pass 2 crest ribbon draws");
+  assert.equal(glState.depthTest, false, "MANDATORY CLEANUP: gl.DEPTH_TEST disabled on active exit");
+  assert.equal(glState.polygonOffsetFill, false, "MANDATORY CLEANUP: POLYGON_OFFSET_FILL disabled on active exit");
+  assert.equal(glState.blend, false, "MANDATORY CLEANUP: BLEND disabled on active exit");
+  assert.equal(glState.depthMask, true, "MANDATORY CLEANUP: depthMask(true) restored on active exit");
+
+  // Silent early-exit frame must ALSO leave DEPTH_TEST & POLYGON_OFFSET_FILL disabled
+  tunnel.render({
+    audioData: packer.fillSilence(),
+    audioTexture: {},
+    frame: { delta: 0.016, bass: 0, mid: 0, onset: 0 },
+    width: 1920,
+    height: 1080,
+    emission: 0,
+    cleanGate: 0,
+  });
+  assert.equal(glState.depthTest, false, "MANDATORY CLEANUP: gl.DEPTH_TEST disabled on silence early exit");
+  assert.equal(glState.polygonOffsetFill, false, "MANDATORY CLEANUP: POLYGON_OFFSET_FILL disabled on silence early exit");
+  assert.equal(glState.depthMask, true, "MANDATORY CLEANUP: depthMask(true) restored on silence early exit");
+
+  // 4. Faint blue spherical dot formations 1.6x electric cyan-white lift (>= 2.6px @ 1080p), True Silence Gate & Synapse Cortex swirl damping
+  assert.equal(pm.SPHERE_DOT_RADIANCE_BOOST, 1.6);
+  assert.ok(pm.sphereDotMinHeadPx(1080) >= 2.6, `1080p sphere dot head radius ${pm.sphereDotMinHeadPx(1080)}px >= 2.6px`);
+  const faintBlue = [0.08, 0.12, 0.45];
+  const boostedSphere = pm.boostSphereDotColor(faintBlue, { emission: 1, colorPalette: 0 });
+  assert.ok(boostedSphere[1] > 0.70 && boostedSphere[2] >= 0.92, "faint dark-blue sphere dots lifted toward electric cyan-white");
+  assert.deepEqual(pm.boostSphereDotColor(faintBlue, { emission: 0, colorPalette: 0 }), [0, 0, 0], "True Silence Gate maxRGB === 0 on sphere dots");
+
+  const psSrc = stripComments(read("src/render/ParticleSystem3D.js"));
+  const simSrc = stripComments(read("src/shaders/sim.vert.glsl"));
+  const rVertSrc = stripComments(read("src/shaders/render.vert.glsl"));
+  const rFragSrc = stripComments(read("src/shaders/render.frag.glsl"));
+  assert.match(psSrc, /neuralBrain \? Math\.sin\(t \* 0\.14\) \* 0\.14/, "Synapse Cortex damps global 360-deg camera spin");
+  assert.match(simSrc, /if \(u_formationType == 6\) F \*= 0\.006;/, "Synapse Cortex damps global orbital flow swirl");
+  assert.match(rVertSrc, /bool sphereDots = \(u_pulseLayout == 1\) \|\| \(u_pulseLayout < 0 && \(u_formationType == 3 \|\| u_formationType == 9\)\);/);
+  assert.match(rFragSrc, /SPHERE_DOT_CORE_BOOST = 1\.6/);
 });
 
 

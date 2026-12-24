@@ -1187,3 +1187,35 @@ export function liftDarkNavy([r, g, b]) {
     b,
   ];
 }
+
+// ---- ZUR v7.3 Spherical Dot Radiance Lift & Synapse Cortex Swirl Damping JS mirrors ----
+
+export const SPHERE_DOT_RADIANCE_BOOST = 1.6;
+export const SPHERE_DOT_MIN_HEAD_720 = 1.80;
+
+export function sphereDotMinHeadPx(renderHeight = 1080) {
+  const resScale = Math.min(2.25, Math.max(1.0, renderHeight / 720));
+  return SPHERE_DOT_MIN_HEAD_720 * resScale;
+}
+
+export function boostSphereDotColor([r, g, b], { emission = 1, colorPalette = 0 } = {}) {
+  if (!(emission > 0)) return [0, 0, 0];
+  let br = r;
+  let bg = g;
+  let bb = b;
+  if (colorPalette !== 3 && Math.max(br, bg, bb) > 1e-4) {
+    const blueDom = Math.min(1, Math.max(0, ((bb - Math.max(br, bg) * 0.65) / Math.max(bb, 1e-4)) * 1.45));
+    const w = blueDom * 0.82;
+    br += (0.58 - br) * w;
+    bg += (0.96 - bg) * w;
+    bb += (1.0 - bb) * w;
+    const peak = Math.max(br, bg, bb);
+    if (peak > 1e-4 && peak < 0.92) {
+      const s = 0.92 / peak;
+      br *= s;
+      bg *= s;
+      bb *= s;
+    }
+  }
+  return [br * emission, bg * emission, bb * emission];
+}

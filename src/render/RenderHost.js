@@ -238,6 +238,29 @@ export function shouldRenderFrame(elapsedMs, fps) {
   return elapsedMs + 0.5 >= 1000 / fps;
 }
 
+/**
+ * ZUR v7.3: Ensures any offscreen WebGLFramebuffer target carries a resized
+ * gl.DEPTH_COMPONENT24 (or gl.DEPTH_COMPONENT16 fallback) renderbuffer on gl.DEPTH_ATTACHMENT.
+ */
+export function ensureTargetDepthAttachment(gl, target, width, height) {
+  if (!gl || !target?.framebuffer || !(width > 0) || !(height > 0)) return target;
+  if (target.depth && target.depthW === width && target.depthH === height) return target;
+  if (!target.depth) target.depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, target.depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, target.depth);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && gl.DEPTH_COMPONENT16) {
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, target.depth);
+  }
+  target.depthW = width;
+  target.depthH = height;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  return target;
+}
+
 export class RenderHost {
   constructor({ canvas, shaderHost, extractor, getPreset, transition, onFrame, readAudio, isHudOpen, getRuntimeProfile, onGovernorStepDown }) {
     this.canvas = canvas;
@@ -325,6 +348,7 @@ export class RenderHost {
     });
     this.shaderHost.resize(size.width, size.height);
     this.particleSystem?.resize(size.width, size.height);
+    this.waveformTunnel?.resize?.(size.width, size.height);
     return size;
   }
 
@@ -356,7 +380,8 @@ export class RenderHost {
     if (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height) {
       this.shaderHost.resize(size.width, size.height);
       this.particleSystem?.resize(size.width, size.height);
-      }
+      this.waveformTunnel?.resize?.(size.width, size.height);
+    }
     let deltaSeconds;
     if (this.lastStamp !== 0) {
       const elapsed = now - this.lastStamp;
