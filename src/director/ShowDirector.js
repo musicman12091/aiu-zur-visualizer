@@ -1,11 +1,16 @@
 /**
- * ZUR v7.4 — Scripted Light Show Director (46 Delicate Razor-Fine Looks + Category-Interleaving Shuffle-Bag).
+ * ZUR v8.0 — Full-Square-Field (1:1) Broadcast Stage Show Director
+ * (56 Standout Corner-to-Corner Spectacle Looks + 6-Class Interleaving Shuffle-Bag).
  *
- * Cycles through ZUR's razor-crisp visual roster (`waveform-ribbon-tunnel`, `particle-swarm-3d`,
- * `megastructure-3d`, `pulse-field-3d`) using a category-interleaving Fisher-Yates shuffle bag that
- * naturally alternates Non-Kaleidoscope 3D Orbit (`kaleidoSegments === 0`) <-> Kaleidoscope (`> 0`) <->
- * Oblique 36-deg 3D Ribbon Tunnel (`waveform-ribbon-tunnel`) without clumping consecutive look types,
- * with zero repeats per cycle and zero seam duplicates across reshuffles.
+ * Cycles through ZUR's 7-scene broadcast roster (`aiu-kintsugi-spire`, `cybergarden-canopy`,
+ * `aiu-cyber-cathedral`, `waveform-ribbon-tunnel`, `particle-swarm-3d`, `megastructure-3d`,
+ * `pulse-field-3d`) using a 6-category interleaving Fisher-Yates shuffle bag that guarantees
+ * NO TWO CONSECUTIVE LOOKS share a scene class (`kintsugi-spire`, `cybergarden`, `cyber-cathedral`,
+ * `ribbon-tunnel`, `kaleido`, `orbit-3d`), with zero repeats per cycle and zero seam duplicates.
+ *
+ * PURGED GENERIC TEXTBOOK SHAPES (ZUR v8.0):
+ * - Zero `geodesic-sphere`, zero `supernova-shell`, zero `wormhole` (plain torus/donut + dot shell),
+ *   and zero `band-clouds` (plain dot balls) in `CURATED_LOOKS` (while keeping enum migration safe).
  *
  * WMP / MILKDROP PACING:
  * - Chaos = 45s, Club = 60s, Chill = 90s, with hard floor MINIMUM_DWELL_SECONDS = 45.
@@ -21,7 +26,16 @@ import { COUNT_TIER_VALUES, normalizeParticles } from "../render/particleMath.js
 
 export const DIRECTOR_MODES = Object.freeze(["chill", "club", "chaos", "manual"]);
 export const DIRECTOR_VIBES = Object.freeze(["chill", "club", "chaos"]);
-export const LOOK_CATEGORIES = Object.freeze(["orbit-3d", "kaleido", "ribbon-tunnel"]);
+export const LOOK_CATEGORIES = Object.freeze([
+  "kintsugi-spire",
+  "cybergarden",
+  "cyber-cathedral",
+  "ribbon-tunnel",
+  "kaleido",
+  "orbit-3d",
+]);
+export const PURGED_TEXTBOOK_FORMATIONS = Object.freeze(["supernova-shell", "wormhole"]);
+export const PURGED_TEXTBOOK_PULSE_LAYOUTS = Object.freeze(["geodesic-sphere", "band-clouds"]);
 export const DIRECTOR_MAX_PARTICLE_SIZE = 0.55;
 export const DIRECTOR_MAX_BLOOM = 0.14;
 export const DIRECTOR_SAFE_TIERS = Object.freeze(["8k", "16k", "32k"]);
@@ -58,9 +72,13 @@ export const SAFE_CAMERA_VARIATIONS = Object.freeze(["orbit-3d", "tunnel-fly", "
 const HUE_VARIATION_STEPS = Object.freeze([0.0, 0.11, -0.11, 0.22, -0.18, 0.31]);
 const SIGNATURE_HUE_STEPS = Object.freeze([0.0, 0.02, -0.02, 0.03, -0.03]);
 
-/** Classifies a look into one of the 3 interleaved stage categories. */
+/** Classifies a look into one of the 6 interleaved broadcast stage scene classes. */
 export function lookCategory(entry) {
-  if (!entry || entry.sceneId === "waveform-ribbon-tunnel") return "ribbon-tunnel";
+  if (!entry) return "ribbon-tunnel";
+  if (entry.sceneId === "aiu-kintsugi-spire") return "kintsugi-spire";
+  if (entry.sceneId === "cybergarden-canopy") return "cybergarden";
+  if (entry.sceneId === "aiu-cyber-cathedral") return "cyber-cathedral";
+  if (entry.sceneId === "waveform-ribbon-tunnel") return "ribbon-tunnel";
   return (entry.particles?.kaleidoSegments ?? 0) > 0 ? "kaleido" : "orbit-3d";
 }
 
@@ -89,28 +107,44 @@ function look(id, vibe, name, sceneId, visual, particles) {
 }
 
 /**
- * ZUR v7.4 Delicate Razor-Fine 4-Scene Curated Look Deck (49 looks: 11 chill, 14 club, 24 chaos).
- * - 22 Non-Kaleidoscope 3D Spherical Orbit looks (`kaleidoSegments: 0`), including restored `Neon Vortex`
- * - 19 Kaleidoscope looks (`kaleidoSegments` across 4, 6, 8, 12, 16 with spin & flow variety)
- * - 8 Oblique ~36-degree 3D `waveform-ribbon-tunnel` looks (Aloboi Electric, AIU Kintsugi, Crimson, Silver Scope, Prismatic Active Hue-Shift)
- * - 22 Active Live Hue-Shifting looks (`hueCycleSpeed` in 0.04..0.14, 44.9% of deck; signature palettes locked at 0.0)
- * - Touches 100% of registered formations (all 11), flows (all 5), shapes (dart & capsule), styles (all 4),
- *   trails (all 5 incl. none), pulse layouts (all 3), kinetic modes (all 5), oscillations (all 5), and palettes (all 5).
- * - Every look strictly keeps delicate `particleSize` in 0.38..0.48 (<= 0.55), `16k` tier (0 looks at 64k), and `bloom <= 0.14`.
+ * ZUR v8.0 Full-Square-Field (1:1) Broadcast Stage Curated Look Deck (56 looks: 14 chill, 18 club, 24 chaos):
+ * - 8 `aiu-kintsugi-spire` looks (AIU 24k Gold/Crimson, Blood-Crimson/Gold, High-Voltage Cyan/Orchid, Active Hue-Shift, Silver-Ice)
+ * - 8 `cybergarden-canopy` looks (Bioluminescent Cyan/Ultraviolet/White-Gold, AIU Gold/Crimson Mycelium, Crimson Surge, Active Hue-Shift)
+ * - 8 `aiu-cyber-cathedral` looks (AIU Brutalist 24k Gold/Crimson Nave, High-Voltage Cyan/Orchid Nave, Crimson Lasers, Active Hue-Shift, Platinum)
+ * - 8 Full-Corner `waveform-ribbon-tunnel` looks (rMax >= 1.54 > sqrt(2): Aloboi Electric, AIU Kintsugi, Crimson, Silver Scope, Prismatic Hue-Shift)
+ * - 12 Standout Non-Kaleidoscope 3D Orbit spectacles (`kaleidoSegments: 0`: Neon Vortex, Synapse Cortex, Gargantua, Macro Mandelbulb, Macro Ferrofluid,
+ *   Full-Bleed Physarum Weaves, Living Spiral Galaxy, 3D Chladni Wave Grid, AI: UNDERGROUND / ZUR / TENTH GATE Emblems)
+ * - 12 Standout Kaleidoscope Weaves (`kaleidoSegments` across 4, 6, 8, 12, 16)
+ * - ZERO generic textbook centered shapes (`geodesic-sphere`, `supernova-shell`, `wormhole`, `band-clouds` completely purged from looks).
+ * - 24 Active Live Hue-Shifting looks (`hueCycleSpeed` in 0.05..0.14, 42.9% of deck; signature `golden-cortex` palettes locked at 0.0).
+ * - Every look keeps delicate `particleSize` in 0.38..0.48 (<= 0.55), `16k` tier (0 looks at 64k), and `bloom <= 0.14`.
  */
 export const CURATED_LOOKS = Object.freeze([
-  // ==================== CHILL (11 looks: 90s dwell | 5 orbit-3d, 4 kaleido, 2 ribbon-tunnel) ====================
+  // ==================== CHILL (14 looks: 90s dwell | 2 spire, 2 canopy, 2 cathedral, 2 ribbon, 3 orbit-3d, 3 kaleido) ====================
+  look("chill-spire-kintsugi", "chill", "AIU Kintsugi Broadcast Spire", "aiu-kintsugi-spire",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.40 }),
+  look("chill-spire-cyan-orchid", "chill", "High-Voltage Pirate Broadcast Spire", "aiu-kintsugi-spire",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
+    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.40 }),
+  look("chill-canopy-biolum", "chill", "Cybergarden Bioluminescent Canopy", "cybergarden-canopy",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
+    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.40 }),
+  look("chill-canopy-kintsugi", "chill", "24k Mycelium Neural Vault", "cybergarden-canopy",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.40 }),
+  look("chill-cathedral-gold", "chill", "AIU Subterranean Gold Sanctuary", "aiu-cyber-cathedral",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.40 }),
+  look("chill-cathedral-prismatic", "chill", "Chladni Cyber-Cathedral Drift", "aiu-cyber-cathedral",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.40 }),
   look("chill-ribbon-aloboi", "chill", "Aloboi Electric Cliff Tunnel", "waveform-ribbon-tunnel",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { colorPalette: "true-neon", shape: "capsule", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.40 }),
   look("chill-ribbon-kintsugi", "chill", "AIU Kintsugi Gold Cliffs", "waveform-ribbon-tunnel",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { colorPalette: "golden-cortex", shape: "capsule", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.40 }),
-  look("chill-wormhole-orbit", "chill", "Deep Wormhole Orbit", "particle-swarm-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
-    { formationType: "wormhole", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
-      kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.4, oscillationSpeed: 0.85, particleSize: 0.40, cameraZoom: 1.0 }),
   look("chill-galaxy-orbit", "chill", "Living Spiral Galaxy", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { formationType: "living-galaxy", flowMode: "fluid", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "golden-cortex",
@@ -126,11 +160,11 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "supermassive-blackhole", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "golden-cortex",
       kineticMode: "accretion-warp", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "off", oscillationAmount: 0.4, oscillationSpeed: 0.85, particleSize: 0.40, cameraZoom: 1.0 }),
-  look("chill-pulse-sphere", "chill", "Geodesic Starlight Sphere", "pulse-field-3d",
+  look("chill-vortex-velvet", "chill", "Velvet Neon Vortex Drift", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
-    { pulseLayout: "geodesic-sphere", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
-      trailType: "none", trailLength: 0.0, kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "off",
-      particleSize: 0.40, cameraZoom: 1.0 }),
+    { formationType: "neon-tunnel", flowMode: "murmuration", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
+      kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false,
+      oscillationType: "wave", oscillationAmount: 0.4, oscillationSpeed: 0.85, particleSize: 0.40, cameraZoom: 1.05 }),
   look("chill-ferro-kaleido4", "chill", "4x Ferrofluid Lotus", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.06, bloom: 0.11 },
     { formationType: "harmonic-ferrofluid", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "full-spectrum",
@@ -141,18 +175,45 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "polygon-rings", flowMode: "murmuration", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.14, kaleidoSegments: 6, kaleidoSpin: true,
       oscillationType: "wave", oscillationAmount: 0.45, oscillationSpeed: 0.85, particleSize: 0.40, cameraZoom: 1.0 }),
-  look("chill-clouds-kaleido8", "chill", "8x Nebula Band Tapestry", "pulse-field-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.06, hueCycleSpeed: 0.0, bloom: 0.10 },
-    { pulseLayout: "band-clouds", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "full-spectrum",
-      trailType: "comet", trailLength: 0.14, kaleidoSegments: 8, kaleidoSpin: false, oscillationType: "off",
-      particleSize: 0.42, cameraZoom: 1.0 }),
+  look("chill-physarum-kaleido8", "chill", "8x Physarum Neural Tapestry", "particle-swarm-3d",
+    { cameraMode: "orbit-3d", hueShift: 0.04, hueCycleSpeed: 0.05, bloom: 0.10 },
+    { formationType: "free-3d", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
+      kineticMode: "off", trailType: "comet", trailLength: 0.16, kaleidoSegments: 8, kaleidoSpin: true,
+      oscillationType: "wave", oscillationAmount: 0.45, oscillationSpeed: 0.85, particleSize: 0.40, cameraZoom: 1.0 }),
   look("chill-mega-kaleido12", "chill", "12x Obsidian Fractal Mirror", "megastructure-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { formationType: "fractal-core", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "golden-cortex",
       kineticMode: "off", trailType: "comet", trailLength: 0.12, kaleidoSegments: 12, kaleidoSpin: false,
       oscillationType: "off", particleSize: 0.38, cameraZoom: 1.0 }),
 
-  // ==================== CLUB (14 looks: 60s dwell | 6 orbit-3d, 5 kaleido, 3 ribbon-tunnel) ====================
+  // ==================== CLUB (18 looks: 60s dwell | 3 spire, 3 canopy, 3 cathedral, 3 ribbon, 3 orbit-3d, 3 kaleido) ====================
+  look("club-spire-kintsugi", "club", "AI: UNDERGROUND Kintsugi Fault Spire", "aiu-kintsugi-spire",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-spire-highvolt", "club", "Cyan-Orchid Carrier Wave Spire", "aiu-kintsugi-spire",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-spire-hueshift", "club", "Prismatic Pirate Radio Spire", "aiu-kintsugi-spire",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-canopy-cyan-uv", "club", "Cybergarden Cyan-Ultraviolet Canopy", "cybergarden-canopy",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-canopy-gold-crimson", "club", "AIU Molten Gold Mycelium Canopy", "cybergarden-canopy",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-canopy-hueshift", "club", "Active Hue-Shift Neural Canopy", "cybergarden-canopy",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.09, bloom: 0.12 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-cathedral-brutalist", "club", "AIU Brutalist 24k Cyber-Cathedral", "aiu-cyber-cathedral",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-cathedral-cyan-orchid", "club", "High-Voltage Cyan-Orchid Megastructure", "aiu-cyber-cathedral",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-cathedral-hueshift", "club", "Prismatic Chladni Cathedral Flythrough", "aiu-cyber-cathedral",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.42 }),
   look("club-ribbon-prismatic", "club", "Prismatic Hue-Shift Cliff Tunnel", "waveform-ribbon-tunnel",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
     { colorPalette: "full-spectrum", shape: "capsule", trailType: "electric", trailLength: 0.15, kaleidoSegments: 0, particleSize: 0.42 }),
@@ -172,27 +233,27 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "neural-brain", flowMode: "physarum", shape: "capsule", particleStyle: "synapse-node", colorPalette: "golden-cortex",
       kineticMode: "synapse-cascade", trailType: "comet", trailLength: 0.10, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "off", oscillationAmount: 0.4, oscillationSpeed: 1.0, particleSize: 0.40, cameraZoom: 1.0 }),
-  look("club-gargantua-crimson", "club", "Gargantua Accretion Orbit", "particle-swarm-3d",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { formationType: "supermassive-blackhole", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "crimson-pulse",
-      kineticMode: "accretion-warp", trailType: "comet", trailLength: 0.15, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 0.42, cameraZoom: 1.0 }),
   look("club-mega-orbit", "club", "Mandelbulb Core Orbit", "megastructure-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
     { formationType: "fractal-core", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "off", oscillationAmount: 0.4, oscillationSpeed: 1.0, particleSize: 0.40, cameraZoom: 1.0 }),
-  look("club-galaxy-spiral", "club", "Chromatic Spiral Galaxy", "particle-swarm-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.06, bloom: 0.12 },
-    { formationType: "living-galaxy", flowMode: "fluid", shape: "capsule", particleStyle: "star-streak", colorPalette: "true-neon",
-      kineticMode: "ribbon-curtain", trailType: "ribbon", trailLength: 0.24, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "wave", oscillationAmount: 0.5, oscillationSpeed: 1.1, particleSize: 0.44, cameraZoom: 1.05 }),
   look("club-logo-underground", "club", "AI: UNDERGROUND Neon Beacon", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { formationType: "logo-attractor", attractorText: "AI: UNDERGROUND", flowMode: "physarum", shape: "capsule",
       particleStyle: "crisp-dot", colorPalette: "golden-cortex", kineticMode: "off", trailType: "comet", trailLength: 0.10,
       kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "off", oscillationAmount: 0.2, oscillationSpeed: 1.0,
       particleSize: 0.40, cameraZoom: 1.0 }),
+  look("club-gargantua-crimson", "club", "Gargantua Accretion Orbit", "particle-swarm-3d",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
+    { formationType: "supermassive-blackhole", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "crimson-pulse",
+      kineticMode: "accretion-warp", trailType: "comet", trailLength: 0.15, kaleidoSegments: 0, kaleidoSpin: false,
+      oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.0, particleSize: 0.42, cameraZoom: 1.0 }),
+  look("club-galaxy-kaleido12", "club", "12x Golden Spiral Mandala", "particle-swarm-3d",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
+    { formationType: "living-galaxy", flowMode: "murmuration", shape: "capsule", particleStyle: "star-streak", colorPalette: "golden-cortex",
+      kineticMode: "accretion-warp", trailType: "comet", trailLength: 0.16, kaleidoSegments: 12, kaleidoSpin: true,
+      oscillationType: "off", oscillationAmount: 0.55, oscillationSpeed: 1.2, particleSize: 0.44, cameraZoom: 1.0 }),
   look("club-ferro-kaleido6", "club", "6x Ferrofluid Kaleidoscope", "particle-swarm-3d",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.09, bloom: 0.12 },
     { formationType: "harmonic-ferrofluid", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
@@ -203,23 +264,40 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "polygon-rings", flowMode: "murmuration", shape: "dart", particleStyle: "dart3d", colorPalette: "full-spectrum",
       kineticMode: "ribbon-curtain", trailType: "ribbon", trailLength: 0.26, kaleidoSegments: 8, kaleidoSpin: true,
       oscillationType: "helix", oscillationAmount: 0.6, oscillationSpeed: 1.2, particleSize: 0.46, cameraZoom: 1.0 }),
-  look("club-grid-kaleido4", "club", "4x Laser Wave Grid", "pulse-field-3d",
+  look("club-grid-kaleido4", "club", "4x Chladni Laser Wave Grid", "pulse-field-3d",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
     { pulseLayout: "wave-grid", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
       trailType: "electric", trailLength: 0.14, kaleidoSegments: 4, kaleidoSpin: true, oscillationType: "pulse",
       particleSize: 0.44, cameraZoom: 1.0 }),
-  look("club-wormhole-kaleido12", "club", "12x Golden Wormhole Mandala", "particle-swarm-3d",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { formationType: "wormhole", flowMode: "murmuration", shape: "capsule", particleStyle: "star-streak", colorPalette: "golden-cortex",
-      kineticMode: "accretion-warp", trailType: "comet", trailLength: 0.16, kaleidoSegments: 12, kaleidoSpin: true,
-      oscillationType: "off", oscillationAmount: 0.55, oscillationSpeed: 1.2, particleSize: 0.44, cameraZoom: 1.0 }),
-  look("club-supernova-kaleido16", "club", "16x Crimson Supernova Crown", "particle-swarm-3d",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { formationType: "supernova-shell", flowMode: "fish", shape: "capsule", particleStyle: "star-streak", colorPalette: "crimson-pulse",
-      kineticMode: "shock-shatter", trailType: "comet", trailLength: 0.16, kaleidoSegments: 16, kaleidoSpin: true,
-      oscillationType: "pulse", oscillationAmount: 0.75, oscillationSpeed: 1.3, particleSize: 0.48, cameraZoom: 1.0 }),
 
-  // ==================== CHAOS (24 looks: 45s dwell | 11 orbit-3d, 10 kaleido, 3 ribbon-tunnel) ====================
+  // ==================== CHAOS (24 looks: 45s dwell | 3 spire, 3 canopy, 3 cathedral, 3 ribbon, 6 orbit-3d, 6 kaleido) ====================
+  look("chaos-spire-crimson-gold", "chaos", "Blood-Crimson Kintsugi Lightning Spire", "aiu-kintsugi-spire",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
+    { colorPalette: "crimson-pulse", kaleidoSegments: 0, particleSize: 0.44 }),
+  look("chaos-spire-platinum", "chaos", "High-Voltage Platinum Broadcast Spire", "aiu-kintsugi-spire",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "white-static", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chaos-spire-hyper-hue", "chaos", "Hyper-Spectrum Fault-Line Spire", "aiu-kintsugi-spire",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.13, bloom: 0.12 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.44 }),
+  look("chaos-canopy-crimson", "chaos", "Crimson Vascular Lightning Canopy", "cybergarden-canopy",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
+    { colorPalette: "crimson-pulse", kaleidoSegments: 0, particleSize: 0.44 }),
+  look("chaos-canopy-highvolt", "chaos", "Overclocked Cyan-Orchid Spore Canopy", "cybergarden-canopy",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.11, bloom: 0.12 },
+    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.44 }),
+  look("chaos-canopy-hyper-hue", "chaos", "Prismatic Mycelium Synapse Storm", "cybergarden-canopy",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.14, bloom: 0.12 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.44 }),
+  look("chaos-cathedral-crimson", "chaos", "Crimson Laser Subterranean Cathedral", "aiu-cyber-cathedral",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
+    { colorPalette: "crimson-pulse", kaleidoSegments: 0, particleSize: 0.44 }),
+  look("chaos-cathedral-platinum", "chaos", "Platinum Brutalist Megastructure", "aiu-cyber-cathedral",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "white-static", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("chaos-cathedral-hyper-hue", "chaos", "Hyper-Spectrum AIU Cyber-Cathedral", "aiu-cyber-cathedral",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.13, bloom: 0.12 },
+    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.44 }),
   look("chaos-ribbon-aloboi", "chaos", "Aloboi Electric Topographic Cliffs", "waveform-ribbon-tunnel",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
     { colorPalette: "true-neon", shape: "capsule", trailType: "electric", trailLength: 0.16, kaleidoSegments: 0, particleSize: 0.44 }),
@@ -249,33 +327,28 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "harmonic-ferrofluid", flowMode: "gas", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "shock-shatter", trailType: "comet", trailLength: 0.16, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "pulse", oscillationAmount: 0.85, oscillationSpeed: 1.6, particleSize: 0.44, cameraZoom: 1.0 }),
-  look("chaos-free-fish-shatter", "chaos", "Crimson Bait-Ball Shock Swarm", "particle-swarm-3d",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { formationType: "free-3d", flowMode: "fish", shape: "dart", particleStyle: "dart3d", colorPalette: "crimson-pulse",
+  look("chaos-physarum-fullbleed", "chaos", "Full-Bleed Physarum Neural Weave", "particle-swarm-3d",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.10, bloom: 0.12 },
+    { formationType: "free-3d", flowMode: "fish", shape: "dart", particleStyle: "dart3d", colorPalette: "true-neon",
       kineticMode: "shock-shatter", trailType: "strobe", trailLength: 0.18, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "bounce", oscillationAmount: 0.9, oscillationSpeed: 1.65, particleSize: 0.46, cameraZoom: 1.0 }),
-  look("chaos-wormhole-orbit", "chaos", "Prismatic Wormhole Hyper-Orbit", "particle-swarm-3d",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.11, bloom: 0.12 },
-    { formationType: "wormhole", flowMode: "murmuration", shape: "capsule", particleStyle: "star-streak", colorPalette: "full-spectrum",
-      kineticMode: "accretion-warp", trailType: "electric", trailLength: 0.18, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "helix", oscillationAmount: 0.75, oscillationSpeed: 1.5, particleSize: 0.45, cameraZoom: 1.0 }),
+  look("chaos-pulse-grid-orbit", "chaos", "3D Chladni Wave Grid Horizon", "pulse-field-3d",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.09, bloom: 0.12 },
+    { pulseLayout: "wave-grid", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
+      trailType: "electric", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "pulse",
+      particleSize: 0.44, cameraZoom: 1.0 }),
+  look("chaos-mega-silver-orbit", "chaos", "Silver Mandelbulb Reactor", "megastructure-3d",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { formationType: "fractal-core", flowMode: "physarum", shape: "dart", particleStyle: "dart3d", colorPalette: "white-static",
+      kineticMode: "shock-shatter", trailType: "none", trailLength: 0.0, kaleidoSegments: 0, kaleidoSpin: false,
+      oscillationType: "off", particleSize: 0.40, cameraZoom: 1.0 }),
   look("chaos-logo-zur", "chaos", "ZUR Monolith Attractor", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.10, bloom: 0.12 },
     { formationType: "logo-attractor", attractorText: "ZUR", flowMode: "murmuration", shape: "capsule",
       particleStyle: "synapse-node", colorPalette: "true-neon", kineticMode: "off", trailType: "comet", trailLength: 0.12,
       kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "wave", oscillationAmount: 0.35, oscillationSpeed: 1.2,
       particleSize: 0.40, cameraZoom: 1.0 }),
-  look("chaos-mega-orbit", "chaos", "Silver Mandelbulb Reactor", "megastructure-3d",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
-    { formationType: "fractal-core", flowMode: "physarum", shape: "dart", particleStyle: "dart3d", colorPalette: "white-static",
-      kineticMode: "shock-shatter", trailType: "none", trailLength: 0.0, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "off", particleSize: 0.40, cameraZoom: 1.0 }),
-  look("chaos-pulse-grid-orbit", "chaos", "3D Wave Grid Horizon", "pulse-field-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.09, bloom: 0.12 },
-    { pulseLayout: "wave-grid", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
-      trailType: "electric", trailLength: 0.14, kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "pulse",
-      particleSize: 0.44, cameraZoom: 1.0 }),
-  look("chaos-galaxy-kaleido4", "chaos", "4x Spiral Galaxy Ribbon", "particle-swarm-3d",
+  look("chaos-galaxy-kaleido4", "chaos", "4x Spiral Galaxy Ribbon Weave", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.10, bloom: 0.12 },
     { formationType: "living-galaxy", flowMode: "fluid", shape: "capsule", particleStyle: "star-streak", colorPalette: "full-spectrum",
       kineticMode: "ribbon-curtain", trailType: "ribbon", trailLength: 0.34, kaleidoSegments: 4, kaleidoSpin: true,
@@ -290,52 +363,21 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "fractal-core", flowMode: "physarum", shape: "dart", particleStyle: "dart3d", colorPalette: "true-neon",
       kineticMode: "shock-shatter", trailType: "electric", trailLength: 0.18, kaleidoSegments: 8, kaleidoSpin: true,
       oscillationType: "bounce", oscillationAmount: 0.8, oscillationSpeed: 1.55, particleSize: 0.48, cameraZoom: 1.0 }),
-  look("chaos-supernova-kaleido8", "chaos", "8x Supernova Gas Shatter", "particle-swarm-3d",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { formationType: "supernova-shell", flowMode: "gas", shape: "capsule", particleStyle: "star-streak", colorPalette: "crimson-pulse",
-      kineticMode: "shock-shatter", trailType: "strobe", trailLength: 0.18, kaleidoSegments: 8, kaleidoSpin: true,
-      oscillationType: "pulse", oscillationAmount: 0.95, oscillationSpeed: 1.7, particleSize: 0.48, cameraZoom: 1.0 }),
   look("chaos-rings-kaleido12", "chaos", "12x Dart Prism Rings", "particle-swarm-3d",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.14, bloom: 0.13 },
     { formationType: "polygon-rings", flowMode: "murmuration", shape: "dart", particleStyle: "dart3d", colorPalette: "full-spectrum",
       kineticMode: "ribbon-curtain", trailType: "ribbon", trailLength: 0.36, kaleidoSegments: 12, kaleidoSpin: true,
       oscillationType: "helix", oscillationAmount: 0.8, oscillationSpeed: 1.5, particleSize: 0.48, cameraZoom: 1.0 }),
-  look("chaos-white-kaleido12", "chaos", "12x White-Static Laser Prism", "particle-swarm-3d",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
-    { formationType: "free-3d", flowMode: "murmuration", shape: "dart", particleStyle: "dart3d", colorPalette: "white-static",
-      kineticMode: "shock-shatter", trailType: "comet", trailLength: 0.14, kaleidoSegments: 12, kaleidoSpin: false,
-      oscillationType: "helix", oscillationAmount: 0.7, oscillationSpeed: 1.45, particleSize: 0.40, cameraZoom: 1.0 }),
   look("chaos-ferro-kaleido16", "chaos", "16x Ferrofluid Crown", "particle-swarm-3d",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.13, bloom: 0.13 },
     { formationType: "harmonic-ferrofluid", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "ribbon-curtain", trailType: "comet", trailLength: 0.18, kaleidoSegments: 16, kaleidoSpin: true,
       oscillationType: "pulse", oscillationAmount: 0.85, oscillationSpeed: 1.65, particleSize: 0.44, cameraZoom: 1.0 }),
-  look("chaos-pulse-geodesic16", "chaos", "16x Geodesic Strobe Sphere", "pulse-field-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.10, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { pulseLayout: "geodesic-sphere", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "full-spectrum",
-      trailType: "strobe", trailLength: 0.16, kaleidoSegments: 16, kaleidoSpin: true, oscillationType: "pulse",
-      particleSize: 0.46, cameraZoom: 1.0 }),
-  look("chaos-pulse-clouds4", "chaos", "4x Kintsugi Band Clouds", "pulse-field-3d",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
-    { pulseLayout: "band-clouds", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "golden-cortex",
-      trailType: "ribbon", trailLength: 0.28, kaleidoSegments: 4, kaleidoSpin: true, oscillationType: "wave",
-      particleSize: 0.44, cameraZoom: 1.0 }),
-  look("chaos-supernova-orbit", "chaos", "Supernova Filament Sphere", "particle-swarm-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.11, bloom: 0.12 },
-    { formationType: "supernova-shell", flowMode: "fish", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
-      kineticMode: "ribbon-curtain", trailType: "comet", trailLength: 0.16, kaleidoSegments: 0, kaleidoSpin: false,
-      oscillationType: "pulse", oscillationAmount: 0.8, oscillationSpeed: 1.5, particleSize: 0.42, cameraZoom: 1.0 }),
   look("chaos-mega-kaleido6", "chaos", "6x Crimson Megastructure", "megastructure-3d",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
     { formationType: "fractal-core", flowMode: "physarum", shape: "dart", particleStyle: "dart3d", colorPalette: "crimson-pulse",
       kineticMode: "accretion-warp", trailType: "strobe", trailLength: 0.16, kaleidoSegments: 6, kaleidoSpin: true,
       oscillationType: "off", particleSize: 0.44, cameraZoom: 1.0 }),
-  look("chaos-logo-tenthgate", "chaos", "TENTH GATE Glyph Orbit", "particle-swarm-3d",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
-    { formationType: "logo-attractor", attractorText: "TENTH GATE", flowMode: "physarum", shape: "capsule",
-      particleStyle: "crisp-dot", colorPalette: "golden-cortex", kineticMode: "off", trailType: "comet", trailLength: 0.10,
-      kaleidoSegments: 0, kaleidoSpin: false, oscillationType: "off", oscillationAmount: 0.25, oscillationSpeed: 1.1,
-      particleSize: 0.40, cameraZoom: 1.0 }),
 ]);
 
 export function looksForVibe(vibe) {
@@ -356,10 +398,11 @@ export function fisherYatesShuffle(items, rng = Math.random) {
 }
 
 /**
- * Builds a no-repeat, category-interleaving Fisher-Yates shuffle bag for a deck:
+ * Builds a no-repeat, 6-category-interleaving Fisher-Yates shuffle bag for a deck:
  * - Every look in `items` is dealt exactly once per cycle (0 repeats).
- * - Naturally alternates categories (`orbit-3d` <-> `kaleido` <-> `ribbon-tunnel`) without
- *   clumping consecutive look types, both inside the cycle and across bag reshuffle seams.
+ * - Guarantees NO TWO CONSECUTIVE LOOKS share a scene class (`kintsugi-spire`, `cybergarden`,
+ *   `cyber-cathedral`, `ribbon-tunnel`, `kaleido`, `orbit-3d`), both inside the cycle and across
+ *   bag reshuffle seams.
  * - Explicitly prevents `bag[0].id === lastId` across bag boundaries.
  */
 export function createShuffleBag(items, { lastId = null, lastCategory = null, rng = Math.random } = {}) {
@@ -403,7 +446,6 @@ export function createShuffleBag(items, { lastId = null, lastCategory = null, rn
     if (candidates.length === 0) candidates = nonEmpty;
 
     if (step === 0 && lastId != null) {
-      // Ensure first item of the chosen queue cannot duplicate lastId
       for (const cat of candidates) {
         const q = queues.get(cat);
         if (q.length > 1 && q[0]?.id === lastId) {
@@ -426,7 +468,7 @@ export function createShuffleBag(items, { lastId = null, lastCategory = null, rn
     for (const cat of pool) {
       const rem = queues.get(cat).length;
       const init = Math.max(1, initialCounts.get(cat) || 1);
-      const since = Math.min(stepsSince.get(cat) || 0, 4);
+      const since = Math.min(stepsSince.get(cat) || 0, 5);
       const score = urgent.length > 0
         ? rem * 10 + since + rng() * 0.25
         : (rem / init) + 0.36 * since + rng() * 0.12;
@@ -491,7 +533,6 @@ export function applyLookToPreset(preset, nextLook) {
   const next = JSON.parse(JSON.stringify(preset));
   next.sceneId = nextLook.sceneId || next.sceneId;
   next.name = "Show · " + nextLook.name;
-  // Visual aesthetic keys only — preserve gain, width, height, fps, qualityTier, fpsGovernor.
   const lv = nextLook.visual || {};
   const curBloom = Number.isFinite(next.visual?.bloom) ? next.visual.bloom : 0.12;
   const nextBloom = Math.min(DIRECTOR_MAX_BLOOM, Number.isFinite(lv.bloom) ? lv.bloom : curBloom);
@@ -640,11 +681,9 @@ export class ShowDirector {
       if (this.silenceSec >= TRACK_CHANGE_SILENCE_SEC) {
         this.trackChangeArmed = true;
       }
-      // Respect True Gate (Silence = Black): never transition during silence.
       return { transitioned: false, reason: "silence", look: this.activeLook };
     }
 
-    // Audio is active
     this.silenceSec = 0;
     this.elapsedSec += dt;
 

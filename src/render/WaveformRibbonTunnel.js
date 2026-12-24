@@ -34,10 +34,11 @@ export const FUNNEL_Z_THROAT = 3.4;
 export const FUNNEL_Z_RIM = 0.72;
 export const FUNNEL_Z_EXP = 0.88;
 export const FUNNEL_R_THROAT = 0.34;
-export const FUNNEL_R_RIM = 1.95;
+export const FUNNEL_R_RIM = 2.56; // ZUR v8.0: expanded outer radius so projected NDC rMax >= 1.54 (> sqrt(2) = 1.414) fills all 4 square corners
 export const FUNNEL_R_EXP = 1.12;
 export const FUNNEL_THROAT_AXIS_DROP = -0.78;
 export const FUNNEL_THROAT_AXIS_EXP = 1.35;
+export const SQUARE_NDC_R_MIN = 1.54;
 
 export const RING_MIN_RADIUS = 0.16;
 export const RING_MAX_RADIUS = FUNNEL_R_RIM;
@@ -131,9 +132,27 @@ export function perspectiveDepthU(t) {
   return Math.pow(clamp01(t), FUNNEL_R_EXP);
 }
 
-/** Base 3D funnel radius R(t) from 0.34 (t = 0 deep throat) out to 1.95 (t = 1 foreground rim). */
+/** Base 3D funnel radius R(t) from 0.34 (t = 0 deep throat) out to 2.75 (t = 1 full-corner rim). */
 export function baseRadiusForAge(t) {
   return funnelRadiusR(t);
+}
+
+/**
+ * ZUR v8.0: Computes the minimum projected screen NDC radius hypot(ndcX, ndcY) around all 128 polar segments
+ * of the outer rim (t = 1.0). Guaranteed >= 1.54 (> sqrt(2) = 1.4142) on 1:1 square viewports (aspect = 1.0)
+ * so 3D wave cliffs fill all 4 corners with zero inscribed-circle black corners.
+ */
+export function outerRingMinNdcRadius({ aspect = 1.0, time = 0, cameraMode = "tunnel-fly", onset = 0 } = {}) {
+  const cam = computeTunnelCamera(time, { cameraMode, onset });
+  let minR = Infinity;
+  for (let i = 0; i < RING_SEGMENTS; i += 1) {
+    const theta = (i / RING_SEGMENTS) * Math.PI * 2;
+    const [wx, wy, wz] = extrudeTunnelVertex3D(1.0, Math.cos(theta), Math.sin(theta), 0);
+    const proj = projectWorldPoint3D(wx, wy, wz, cam, { aspect });
+    const r = Math.hypot(proj.ndcX, proj.ndcY);
+    if (r < minR) minR = r;
+  }
+  return minR;
 }
 
 /** Vertical +Y 3D mountain cliff elevation (up to 0.55..0.85 world units on strong beats). */
@@ -141,7 +160,7 @@ export function ridgeElevationForAge(displacement, t, sinTheta = 0) {
   const disp = Math.max(0, Number.isFinite(displacement) ? displacement : 0);
   const tc = clamp01(t);
   const throatEnv = 0.34 + 0.66 * smoothstepJS(0.0, 0.16, tc);
-  return disp * throatEnv * (1.10 - 0.22 * sinTheta);
+  return disp * throatEnv * (1.26 - 0.38 * sinTheta);
 }
 
 /**
@@ -187,7 +206,7 @@ export function extrudeTunnelVertex3D(t, rx, ry, disp) {
   const throatEnv = 0.34 + 0.66 * smoothstepJS(0.0, 0.16, tc);
   const h = Math.max(0, disp) * throatEnv;
   const radialOut = h * 0.44;
-  const cliffLiftY = h * (1.10 - 0.22 * ry);
+  const cliffLiftY = h * (1.26 - 0.38 * ry);
   const forwardReliefZ = -h * 0.06;
   return [
     (rBase + radialOut) * rx,
@@ -614,7 +633,7 @@ void main() {
   float radScale = maxRad > 1e-4 ? max(1.0, portalFloor / maxRad) : 1.0;
   col *= radScale;
 
-  float outerFade = 1.0 - smoothstep(0.90, 1.0, age) * 0.38;
+  float outerFade = 1.0 - smoothstep(0.94, 1.0, age) * 0.16;
   float ringVis = clamp(v_energy * 1.38, 0.0, 1.0) * outerFade * activeGate;
   float intensity = clamp((1.08 + 0.18 * u_gain + 0.12 * sparkle + 0.20 * pk) * activeGate, 0.0, 1.48);
   fragColor = vec4(min(col * intensity, vec3(1.0)), edgeAA * ringVis);
@@ -714,6 +733,7 @@ export class RibbonRingBuffer {
     this.energy.fill(0);
     this.thickness.fill(RIBBON_MIN_THICKNESS);
     this.head = 0;
+    this._silentStreak = 0;
   }
 
   /**
@@ -730,8 +750,12 @@ export class RibbonRingBuffer {
     const minFloor = Math.max(RING_MIN_RADIUS, r0);
 
     if (em <= 0.001 || gate <= 0.001) {
+      this._silentStreak = (this._silentStreak || 0) + 1;
+      // Preserve staccato kick rings across brief <=14-frame inter-beat gaps so waves travel to all 4 corners (k=63),
+      // while decaying all 64 rings cleanly to 0 within 36 consecutive silent frames (True Silence Gate).
+      const decay = this._silentStreak <= 14 ? 0.94 : 0.65;
       for (let r = 0; r < this.ringCount; r += 1) {
-        this.energy[r] *= 0.70;
+        this.energy[r] *= decay;
         if (this.energy[r] < 0.004) this.energy[r] = 0;
       }
       for (let i = 0; i <= this.segments; i += 1) {
@@ -743,6 +767,7 @@ export class RibbonRingBuffer {
       this.head = (this.head + 1) % this.ringCount;
       return slot;
     }
+    this._silentStreak = 0;
 
     const n = this.segments;
     const bufA = this._smoothA;
@@ -1118,7 +1143,7 @@ export class WaveformRibbonTunnel {
           const ry = cosT[i] * st + sinT[i] * ct;
 
           const wx = (rBase + h * 0.44) * rx;
-          const wy = yAxis + rBase * ry + h * (1.10 - 0.22 * ry);
+          const wy = yAxis + rBase * ry + h * (1.26 - 0.38 * ry);
           const wz = zBase - h * 0.06;
 
           // Project for screen-tangent normal computation (matches RIBBON_VERT bit-for-bit)

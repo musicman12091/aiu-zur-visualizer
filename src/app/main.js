@@ -38,6 +38,9 @@ import {
 import { ShaderHost } from "../render/ShaderHost.js";
 import { RenderHost } from "../render/RenderHost.js";
 import { WaveformRibbonTunnel } from "../render/WaveformRibbonTunnel.js";
+import { AiuKintsugiSpire, KINTSUGI_SPIRE_SCENE_ID } from "../render/AiuKintsugiSpire.js";
+import { CybergardenCanopy, CYBERGARDEN_SCENE_ID } from "../render/CybergardenCanopy.js";
+import { AiuCyberCathedral, CYBER_CATHEDRAL_SCENE_ID } from "../render/AiuCyberCathedral.js";
 import { TransitionController } from "../render/TransitionController.js";
 import { ControlHUD } from "../controls/ControlHUD.js";
 import { ParticleSystem3D, loadParticleShaders } from "../render/ParticleSystem3D.js";
@@ -285,7 +288,7 @@ function getGpuRenderer() {
 function buildQaJson() {
   return {
     timestamp: new Date().toISOString(),
-    version: "v7.4",
+    version: "v8.0",
     gpuRenderer: getGpuRenderer(),
     dpr: window.devicePixelRatio || 1,
     canvas: { width: canvas.width, height: canvas.height },
@@ -571,6 +574,9 @@ async function boot() {
   });
   host.getAnalyser = getAnalyser;
   let particleSystem = null;
+  let kintsugiSpire = null;
+  let cybergardenCanopy = null;
+  let cyberCathedral = null;
   if (shaderHost.gl) {
     let sources = null;
     try {
@@ -588,6 +594,24 @@ async function boot() {
       host.setWaveformTunnel(new WaveformRibbonTunnel(shaderHost.gl));
     } catch (error) {
       hud.setError(`Waveform ribbon tunnel unavailable: ${error?.message || error}`);
+    }
+    try {
+      kintsugiSpire = new AiuKintsugiSpire(shaderHost.gl);
+      host.registerScenePlugin(KINTSUGI_SPIRE_SCENE_ID, kintsugiSpire);
+    } catch (error) {
+      hud.setError(`AIU Kintsugi Spire unavailable: ${error?.message || error}`);
+    }
+    try {
+      cybergardenCanopy = new CybergardenCanopy(shaderHost.gl);
+      host.registerScenePlugin(CYBERGARDEN_SCENE_ID, cybergardenCanopy);
+    } catch (error) {
+      hud.setError(`Cybergarden Canopy unavailable: ${error?.message || error}`);
+    }
+    try {
+      cyberCathedral = new AiuCyberCathedral(shaderHost.gl);
+      host.registerScenePlugin(CYBER_CATHEDRAL_SCENE_ID, cyberCathedral);
+    } catch (error) {
+      hud.setError(`AIU Cyber Cathedral unavailable: ${error?.message || error}`);
     }
   }
   hud.setParticleStatus?.(particleSystem);
@@ -620,6 +644,10 @@ async function boot() {
       buildQaJson,
       embedStage,
       particleSystem,
+      kintsugiSpire,
+      cybergardenCanopy,
+      cyberCathedral,
+      hud,
       getRuntimeProfile: () => runtimeProfile,
       setRuntimeProfile,
       getDiagnostics,

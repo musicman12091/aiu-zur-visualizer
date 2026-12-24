@@ -182,6 +182,11 @@ export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "des
     const cssShort = Math.min(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
     targetW = Math.min(targetW, Math.max(320, Math.round(cssLong)));
     targetH = Math.min(targetH, Math.max(180, Math.round(cssShort)));
+    if (tier.id === "auto" && Math.abs(canvas.clientWidth - canvas.clientHeight) <= 2) {
+      const sq = Math.min(targetW, targetH);
+      targetW = sq;
+      targetH = sq;
+    }
   }
   const fbo = resolveFboSize(targetW, targetH, canvas?.clientWidth, canvas?.clientHeight);
   const scale = Number.isFinite(renderScale) ? Math.max(0.5, Math.min(1.0, renderScale)) : 1.0;
@@ -288,6 +293,7 @@ export class RenderHost {
     this._raf = 0;
     this.particleSystem = null;
     this.waveformTunnel = null;
+    this.scenePlugins = new Map();
     this.particleError = "";
     this.activeScene = "";
     // ZUR-GH-008: sceneId / formationType / flowMode changes open a 250 ms trail decay window (keep <= 0.45).
@@ -305,7 +311,15 @@ export class RenderHost {
           this.particleError = error?.message || String(error);
         }
       }
-      if (this.waveformTunnel) {
+      for (const plugin of this.scenePlugins.values()) {
+        try {
+          plugin.gl = this.shaderHost.gl;
+          plugin.init();
+        } catch {
+          plugin.ready = false;
+        }
+      }
+      if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
         try {
           this.waveformTunnel.gl = this.shaderHost.gl;
           this.waveformTunnel.init();
@@ -325,16 +339,33 @@ export class RenderHost {
     }
   }
 
+  registerScenePlugin(sceneId, scenePlugin) {
+    if (!sceneId) return;
+    if (!scenePlugin) {
+      this.scenePlugins.delete(sceneId);
+      return;
+    }
+    this.scenePlugins.set(sceneId, scenePlugin);
+    if (sceneId === "waveform-ribbon-tunnel") this.waveformTunnel = scenePlugin;
+    if (this.shaderHost.width) {
+      scenePlugin.resize?.(this.shaderHost.width, this.shaderHost.height);
+    }
+  }
+
   setWaveformTunnel(scenePlugin) {
     this.waveformTunnel = scenePlugin;
-    if (scenePlugin && this.shaderHost.width) {
-      scenePlugin.resize(this.shaderHost.width, this.shaderHost.height);
+    if (scenePlugin) {
+      this.registerScenePlugin("waveform-ribbon-tunnel", scenePlugin);
+    } else {
+      this.scenePlugins.delete("waveform-ribbon-tunnel");
     }
   }
 
   /** Scene actually drawn this frame: requested ready scene, falling back cleanly to waveform-ribbon-tunnel. */
   resolveScene(preset) {
     if (PARTICLE_SCENE_IDS.includes(preset?.sceneId) && this.particleSystem?.ready) return preset.sceneId;
+    const plugin = this.scenePlugins.get(preset?.sceneId);
+    if (plugin?.ready) return preset.sceneId;
     if (preset?.sceneId === "waveform-ribbon-tunnel" && this.waveformTunnel?.ready) return preset.sceneId;
     if (this.shaderHost?.scenePrograms?.has(preset?.sceneId)) return preset.sceneId;
     return "waveform-ribbon-tunnel";
@@ -348,7 +379,12 @@ export class RenderHost {
     });
     this.shaderHost.resize(size.width, size.height);
     this.particleSystem?.resize(size.width, size.height);
-    this.waveformTunnel?.resize?.(size.width, size.height);
+    for (const plugin of this.scenePlugins.values()) {
+      plugin.resize?.(size.width, size.height);
+    }
+    if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
+      this.waveformTunnel.resize?.(size.width, size.height);
+    }
     return size;
   }
 
@@ -380,7 +416,12 @@ export class RenderHost {
     if (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height) {
       this.shaderHost.resize(size.width, size.height);
       this.particleSystem?.resize(size.width, size.height);
-      this.waveformTunnel?.resize?.(size.width, size.height);
+      for (const plugin of this.scenePlugins.values()) {
+        plugin.resize?.(size.width, size.height);
+      }
+      if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
+        this.waveformTunnel.resize?.(size.width, size.height);
+      }
     }
     let deltaSeconds;
     if (this.lastStamp !== 0) {
@@ -481,7 +522,9 @@ export class RenderHost {
       this.activeScene = scene;
     }
     if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
-    if (scene === "waveform-ribbon-tunnel" || this.shaderHost?.scenePrograms?.has(scene)) {
+    const activePlugin = this.scenePlugins.get(scene)
+      || (scene === "waveform-ribbon-tunnel" ? this.waveformTunnel : null);
+    if (activePlugin || this.shaderHost?.scenePrograms?.has(scene)) {
       this.shaderHost.setActiveSceneId(scene);
       const analyser = this.getAnalyser?.() ?? null;
       this.shaderHost.updateAudioTexture({
@@ -491,11 +534,13 @@ export class RenderHost {
         isSilent: Boolean(frame.isSilent) || gate <= 0.001,
       });
     }
-    if (scene === "waveform-ribbon-tunnel") {
-      this.waveformTunnel?.render({
+    if (activePlugin) {
+      activePlugin.render({
         audioData: this.shaderHost.audioPacker.data,
         audioTexture: this.shaderHost.audioTexture,
+        noiseTexture: this.shaderHost.noiseTexture,
         frame: this.shaderHost.frame,
+        bands: [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble],
         width: this.canvas.width,
         height: this.canvas.height,
         viewportXOffset: this.viewportXOffset,
@@ -507,6 +552,7 @@ export class RenderHost {
         gain: visual.gain ?? 1,
         palette: preset.particles?.colorPalette || "true-neon",
         cameraMode: visual.cameraMode || "tunnel-fly",
+        cameraZoom: preset.particles?.cameraZoom ?? 1.0,
       });
     } else if (PARTICLE_SCENE_IDS.includes(scene)) {
       {

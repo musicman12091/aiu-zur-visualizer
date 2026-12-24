@@ -8,8 +8,20 @@ export const PARTICLE_SCENE_ID = "particle-swarm-3d";
 export const PULSE_SCENE_ID = "pulse-field-3d";
 export const MEGASTRUCTURE_SCENE_ID = "megastructure-3d";
 export const RIBBON_TUNNEL_SCENE_ID = "waveform-ribbon-tunnel";
+export const KINTSUGI_SPIRE_SCENE_ID = "aiu-kintsugi-spire";
+export const CYBERGARDEN_SCENE_ID = "cybergarden-canopy";
+export const CYBER_CATHEDRAL_SCENE_ID = "aiu-cyber-cathedral";
+export const HERO_STAGE_SCENE_IDS = Object.freeze([
+  KINTSUGI_SPIRE_SCENE_ID, CYBERGARDEN_SCENE_ID, CYBER_CATHEDRAL_SCENE_ID,
+]);
 export const SCENE_IDS = Object.freeze([
-  PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID, RIBBON_TUNNEL_SCENE_ID,
+  PARTICLE_SCENE_ID,
+  PULSE_SCENE_ID,
+  MEGASTRUCTURE_SCENE_ID,
+  RIBBON_TUNNEL_SCENE_ID,
+  KINTSUGI_SPIRE_SCENE_ID,
+  CYBERGARDEN_SCENE_ID,
+  CYBER_CATHEDRAL_SCENE_ID,
 ]);
 /** Scenes drawn by the transform-feedback ParticleSystem3D. */
 export const PARTICLE_SCENE_IDS = Object.freeze([PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID]);
@@ -596,6 +608,9 @@ const SCENE_SHORT = {
   [PULSE_SCENE_ID]: "pulse",
   [MEGASTRUCTURE_SCENE_ID]: "mega",
   [RIBBON_TUNNEL_SCENE_ID]: "ribbon",
+  [KINTSUGI_SPIRE_SCENE_ID]: "spire",
+  [CYBERGARDEN_SCENE_ID]: "canopy",
+  [CYBER_CATHEDRAL_SCENE_ID]: "cathedral",
 };
 
 /** `?preset=scene:particles_flow:fish_shape:dart_size:1.5_k:6_spin:1_count:auto` */
@@ -647,6 +662,9 @@ export function decodePresetParam(value) {
       else if (raw === "pulse") result.sceneId = PULSE_SCENE_ID;
       else if (raw === "mega") result.sceneId = MEGASTRUCTURE_SCENE_ID;
       else if (raw === "ribbon") result.sceneId = RIBBON_TUNNEL_SCENE_ID;
+      else if (raw === "spire" || raw === KINTSUGI_SPIRE_SCENE_ID) result.sceneId = KINTSUGI_SPIRE_SCENE_ID;
+      else if (raw === "canopy" || raw === CYBERGARDEN_SCENE_ID) result.sceneId = CYBERGARDEN_SCENE_ID;
+      else if (raw === "cathedral" || raw === CYBER_CATHEDRAL_SCENE_ID) result.sceneId = CYBER_CATHEDRAL_SCENE_ID;
     } else if (key === "flow") result.particles.flowMode = raw;
     else if (key === "shape") result.particles.shape = raw;
     else if (key === "size") result.particles.particleSize = Number(raw);
@@ -1226,6 +1244,29 @@ export const SWARM_ORBIT_SPEED_DEFAULT = 0.24;
 export const SWARM_PITCH_SPEED_DEFAULT = 0.15;
 export const SWARM_ELEVATION_MAX_RAD = 0.68; // +/-38.96 deg vertical arc (gimbal-safe for up = (0, 1, 0))
 export const NEON_VORTEX_ORBIT_DIST = 6.0;   // ~2.0x closer than 11.5 baseline so ring + spiral arms fill frame
+export const SQUARE_ASPECT_MAX = 1.15;
+export const SQUARE_FRAMING_SCALE = 0.75;    // ZUR v8.0: ~25% tighter orbit distance on 1:1 square aspect <= 1.15
+
+/**
+ * ZUR v8.0 1:1 Square Broadcast Framing Calibration:
+ * Pulls ParticleSystem3D camera orbit distance ~25% tighter (0.75x) on square viewports (aspect <= 1.15)
+ * so A-tier formations command 85%-100% of the square field, while blending smoothly to 1.0x on 16:9 widescreen
+ * and preserving mobile portrait (< 0.65) Hor+/Vert+ framing.
+ */
+export function squareAspectOrbitScale(aspect = 16 / 9) {
+  if (!Number.isFinite(aspect) || aspect <= 0) return 1.0;
+  if (aspect <= SQUARE_ASPECT_MAX) {
+    if (aspect < 0.65) return 1.0;
+    if (aspect < 0.75) {
+      const u = (aspect - 0.65) / 0.10;
+      return 1.0 + (SQUARE_FRAMING_SCALE - 1.0) * (u * u * (3 - 2 * u));
+    }
+    return SQUARE_FRAMING_SCALE;
+  }
+  if (aspect >= 1.50) return 1.0;
+  const u = (aspect - SQUARE_ASPECT_MAX) / (1.50 - SQUARE_ASPECT_MAX);
+  return SQUARE_FRAMING_SCALE + (1.0 - SQUARE_FRAMING_SCALE) * (u * u * (3 - 2 * u));
+}
 
 /**
  * Zero-allocation spherical orbit camera writer for ParticleSystem3D.render().

@@ -854,6 +854,7 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   });
   assert.deepEqual([...SCENE_IDS], [
     "particle-swarm-3d", "pulse-field-3d", "megastructure-3d", "waveform-ribbon-tunnel",
+    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
   ]);
   assert.equal(MEGASTRUCTURE_SCENE_ID, "megastructure-3d");
   assert.ok(SCENE_IDS.includes("pulse-field-3d") && PULSE_SCENE_ID === "pulse-field-3d");
@@ -1261,7 +1262,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24"/);
+  assert.match(sw, /const CACHE = "zur-shell-v25"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1815,7 +1816,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_9");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 14), ["zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -2058,9 +2059,18 @@ test("ZUR-GH-013 unlocked deck: no HUD tabs, no enforceTabConstraints, every con
 });
 
 test("ZUR-GH-013 Quick Presets strip + Engine Selector: ids, labels, scene routing, never touch particleStyle", () => {
-  assert.deepEqual(gh010.QUICK_PRESETS.map((q) => q.label), ["Wormhole", "3D Brain", "Gargantua", "Ferrofluid Rings", "Spiral Galaxy", "Logo Text", "Megastructure", "Ribbon Tunnel"]);
-  assert.deepEqual(gh010.ENGINES.map((e) => e.label), ["3D Particle Engine", "Megastructure", "3D Pulse Field", "Waveform Ribbon Tunnel"]);
-  assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), ["particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel"]);
+  assert.deepEqual(gh010.QUICK_PRESETS.map((q) => q.label), [
+    "Wormhole", "3D Brain", "Gargantua", "Ferrofluid Rings", "Spiral Galaxy", "Logo Text", "Megastructure", "Ribbon Tunnel",
+    "AIU Kintsugi Spire", "Cybergarden Canopy", "AIU Cyber Cathedral",
+  ]);
+  assert.deepEqual(gh010.ENGINES.map((e) => e.label), [
+    "3D Particle Engine", "Megastructure", "3D Pulse Field", "Waveform Ribbon Tunnel",
+    "AIU Kintsugi Spire", "Cybergarden Canopy", "AIU Cyber Cathedral",
+  ]);
+  assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), [
+    "particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel",
+    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
+  ]);
   for (const style of ["crisp-dot", "dart3d", "synapse-node", "star-streak"]) {
     let preset = structuredClone(gh010.STAGE2_DEFAULT_PRESET);
     preset.particles.particleStyle = style;
@@ -2467,7 +2477,15 @@ const gh012App = await import("../src/app/AppState.js");
 const gh012Math = await import("../src/render/particleMath.js");
 
 test("ZUR-GH-013 sceneId is derived from the Engine Selector for every engine", () => {
-  const expected = { particles: "particle-swarm-3d", megastructure: "megastructure-3d", pulse: "pulse-field-3d", "ribbon-tunnel": "waveform-ribbon-tunnel" };
+  const expected = {
+    particles: "particle-swarm-3d",
+    megastructure: "megastructure-3d",
+    pulse: "pulse-field-3d",
+    "ribbon-tunnel": "waveform-ribbon-tunnel",
+    "kintsugi-spire": "aiu-kintsugi-spire",
+    cybergarden: "cybergarden-canopy",
+    "cyber-cathedral": "aiu-cyber-cathedral",
+  };
   assert.deepEqual([...gh012App.ENGINE_IDS], Object.keys(expected));
   for (const [engine, scene] of Object.entries(expected)) {
     assert.equal(gh012App.sceneForEngine(engine), scene, engine);
@@ -2652,7 +2670,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3595,7 +3613,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24"/);
+  assert.match(sw, /const CACHE = "zur-shell-v25"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3662,7 +3680,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25";/);
 });
 
 
@@ -3675,21 +3693,22 @@ test("ZUR v6.5 (1) ShowDirector Full-Arsenal Deck: chaos >= 20, chill >= 8, club
   assert.ok(club.length >= 10, `club has ${club.length} >= 10`);
   assert.ok(chaos.length >= 20, `chaos has ${chaos.length} >= 20`);
 
-  // Chaos covers ALL 5 sceneIds and ALL 3 pulse layouts
+  // Chaos covers ALL 7 active sceneIds and full-bleed Chladni wave-grid layout (generic textbook dot spheres purged in v8.0)
   const chaosScenes = new Set(chaos.map((l) => l.sceneId));
-  for (const s of ["particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel"]) {
+  for (const s of [
+    "particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel",
+    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
+  ]) {
     assert.ok(chaosScenes.has(s), `chaos covers scene ${s}`);
   }
   const chaosPulseLayouts = new Set(chaos.filter((l) => l.sceneId === "pulse-field-3d").map((l) => l.particles?.pulseLayout));
-  for (const layout of ["band-clouds", "geodesic-sphere", "wave-grid"]) {
-    assert.ok(chaosPulseLayouts.has(layout), `chaos covers pulse layout ${layout}`);
-  }
+  assert.ok(chaosPulseLayouts.has("wave-grid"), "chaos covers full-bleed wave-grid layout");
 
-  // Chaos covers EVERY major 3D formation
+  // Chaos covers EVERY standout A-tier 3D formation (generic textbook supernova-shell & wormhole purged from ShowDirector in v8.0)
   const chaosFormations = new Set(chaos.map((l) => l.particles?.formationType).filter(Boolean));
   for (const f of [
-    "wormhole", "supermassive-blackhole", "neural-brain", "living-galaxy", "neon-tunnel",
-    "polygon-rings", "supernova-shell", "fractal-core", "harmonic-ferrofluid", "free-3d",
+    "supermassive-blackhole", "neural-brain", "living-galaxy", "neon-tunnel",
+    "polygon-rings", "fractal-core", "harmonic-ferrofluid", "free-3d",
   ]) {
     assert.ok(chaosFormations.has(f), `chaos covers formation ${f}`);
   }
@@ -3763,7 +3782,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v24";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25";/);
 });
 
 
@@ -3877,7 +3896,7 @@ test("ZUR v6.6 (3) Crisp 4-scene ShowDirector full arsenal (chaos >= 24, chill >
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24";/);
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
   assert.match(sw, /VelocityMedia\.js/);
 });
 
@@ -3954,7 +3973,7 @@ test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 z
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24";/);
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
@@ -3999,12 +4018,12 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   const sd = await import("../src/director/ShowDirector.js");
   assert.equal(SCENE_IDS.includes("aurora-ribbons"), false, "aurora-ribbons absent from SCENE_IDS");
   assert.equal(SCENE_IDS.includes("spectral-canyon-3d"), false, "spectral-canyon-3d absent from SCENE_IDS");
-  assert.equal(SCENE_IDS.length, 4, "4 crisp active scenes remain");
+  assert.equal(SCENE_IDS.length, 7, "7 crisp active broadcast scenes registered");
   assert.equal(app.ENGINES.some((e) => e.sceneId === "aurora-ribbons" || e.sceneId === "spectral-canyon-3d"), false);
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24";/);
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4085,7 +4104,7 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 
 
   // PWA cache bump zur-shell-v22 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24";/);
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
 
@@ -4263,7 +4282,7 @@ test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out
   assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24";/);
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
   assert.doesNotMatch(sw, /"\/assets\//);
 });
@@ -4292,6 +4311,7 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
   // Absent from scene registry, UI engine pickers, quick presets, built-in presets, and ShowDirector looks
   assert.deepEqual([...pmMod.SCENE_IDS], [
     "particle-swarm-3d", "pulse-field-3d", "megastructure-3d", "waveform-ribbon-tunnel",
+    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
   ]);
   for (const dead of [...yanked, ...priorRemoved]) {
     assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
@@ -4315,7 +4335,7 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
 
   // Zero-404 Service Worker precache check on zur-shell-v22
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v24";/);
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
   assert.doesNotMatch(sw, /"\/assets\//, "zero leading-slash /assets/ paths");
   const assetsMatch = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
@@ -4451,10 +4471,10 @@ test("ZUR v7.1 (3) 64-ring Oblique 3D Topographic Cliff Wall (z=mix(3.4,0.72,pow
   assert.equal(wt.FUNNEL_Z_THROAT, 3.4);
   assert.equal(wt.FUNNEL_Z_RIM, 0.72);
   assert.equal(wt.FUNNEL_R_THROAT, 0.34);
-  assert.equal(wt.FUNNEL_R_RIM, 1.95);
+  assert.equal(wt.FUNNEL_R_RIM, 2.56);
   for (const t of [0, 0.1, 0.25, 0.5, 0.75, 1.0]) {
     const expectedZ = 3.4 + (0.72 - 3.4) * Math.pow(t, 0.88);
-    const expectedR = 0.34 + (1.95 - 0.34) * Math.pow(t, 1.12);
+    const expectedR = 0.34 + (2.56 - 0.34) * Math.pow(t, 1.12);
     assert.ok(Math.abs(wt.funnelDepthZ(t) - expectedZ) < 1e-12, `z(${t}) exact`);
     assert.ok(Math.abs(wt.baseRadiusForAge(t) - expectedR) < 1e-12, `R(${t}) exact`);
   }
@@ -4578,7 +4598,7 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
     assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
   }
   assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
-  assert.match(swSrc, /const CACHE = "zur-shell-v24";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v25";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
   assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
@@ -4931,7 +4951,7 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
   assert.ok(neonVortexLook.particles.particleSize <= 0.55, "Neon Vortex uses delicate fine particleSize <= 0.55");
   assert.equal(pmMod.NEON_VORTEX_ORBIT_DIST, 6.0, "Neon Vortex zoomed ~2.0x closer (dist = 6.0 vs 11.5)");
 
-  const particleLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId !== "waveform-ribbon-tunnel");
+  const particleLooks = sdMod.CURATED_LOOKS.filter((l) => pmMod.PARTICLE_SCENE_IDS.includes(l.sceneId));
   const orbitLooks = particleLooks.filter((l) => (l.particles?.kaleidoSegments ?? 0) === 0);
   const kaleidoLooks = particleLooks.filter((l) => (l.particles?.kaleidoSegments ?? 0) > 0);
   const tunnelLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "waveform-ribbon-tunnel");
@@ -4952,12 +4972,16 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
   const coveredKaleido = new Set(sdMod.CURATED_LOOKS.map((l) => l.particles?.kaleidoSegments));
 
   for (const s of pmMod.SCENE_IDS) assert.ok(coveredScenes.has(s), `100% scene coverage: ${s}`);
-  for (const f of pmMod.FORMATION_TYPES) assert.ok(coveredFormations.has(f), `100% formation coverage: ${f}`);
+  for (const f of pmMod.FORMATION_TYPES.filter((x) => !sdMod.PURGED_TEXTBOOK_FORMATIONS.includes(x))) {
+    assert.ok(coveredFormations.has(f), `100% standout formation coverage: ${f}`);
+  }
   for (const fl of pmMod.FLOW_MODES) assert.ok(coveredFlows.has(fl), `100% flow coverage: ${fl}`);
   for (const sh of pmMod.PARTICLE_SHAPES) assert.ok(coveredShapes.has(sh), `100% shape coverage: ${sh}`);
   for (const st of pmMod.PARTICLE_STYLES) assert.ok(coveredStyles.has(st), `100% particleStyle coverage: ${st}`);
   for (const tr of pmMod.TRAIL_TYPES) assert.ok(coveredTrails.has(tr), `100% trailType coverage: ${tr}`);
-  for (const pl of pmMod.PULSE_LAYOUTS) assert.ok(coveredPulse.has(pl), `100% pulseLayout coverage: ${pl}`);
+  for (const pl of pmMod.PULSE_LAYOUTS.filter((x) => !sdMod.PURGED_TEXTBOOK_PULSE_LAYOUTS.includes(x))) {
+    assert.ok(coveredPulse.has(pl), `100% standout pulseLayout coverage: ${pl}`);
+  }
   for (const cp of pmMod.COLOR_PALETTES) assert.ok(coveredPalettes.has(cp), `100% colorPalette coverage: ${cp}`);
   for (const km of pmMod.KINETIC_MODES) assert.ok(coveredKinetics.has(km), `100% kineticMode coverage: ${km}`);
   for (const os of pmMod.OSCILLATION_TYPES) assert.ok(coveredOsc.has(os), `100% oscillationType coverage: ${os}`);
@@ -5027,7 +5051,7 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
     assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
     assert.equal(sdMod.CURATED_LOOKS.some((l) => l.sceneId === dead), false, `${dead} absent from ShowDirector`);
   }
-  assert.match(swSrc, /const CACHE = "zur-shell-v24";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v25";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
 
@@ -5042,6 +5066,232 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
   assert.equal(Math.max(...pmMod.rotateChromaSat(neonIn, 0.37, 0.0)), 0, "True Silence Gate maxRGB === 0 on live hue-shift");
   assert.equal(Math.max(...pmMod.rotateChromaSat([0, 0, 0], 0.37, 1.0)), 0, "zero input stays [0,0,0] on live hue-shift");
   assert.equal(Math.max(...wtMod.sampleCanyonColor({ energy: 0, emission: 0 })), 0, "True Silence Gate maxRGB === 0 on canyon");
+});
+
+// ---------------------------------------------------------------- ZUR v8.0 (Full-Square-Field 1:1 Broadcast Stage Overhaul: 3 Hero Scenes, Purge Textbook Shapes, rMax >= 1.54, 0.75x Square Framing, zur-shell-v25)
+
+test("ZUR v8.0 (1) 3 bespoke modular 1:1 square hero scenes (aiu-kintsugi-spire, cybergarden-canopy, aiu-cyber-cathedral): geometry budgets <=32k verts / <=12k points, 0 extra FBOs, 0 fBm fog, True Silence Gate maxRGB===0 & strict finally GL state cleanup", async () => {
+  const spireMod = await import("../src/render/AiuKintsugiSpire.js");
+  const canopyMod = await import("../src/render/CybergardenCanopy.js");
+  const cathMod = await import("../src/render/AiuCyberCathedral.js");
+
+  // 1. Geometry budgets & structural requirements
+  const spireGeom = spireMod.buildSpireGeometry();
+  assert.ok(spireGeom.ribbonVertexCount > 6000 && spireGeom.ribbonVertexCount <= 32000, `Spire ribbon verts ${spireGeom.ribbonVertexCount} <= 32k`);
+  assert.ok(spireGeom.sparkCount > 0 && spireGeom.sparkCount <= 12000, `Spire sparks ${spireGeom.sparkCount} <= 12k`);
+  assert.ok(spireMod.SPIRE_CARRIER_MAX_RADIUS >= 1.54, `Spire carrier rings expand to r = ${spireMod.SPIRE_CARRIER_MAX_RADIUS} >= 1.54`);
+
+  const canopyGeom = canopyMod.buildCybergardenGeometry();
+  assert.ok(canopyGeom.curvedBranchCount >= 1000, `Cybergarden curved 3D branches ${canopyGeom.curvedBranchCount} >= 1000`);
+  assert.ok(canopyGeom.crossLinkCount >= 40, `Cybergarden anastomosis cross-links ${canopyGeom.crossLinkCount} >= 40`);
+  assert.equal(canopyGeom.cornerRootCount, 8, "Cybergarden anchors twin vascular trunks directly into ALL FOUR CORNERS");
+  assert.ok(canopyGeom.veinVertexCount <= 32000, `Cybergarden vein verts ${canopyGeom.veinVertexCount} <= 32k`);
+  assert.equal(canopyGeom.sporeCount, 12000, "Cybergarden renders 12,000 delicate 0.7px spore particles (<= 12k cap)");
+
+  // Verify Cybergarden has ZERO centered ball (4 corner quadrants carry substantially more spores & branches than r < 0.20 center disk)
+  let centerSpores = 0;
+  const cornerQuadSpores = [0, 0, 0, 0];
+  for (let i = 0; i < canopyGeom.sporeCount; i += 1) {
+    const sx = canopyGeom.sporeData[i * 4];
+    const sy = canopyGeom.sporeData[i * 4 + 1];
+    if (Math.hypot(sx, sy) < 0.18) centerSpores += 1;
+    if (Math.abs(sx) > 0.55 && Math.abs(sy) > 0.55) {
+      const q = (sx > 0 ? 1 : 0) + (sy > 0 ? 2 : 0);
+      cornerQuadSpores[q] += 1;
+    }
+  }
+  for (let q = 0; q < 4; q += 1) {
+    assert.ok(cornerQuadSpores[q] > 400, `Cybergarden corner quadrant ${q} richly populated (${cornerQuadSpores[q]} spores)`);
+    assert.ok(cornerQuadSpores[q] > centerSpores * 1.5, `Cybergarden zero centered ball (corner q${q}=${cornerQuadSpores[q]} >> center=${centerSpores})`);
+  }
+
+  const cathGeom = cathMod.buildCathedralGeometry();
+  assert.equal(cathMod.CATHEDRAL_BAY_COUNT, 28, "Cyber Cathedral flies through 28 seamless z-wrapping architectural bays");
+  assert.equal(cathGeom.fftBarCount, 64, "Cyber Cathedral etches 64 live vertical gold FFT spectrum bars up Left & Right wall pillars");
+  assert.equal(cathMod.CATHEDRAL_SIGN_INTERVAL, 6, "Cyber Cathedral mounts 3D neon vector AIU archway sign every 6th gate");
+  for (let idx = 0; idx < 36; idx += 1) {
+    assert.equal(cathMod.isAiuSignGate(idx), idx % 6 === 0, `AIU sign gate check at bay ${idx}`);
+  }
+  const totalCathVerts = cathGeom.solidVertexCount + cathGeom.ribbonVertexCount;
+  assert.ok(totalCathVerts <= 32000, `Cyber Cathedral total verts ${totalCathVerts} <= 32k`);
+  assert.ok(cathGeom.dustCount <= 12000, `Cyber Cathedral dust points ${cathGeom.dustCount} <= 12k`);
+
+  // 2. Zero extra FBOs, zero blurry fBm fog, zero dynamic [] GLSL indexing across all 3 scene modules
+  for (const file of [
+    "src/render/AiuKintsugiSpire.js",
+    "src/render/CybergardenCanopy.js",
+    "src/render/AiuCyberCathedral.js",
+  ]) {
+    const code = stripComments(read(file));
+    assert.doesNotMatch(code, /createFramebuffer|RGBA16F|RGBA32F/, `${file} allocates 0 extra FBOs`);
+    assert.doesNotMatch(code, /\bfbm\s*\(/i, `${file} uses 0 blurry fBm plasma fog`);
+  }
+
+  // 3. Deterministic True Silence Gate (0 audio => maxRGB === 0) & active palette verification
+  assert.deepEqual(spireMod.sampleKintsugiPlateJS(0.82, 0.82, { emission: 0, cleanGate: 1 }), [0, 0, 0]);
+  assert.deepEqual(spireMod.sampleKintsugiPlateJS(-0.82, 0.82, { emission: 1, cleanGate: 0 }), [0, 0, 0]);
+  assert.ok(Math.max(...spireMod.sampleKintsugiPlateJS(0.82, 0.82, { emission: 1, cleanGate: 1 })) > 0.015);
+
+  assert.deepEqual(canopyMod.sampleCanopyVeinColorJS({ emission: 0, cleanGate: 1 }), [0, 0, 0]);
+  assert.deepEqual(canopyMod.sampleCanopyVeinColorJS({ emission: 1, cleanGate: 0 }), [0, 0, 0]);
+  const activeVein = canopyMod.sampleCanopyVeinColorJS({ pathDist: 0.35, pulseClock: 0.35 * 1.45 - 0.5, onset: 1.0, emission: 1, cleanGate: 1 });
+  assert.ok(Math.max(...activeVein) > 0.85, "Cybergarden inward beat pulse blazes bright white-gold/cyan");
+
+  assert.deepEqual(cathMod.sampleCathedralObsidianJS({ emission: 0, cleanGate: 1 }), [0, 0, 0]);
+  assert.deepEqual(cathMod.sampleCathedralObsidianJS({ emission: 1, cleanGate: 0 }), [0, 0, 0]);
+
+  // 4. Mock WebGL2 state machine verification: finally-block restores DEPTH_TEST=false, BLEND=false, POLYGON_OFFSET_FILL=false, depthMask=true
+  for (const [SceneClass, label] of [
+    [spireMod.AiuKintsugiSpire, "AiuKintsugiSpire"],
+    [canopyMod.CybergardenCanopy, "CybergardenCanopy"],
+    [cathMod.AiuCyberCathedral, "AiuCyberCathedral"],
+  ]) {
+    const state = { depthTest: false, blend: false, polyOffset: false, depthMask: true, draws: 0 };
+    const mockGl = {
+      VERTEX_SHADER: 0x8B31, FRAGMENT_SHADER: 0x8B30, COMPILE_STATUS: 0x8B81, LINK_STATUS: 0x8B82,
+      ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88E4, FLOAT: 0x1406, FRAMEBUFFER: 0x8D40,
+      DEPTH_TEST: 0x0B71, CULL_FACE: 0x0B44, BLEND: 0x0BE2, POLYGON_OFFSET_FILL: 0x8037,
+      LEQUAL: 0x0203, COLOR_BUFFER_BIT: 0x4000, DEPTH_BUFFER_BIT: 0x0100,
+      ONE: 1, ONE_MINUS_SRC_ALPHA: 0x0303, TRIANGLES: 0x0004, POINTS: 0x0000,
+      TEXTURE0: 0x84C0, TEXTURE_2D: 0x0DE1,
+      createShader: () => ({}), shaderSource: () => {}, compileShader: () => {},
+      getShaderParameter: () => true, deleteShader: () => {},
+      createProgram: () => ({}), attachShader: () => {}, linkProgram: () => {},
+      getProgramParameter: () => true, deleteProgram: () => {},
+      getUniformLocation: (_p, name) => ({ name }),
+      createVertexArray: () => ({}), bindVertexArray: () => {}, deleteVertexArray: () => {},
+      createBuffer: () => ({}), bindBuffer: () => {}, bufferData: () => {}, deleteBuffer: () => {},
+      enableVertexAttribArray: () => {}, vertexAttribPointer: () => {},
+      bindFramebuffer: () => {}, viewport: () => {}, clearColor: () => {}, clear: () => {},
+      enable: (cap) => {
+        if (cap === 0x0B71) state.depthTest = true;
+        if (cap === 0x0BE2) state.blend = true;
+        if (cap === 0x8037) state.polyOffset = true;
+      },
+      disable: (cap) => {
+        if (cap === 0x0B71) state.depthTest = false;
+        if (cap === 0x0BE2) state.blend = false;
+        if (cap === 0x8037) state.polyOffset = false;
+      },
+      depthFunc: () => {},
+      depthMask: (flag) => { state.depthMask = flag; },
+      polygonOffset: () => {}, blendFunc: () => {}, useProgram: () => {},
+      uniform1f: () => {}, uniform2f: () => {}, uniform1i: () => {},
+      activeTexture: () => {}, bindTexture: () => {},
+      drawArrays: () => { state.draws += 1; },
+    };
+    const scene = new SceneClass(mockGl);
+    scene.render({
+      audioTexture: {}, noiseTexture: {},
+      frame: { delta: 0.016, bass: 0.85, mid: 0.72, high: 0.65, onset: 0.9 },
+      width: 1000, height: 1000, emission: 1, cleanGate: 1,
+    });
+    assert.ok(state.draws >= 2, `${label} executed ${state.draws} draws on active musical frame`);
+    assert.equal(state.depthTest, false, `${label} restores DEPTH_TEST=false on active exit`);
+    assert.equal(state.blend, false, `${label} restores BLEND=false on active exit`);
+    assert.equal(state.polyOffset, false, `${label} restores POLYGON_OFFSET_FILL=false on active exit`);
+    assert.equal(state.depthMask, true, `${label} restores depthMask(true) on active exit`);
+
+    state.draws = 0;
+    scene.render({
+      audioTexture: {}, noiseTexture: {},
+      frame: { delta: 0.016, bass: 0, mid: 0, high: 0, onset: 0 },
+      width: 1000, height: 1000, emission: 0, cleanGate: 0,
+    });
+    assert.equal(state.draws, 0, `${label} executes 0 draws during True Silence Gate`);
+    assert.equal(state.depthTest, false, `${label} restores DEPTH_TEST=false on silent exit`);
+    assert.equal(state.blend, false, `${label} restores BLEND=false on silent exit`);
+    assert.equal(state.depthMask, true, `${label} restores depthMask(true) on silent exit`);
+  }
+});
+
+test("ZUR v8.0 (2) 1:1 Square Full-Field Calibration (WaveformRibbonTunnel rMax >= 1.54 > sqrt(2), ParticleSystem3D 0.75x square framing), Textbook Shape Purge + Safe Preset Migration, 6-Class Interleaved ShowDirector & zur-shell-v25", async () => {
+  const wtMod = await import("../src/render/WaveformRibbonTunnel.js");
+  const pmMod = await import("../src/render/particleMath.js");
+  const rhMod = await import("../src/render/RenderHost.js");
+  const sdMod = await import("../src/director/ShowDirector.js");
+  const appMod = await import("../src/app/AppState.js");
+
+  // 1. WaveformRibbonTunnel 1:1 square corner coverage: outerRingMinNdcRadius >= 1.54 (> sqrt(2) = 1.4142) across all camera modes
+  assert.ok(wtMod.SQUARE_NDC_R_MIN >= 1.54);
+  for (const cameraMode of ["static", "tunnel-fly", "orbit-3d", "beat-bank"]) {
+    for (const time of [0, 1.7, 3.9, 6.4]) {
+      const minR = wtMod.outerRingMinNdcRadius({ aspect: 1.0, time, cameraMode, onset: 0.85 });
+      assert.ok(minR >= 1.54 && minR > Math.SQRT2,
+        `WaveformRibbonTunnel 1:1 square outer rim min NDC radius ${minR.toFixed(3)} >= 1.54 (${cameraMode}, t=${time})`);
+    }
+  }
+
+  // 2. ParticleSystem3D ~25% tighter framing on square aspect <= 1.15, 1.0x on 16:9 widescreen, native 1000x1000 render size
+  assert.equal(pmMod.squareAspectOrbitScale(1.0), 0.75, "1:1 square pulls ParticleSystem3D orbit 25% closer (0.75x)");
+  assert.equal(pmMod.squareAspectOrbitScale(1.15), 0.75, "aspect 1.15 pulls ParticleSystem3D orbit 25% closer (0.75x)");
+  assert.equal(pmMod.squareAspectOrbitScale(16 / 9), 1.0, "16:9 widescreen keeps 1.0x orbit scale");
+  const sqSize = rhMod.resolveRenderSize(appMod.MODE_A_PRESET, { clientWidth: 1000, clientHeight: 1000 }, { isSoftware: false });
+  assert.equal(sqSize.width, 1000);
+  assert.equal(sqSize.height, 1000);
+  assert.equal(sqSize.fps, 60);
+
+  // 3. Purge generic textbook centered dot-shapes from ShowDirector while keeping preset enum validation/migration safe
+  for (const look of sdMod.CURATED_LOOKS) {
+    assert.notEqual(look.particles?.pulseLayout, "geodesic-sphere", `${look.id} purged geodesic-sphere`);
+    assert.notEqual(look.particles?.pulseLayout, "band-clouds", `${look.id} purged band-clouds`);
+    assert.notEqual(look.particles?.formationType, "supernova-shell", `${look.id} purged supernova-shell`);
+    assert.notEqual(look.particles?.formationType, "wormhole", `${look.id} purged plain torus/wormhole`);
+  }
+  // Legacy saved presets using geodesic-sphere, supernova-shell, or wormhole still validate & migrate without crashing
+  for (const legacyPatch of [
+    { sceneId: "pulse-field-3d", particles: { pulseLayout: "geodesic-sphere" } },
+    { sceneId: "particle-swarm-3d", particles: { formationType: "supernova-shell" } },
+    { sceneId: "particle-swarm-3d", particles: { formationType: "wormhole" } },
+  ]) {
+    const legacyPreset = structuredClone(appMod.STAGE2_DEFAULT_PRESET);
+    legacyPreset.sceneId = legacyPatch.sceneId;
+    Object.assign(legacyPreset.particles, legacyPatch.particles);
+    assert.equal(appMod.validatePreset(legacyPreset).ok, true, "legacy preset enum remains backward-compatible");
+  }
+
+  // 4. All 3 new hero scenes curated with multi-palette variants (AIU Gold/Crimson, High-Voltage Cyan/Orchid, Active Hue-Shift)
+  //    and 6-class interleaving guarantees 0 consecutive looks sharing a scene class across 150 steps per vibe
+  for (const heroId of ["aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral"]) {
+    const heroLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId === heroId);
+    assert.ok(heroLooks.length >= 6, `${heroId} has ${heroLooks.length} >= 6 curated looks`);
+    assert.ok(heroLooks.some((l) => l.particles?.colorPalette === "golden-cortex" || l.particles?.colorPalette === "crimson-pulse"),
+      `${heroId} includes AIU Gold/Crimson variant`);
+    assert.ok(heroLooks.some((l) => l.particles?.colorPalette === "true-neon"),
+      `${heroId} includes High-Voltage Cyan/Orchid variant`);
+    assert.ok(heroLooks.some((l) => (l.visual?.hueCycleSpeed ?? 0) > 0),
+      `${heroId} includes Active Hue-Shift variant`);
+  }
+
+  let rngSeed = 800080;
+  const rng = () => { rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0; return rngSeed / 4294967296; };
+  for (const vibe of ["chill", "club", "chaos"]) {
+    const dir = new sdMod.ShowDirector({ mode: vibe, rng });
+    let prevCat = sdMod.lookCategory(dir.activeLook);
+    let prevId = dir.activeLook.id;
+    for (let step = 0; step < 150; step += 1) {
+      const next = dir.nextLook();
+      const cat = sdMod.lookCategory(next);
+      assert.notEqual(next.id, prevId, `${vibe} step ${step}: 0 consecutive duplicate look IDs`);
+      assert.notEqual(cat, prevCat, `${vibe} step ${step}: 0 consecutive same-scene-class looks (${prevCat} -> ${cat})`);
+      prevCat = cat;
+      prevId = next.id;
+    }
+  }
+
+  // 5. Service Worker zur-shell-v25 precaches all 3 new modular scenes with relative ./ paths & 0 404s
+  const sw = read("sw.js");
+  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /self\.skipWaiting\(\)/);
+  assert.match(sw, /self\.clients\.claim\(\)/);
+  for (const modPath of [
+    "./src/render/AiuKintsugiSpire.js",
+    "./src/render/CybergardenCanopy.js",
+    "./src/render/AiuCyberCathedral.js",
+  ]) {
+    assert.ok(sw.includes(`"${modPath}"`), `sw.js precaches ${modPath}`);
+    assert.equal(existsSync(modPath.slice(2)), true, `${modPath} exists on disk`);
+  }
 });
 
 

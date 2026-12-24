@@ -275,6 +275,7 @@ export class ControlHUD {
       button.type = "button";
       button.id = `engine-${engine.id}`;
       button.dataset.engine = engine.id;
+      button.dataset.sceneId = engine.sceneId;
       button.setAttribute("role", "radio");
       button.addEventListener("click", () => this.handlers.engine?.(engine.id));
       this.engineButtons[engine.id] = button;

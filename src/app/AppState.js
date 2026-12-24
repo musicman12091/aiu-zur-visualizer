@@ -8,6 +8,10 @@ import {
   MEGASTRUCTURE_SCENE_ID,
   PULSE_SCENE_ID,
   RIBBON_TUNNEL_SCENE_ID,
+  KINTSUGI_SPIRE_SCENE_ID,
+  CYBERGARDEN_SCENE_ID,
+  CYBER_CATHEDRAL_SCENE_ID,
+  HERO_STAGE_SCENE_IDS,
   NOISE_GATE_DEFAULT,
   NOISE_GATE_RANGE,
   RUNTIME_PROFILES,
@@ -31,7 +35,16 @@ import {
   normalizeParticles,
 } from "../render/particleMath.js";
 
-export { SCENE_IDS, PARTICLE_SCENE_ID, FLOW_MODES, FORMATION_TYPES };
+export {
+  SCENE_IDS,
+  HERO_STAGE_SCENE_IDS,
+  KINTSUGI_SPIRE_SCENE_ID,
+  CYBERGARDEN_SCENE_ID,
+  CYBER_CATHEDRAL_SCENE_ID,
+  PARTICLE_SCENE_ID,
+  FLOW_MODES,
+  FORMATION_TYPES,
+};
 
 export const SCHEMA_VERSION = 1;
 export const INPUT_MODES = Object.freeze(["tab-capture", "microphone", "oscillator"]);
@@ -166,12 +179,15 @@ const STAGE2_BASE_PRESET = {
 // ZUR-GH-013 deleted the HUD tabs, TAB_RULES, enforceTabConstraints and the Blood & Swarm tab. Every control is always
 // available and nothing snaps back: presets only validate and clamp ranges.
 
-/** Engine Selector: the four crisp active renderers, mapped to scene ids. */
+/** Engine Selector: the seven crisp active broadcast renderers, mapped to scene ids. */
 export const ENGINES = Object.freeze([
   Object.freeze({ id: "particles", sceneId: PARTICLE_SCENE_ID, label: "3D Particle Engine" }),
   Object.freeze({ id: "megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, label: "Megastructure" }),
   Object.freeze({ id: "pulse", sceneId: PULSE_SCENE_ID, label: "3D Pulse Field" }),
   Object.freeze({ id: "ribbon-tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, label: "Waveform Ribbon Tunnel" }),
+  Object.freeze({ id: "kintsugi-spire", sceneId: KINTSUGI_SPIRE_SCENE_ID, label: "AIU Kintsugi Spire" }),
+  Object.freeze({ id: "cybergarden", sceneId: CYBERGARDEN_SCENE_ID, label: "Cybergarden Canopy" }),
+  Object.freeze({ id: "cyber-cathedral", sceneId: CYBER_CATHEDRAL_SCENE_ID, label: "AIU Cyber Cathedral" }),
 ]);
 export const ENGINE_IDS = Object.freeze(ENGINES.map((engine) => engine.id));
 export function engineForScene(sceneId) {
@@ -194,6 +210,9 @@ export const QUICK_PRESETS = Object.freeze([
   Object.freeze({ id: "logo", label: "Logo Text", sceneId: PARTICLE_SCENE_ID, particles: Object.freeze({ formationType: "logo-attractor", kineticMode: "off" }) }),
   Object.freeze({ id: "megastructure", label: "Megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, particles: Object.freeze({ formationType: "fractal-core" }) }),
   Object.freeze({ id: "ribbon-tunnel", label: "Ribbon Tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "kintsugi-spire", label: "AIU Kintsugi Spire", sceneId: KINTSUGI_SPIRE_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "cybergarden", label: "Cybergarden Canopy", sceneId: CYBERGARDEN_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "cyber-cathedral", label: "AIU Cyber Cathedral", sceneId: CYBER_CATHEDRAL_SCENE_ID, particles: Object.freeze({}) }),
 ]);
 export const QUICK_PRESET_IDS = Object.freeze(QUICK_PRESETS.map((entry) => entry.id));
 

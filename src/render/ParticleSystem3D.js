@@ -29,6 +29,7 @@ import {
   NEON_VORTEX_ORBIT_DIST,
   SWARM_ORBIT_SPEED_DEFAULT,
   SWARM_PITCH_SPEED_DEFAULT,
+  squareAspectOrbitScale,
   writeSwarmOrbitEye,
   cleanGate,
   gatedTrailKeep,
@@ -511,6 +512,7 @@ export class ParticleSystem3D {
       : neuralBrain ? (10.6 - (frame.bass || 0) * 0.30)
       : (11.5 - (frame.bass || 0) * 0.90);
     if (mega && cameraMode === "tunnel-fly") baseDist = 9.4 + Math.sin(camTime * 0.55) * 2.0 - (frame.bass || 0) * 0.75;
+    baseDist *= squareAspectOrbitScale(this.width / (this.height || 1));
     writeSwarmOrbitEye(
       this.eye,
       camTime,
