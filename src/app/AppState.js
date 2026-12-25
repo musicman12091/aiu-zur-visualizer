@@ -1,5 +1,6 @@
 import { PALETTE_IDS } from "../controls/palettes.js";
 import {
+  BUTTERCHURN_SCENE_ID,
   CAMERA_ZOOM_RANGE,
   COLOR_PALETTES,
   COUNT_TIERS,
@@ -8,9 +9,8 @@ import {
   MEGASTRUCTURE_SCENE_ID,
   PULSE_SCENE_ID,
   RIBBON_TUNNEL_SCENE_ID,
-  KINTSUGI_SPIRE_SCENE_ID,
-  CYBERGARDEN_SCENE_ID,
-  CYBER_CATHEDRAL_SCENE_ID,
+  DIEGETIC_KINTSUGI_SCENE_ID,
+  DEMOSCENE_KIFS_SCENE_ID,
   HERO_STAGE_SCENE_IDS,
   NOISE_GATE_DEFAULT,
   NOISE_GATE_RANGE,
@@ -34,16 +34,28 @@ import {
   TRAIL_TYPES,
   normalizeParticles,
 } from "../render/particleMath.js";
+import {
+  DEFAULT_MILKDROP_PRESET_ID,
+  MILKDROP_PRESETS,
+  MILKDROP_PRESET_IDS,
+  formatMilkdropAuthorCredit,
+  getMilkdropPresetMeta,
+} from "../render/milkdropCatalog.js";
 
 export {
   SCENE_IDS,
   HERO_STAGE_SCENE_IDS,
-  KINTSUGI_SPIRE_SCENE_ID,
-  CYBERGARDEN_SCENE_ID,
-  CYBER_CATHEDRAL_SCENE_ID,
+  BUTTERCHURN_SCENE_ID,
+  DIEGETIC_KINTSUGI_SCENE_ID,
+  DEMOSCENE_KIFS_SCENE_ID,
   PARTICLE_SCENE_ID,
   FLOW_MODES,
   FORMATION_TYPES,
+  MILKDROP_PRESETS,
+  MILKDROP_PRESET_IDS,
+  DEFAULT_MILKDROP_PRESET_ID,
+  getMilkdropPresetMeta,
+  formatMilkdropAuthorCredit,
 };
 
 export const SCHEMA_VERSION = 1;
@@ -185,9 +197,9 @@ export const ENGINES = Object.freeze([
   Object.freeze({ id: "megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, label: "Megastructure" }),
   Object.freeze({ id: "pulse", sceneId: PULSE_SCENE_ID, label: "3D Pulse Field" }),
   Object.freeze({ id: "ribbon-tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, label: "Waveform Ribbon Tunnel" }),
-  Object.freeze({ id: "kintsugi-spire", sceneId: KINTSUGI_SPIRE_SCENE_ID, label: "AIU Kintsugi Spire" }),
-  Object.freeze({ id: "cybergarden", sceneId: CYBERGARDEN_SCENE_ID, label: "Cybergarden Canopy" }),
-  Object.freeze({ id: "cyber-cathedral", sceneId: CYBER_CATHEDRAL_SCENE_ID, label: "AIU Cyber Cathedral" }),
+  Object.freeze({ id: "butterchurn", sceneId: BUTTERCHURN_SCENE_ID, label: "Butterchurn MilkDrop" }),
+  Object.freeze({ id: "kintsugi-fluid", sceneId: DIEGETIC_KINTSUGI_SCENE_ID, label: "Diegetic Kintsugi Fluid" }),
+  Object.freeze({ id: "kifs-laser", sceneId: DEMOSCENE_KIFS_SCENE_ID, label: "Demoscene KIFS Laser" }),
 ]);
 export const ENGINE_IDS = Object.freeze(ENGINES.map((engine) => engine.id));
 export function engineForScene(sceneId) {
@@ -210,9 +222,9 @@ export const QUICK_PRESETS = Object.freeze([
   Object.freeze({ id: "logo", label: "Logo Text", sceneId: PARTICLE_SCENE_ID, particles: Object.freeze({ formationType: "logo-attractor", kineticMode: "off" }) }),
   Object.freeze({ id: "megastructure", label: "Megastructure", sceneId: MEGASTRUCTURE_SCENE_ID, particles: Object.freeze({ formationType: "fractal-core" }) }),
   Object.freeze({ id: "ribbon-tunnel", label: "Ribbon Tunnel", sceneId: RIBBON_TUNNEL_SCENE_ID, particles: Object.freeze({}) }),
-  Object.freeze({ id: "kintsugi-spire", label: "AIU Kintsugi Spire", sceneId: KINTSUGI_SPIRE_SCENE_ID, particles: Object.freeze({}) }),
-  Object.freeze({ id: "cybergarden", label: "Cybergarden Canopy", sceneId: CYBERGARDEN_SCENE_ID, particles: Object.freeze({}) }),
-  Object.freeze({ id: "cyber-cathedral", label: "AIU Cyber Cathedral", sceneId: CYBER_CATHEDRAL_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "butterchurn", label: "Butterchurn MilkDrop", sceneId: BUTTERCHURN_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "kintsugi-fluid", label: "Diegetic Kintsugi Fluid", sceneId: DIEGETIC_KINTSUGI_SCENE_ID, particles: Object.freeze({}) }),
+  Object.freeze({ id: "kifs-laser", label: "Demoscene KIFS Laser", sceneId: DEMOSCENE_KIFS_SCENE_ID, particles: Object.freeze({}) }),
 ]);
 export const QUICK_PRESET_IDS = Object.freeze(QUICK_PRESETS.map((entry) => entry.id));
 
@@ -299,7 +311,26 @@ export function applyEngine(preset, engineId) {
   const next = JSON.parse(JSON.stringify(preset));
   if (!ENGINE_IDS.includes(engineId)) return next;
   next.sceneId = sceneForEngine(engineId);
-  next.deck = { ...(isObject(next.deck) ? next.deck : {}), quickPreset: null };
+  next.deck = {
+    ...(isObject(next.deck) ? next.deck : {}),
+    quickPreset: null,
+    ...(next.sceneId === BUTTERCHURN_SCENE_ID && !MILKDROP_PRESET_IDS.includes(next.deck?.milkdropPresetId)
+      ? { milkdropPresetId: DEFAULT_MILKDROP_PRESET_ID }
+      : {}),
+  };
+  return next;
+}
+
+/** Pure: selects one of the 38 curated MilkDrop2 presets and activates the Butterchurn engine without mutating audio/style. */
+export function applyMilkdropPreset(preset, milkdropPresetId) {
+  const next = JSON.parse(JSON.stringify(preset));
+  const validId = MILKDROP_PRESET_IDS.includes(milkdropPresetId) ? milkdropPresetId : DEFAULT_MILKDROP_PRESET_ID;
+  next.sceneId = BUTTERCHURN_SCENE_ID;
+  next.deck = {
+    ...(isObject(next.deck) ? next.deck : {}),
+    quickPreset: "butterchurn",
+    milkdropPresetId: validId,
+  };
   return next;
 }
 
@@ -382,6 +413,52 @@ export const REMOVED_SCENE_IDS = Object.freeze([
   "domain-warp-plasma",
   "sdf-oscilloscope-mandala",
 ]);
+
+export const PURGED_V80_SHAPES = Object.freeze([
+  "geodesic-sphere",
+  "supernova-shell",
+  "wormhole",
+  "band-clouds",
+]);
+
+const LEGACY_QUICK_PRESET_MIGRATION = Object.freeze({
+  "kintsugi-spire": "kintsugi-fluid",
+  cybergarden: "butterchurn",
+  "cyber-cathedral": "kifs-laser",
+});
+
+/**
+ * ZUR v9.0-D N-1 -> N Scene & Legacy Shape Migration:
+ * - "aiu-kintsugi-spire"  -> "diegetic-kintsugi-fluid"
+ * - "cybergarden-canopy"  -> "butterchurn-milkdrop"
+ * - "aiu-cyber-cathedral" -> "demoscene-kifs-laser"
+ * - Purged shapes ("geodesic-sphere", "supernova-shell", "wormhole", "band-clouds") -> "butterchurn-milkdrop"
+ * - Prior removed v6/v7 GLSL scenes -> "waveform-ribbon-tunnel"
+ */
+export function migrateSceneId(sceneId, context = null) {
+  if (sceneId && typeof sceneId === "object") {
+    return migrateSceneId(sceneId.sceneId, sceneId.particles || sceneId);
+  }
+  const raw = typeof sceneId === "string" ? sceneId.trim() : "";
+  if (raw === "aiu-kintsugi-spire") return DIEGETIC_KINTSUGI_SCENE_ID;
+  if (raw === "cybergarden-canopy") return BUTTERCHURN_SCENE_ID;
+  if (raw === "aiu-cyber-cathedral") return DEMOSCENE_KIFS_SCENE_ID;
+  if (PURGED_V80_SHAPES.includes(raw)) return BUTTERCHURN_SCENE_ID;
+  if (REMOVED_SCENE_IDS.includes(raw)) return RIBBON_TUNNEL_SCENE_ID;
+  if (context && typeof context === "object") {
+    const form = context.formationType ?? context.particles?.formationType;
+    const layout = context.pulseLayout ?? context.particles?.pulseLayout;
+    const shape = context.shape ?? context.particles?.shape;
+    if (
+      (raw === PARTICLE_SCENE_ID && PURGED_V80_SHAPES.includes(form))
+      || (raw === PULSE_SCENE_ID && PURGED_V80_SHAPES.includes(layout))
+      || PURGED_V80_SHAPES.includes(shape)
+    ) {
+      return BUTTERCHURN_SCENE_ID;
+    }
+  }
+  return raw;
+}
 /** v6.0 (ZUR-GH-013) schema: saves older than this get the crisp-dot / true-gate reset; v6.0 saves keep their style. */
 export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
@@ -487,9 +564,26 @@ export function sanitizePresetV71(preset, { upgradeLockedSafe = true } = {}) {
   if (!isObject(preset)) return { preset, changed: false };
   const next = JSON.parse(JSON.stringify(preset));
   let changed = false;
-  if (REMOVED_SCENE_IDS.includes(next.sceneId)) {
-    next.sceneId = RIBBON_TUNNEL_SCENE_ID;
+  const migratedScene = migrateSceneId(next.sceneId);
+  if (migratedScene && migratedScene !== next.sceneId) {
+    next.sceneId = migratedScene;
     changed = true;
+  }
+  if (isObject(next.deck)) {
+    if (typeof next.deck.quickPreset === "string") {
+      const remappedQuick = LEGACY_QUICK_PRESET_MIGRATION[next.deck.quickPreset];
+      if (remappedQuick) {
+        next.deck.quickPreset = remappedQuick;
+        changed = true;
+      } else if (!QUICK_PRESET_IDS.includes(next.deck.quickPreset)) {
+        next.deck.quickPreset = null;
+        changed = true;
+      }
+    }
+    if (next.deck.milkdropPresetId != null && !MILKDROP_PRESET_IDS.includes(next.deck.milkdropPresetId)) {
+      next.deck.milkdropPresetId = DEFAULT_MILKDROP_PRESET_ID;
+      changed = true;
+    }
   }
   if (isObject(next.visual)) {
     if ("chromaticAberration" in next.visual) {
@@ -795,6 +889,9 @@ export function validatePreset(input) {
       }
       if (deck.directorMode != null && !["chill", "club", "chaos", "manual"].includes(deck.directorMode)) {
         errors.push('deck.directorMode must be "chill", "club", "chaos", or "manual"');
+      }
+      if (deck.milkdropPresetId != null && !MILKDROP_PRESET_IDS.includes(deck.milkdropPresetId)) {
+        errors.push(`deck.milkdropPresetId must be one of the ${MILKDROP_PRESET_IDS.length} curated MilkDrop presets`);
       }
     }
   }

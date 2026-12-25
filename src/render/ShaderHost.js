@@ -25,6 +25,7 @@ import {
   AUDIO_TEX_UNIT, NOISE_TEX_UNIT, AudioTexturePacker,
   createAudioR8Texture, createNoiseLutTexture, uploadAudioR8Texture,
 } from "./VelocityMedia.js";
+import { createBrandSdfTexture } from "./BrandSdfBaker.js";
 
 const VERTEX_SOURCE = `#version 300 es
 void main() {
@@ -179,6 +180,8 @@ export class ShaderHost {
     this.audioPacker = new AudioTexturePacker();
     this.audioTexture = null;
     this.noiseTexture = null;
+    this.brandSdfBaked = null;
+    this.brandSdfTexture = null;
     this.gl = null;
     this.lost = false;
     this.ready = false;
@@ -268,6 +271,11 @@ export class ShaderHost {
     // ZUR v6.6 Velocity-PC: pre-bake 256x256 tileable RGBA8 Noise LUT once on TEXTURE4 + 512x2 R8 audio tex on TEXTURE3
     this.noiseTexture = createNoiseLutTexture(gl);
     this.audioTexture = createAudioR8Texture(gl, this.audioPacker.data);
+    // ZUR v9.0-C: pre-bake 512x512 RGBA8 2D EDT Brand SDF once at boot on TEXTURE5 (reuses cached EDT data on context restore)
+    const brandRes = createBrandSdfTexture(gl, this.brandSdfBaked);
+    this.brandSdfBaked = brandRes.baked;
+    this.brandSdfTexture = brandRes.texture;
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   _compileSceneProgram(source) {
@@ -349,9 +357,11 @@ void main() {
     }
   }
 
-  updateAudioTexture({ analyser = null, frequencyDb = null, waveform = null, isSilent = false, syntheticBeat = null } = {}) {
+  updateAudioTexture({ analyser = null, frequencyDb = null, waveform = null, perceptualBytes = null, isSilent = false, syntheticBeat = null } = {}) {
     if (isSilent) {
       this.audioPacker.fillSilence();
+    } else if (perceptualBytes && perceptualBytes.length === this.audioPacker.data.length) {
+      this.audioPacker.data.set(perceptualBytes);
     } else if (analyser) {
       this.audioPacker.packFromAnalyser(analyser, { isSilent: false });
     } else if (frequencyDb && waveform) {
@@ -415,7 +425,7 @@ void main() {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
-    gl.clearColor(0.02, 0.018, 0.03, 1);
+    gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 

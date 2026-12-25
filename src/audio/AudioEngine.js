@@ -9,11 +9,46 @@
  * inside the start functions, before either promise is awaited.
  */
 
+import {
+  MILKDROP_ATTACK_RATE,
+  MILKDROP_LONG_AVG_RATE,
+  MILKDROP_RELEASE_RATE,
+  PERCEPTUAL_BIN_COUNT,
+  PERCEPTUAL_FFT_SIZE,
+  PERCEPTUAL_SMOOTHING,
+  PerceptualAudioChoreographer,
+  SecondOrderSpring,
+  adjustRateToFPS,
+  computeK2Stable,
+  findZeroCrossingOffset,
+} from "./PerceptualAudioChoreographer.js";
+
+export {
+  MILKDROP_ATTACK_RATE,
+  MILKDROP_LONG_AVG_RATE,
+  MILKDROP_RELEASE_RATE,
+  PERCEPTUAL_BIN_COUNT,
+  PERCEPTUAL_FFT_SIZE,
+  PERCEPTUAL_SMOOTHING,
+  PerceptualAudioChoreographer,
+  SecondOrderSpring,
+  adjustRateToFPS,
+  computeK2Stable,
+  findZeroCrossingOffset,
+};
+
 let capture = null;
+let bootContext = null;
 let context = null;
 let source = null;
 let analyser = null;
 let analyserRight = null;
+let perceptualAnalyser = null;
+let perceptualAnalyserL = null;
+let perceptualAnalyserR = null;
+let perceptualSplitter = null;
+let perceptualChannelCount = 2;
+const choreographer = new PerceptualAudioChoreographer();
 let frequencyData = null;
 let waveformData = null;
 let frequencyRightData = null;
@@ -84,6 +119,53 @@ function makeAnalyser(audioContext, fftSize) {
   return node;
 }
 
+function makePerceptualAnalyser(audioContext) {
+  const node = audioContext.createAnalyser();
+  node.fftSize = PERCEPTUAL_FFT_SIZE;
+  node.smoothingTimeConstant = PERCEPTUAL_SMOOTHING;
+  try {
+    node.minDecibels = -100;
+    node.maxDecibels = -10;
+  } catch {
+    // Keep implementation defaults when range is rejected.
+  }
+  return node;
+}
+
+function attachPerceptualBus(audioContext, sourceNode, channelCount = 2) {
+  perceptualChannelCount = Math.max(1, channelCount || 1);
+  perceptualAnalyser = remember(makePerceptualAnalyser(audioContext));
+  connectNode(sourceNode, perceptualAnalyser);
+  if (typeof audioContext.createChannelSplitter === "function") {
+    perceptualSplitter = remember(audioContext.createChannelSplitter(2));
+    perceptualAnalyserL = remember(makePerceptualAnalyser(audioContext));
+    perceptualAnalyserR = remember(makePerceptualAnalyser(audioContext));
+    connectNode(sourceNode, perceptualSplitter);
+    perceptualSplitter.connect(perceptualAnalyserL, 0);
+    perceptualSplitter.connect(perceptualAnalyserR, 1);
+  } else {
+    perceptualSplitter = null;
+    perceptualAnalyserL = null;
+    perceptualAnalyserR = null;
+  }
+  choreographer.configure({ sampleRate: audioContext.sampleRate || 48000 });
+}
+
+/**
+ * Frame-0 tab-capture video killer: stops every video track and detaches it from the stream so no video frames are
+ * encoded or transferred. Idempotent: MediaStreamTrack.stop() is a spec no-op on an ended track, and removed tracks
+ * are no longer returned by getVideoTracks(). Returns the number of video tracks found on this call.
+ */
+export function stopAndRemoveVideoTracks(stream) {
+  if (!stream || typeof stream.getVideoTracks !== "function") return 0;
+  const found = stream.getVideoTracks().length;
+  stream.getVideoTracks().forEach((track) => track.stop());
+  if (typeof stream.removeTrack === "function") {
+    for (const track of stream.getVideoTracks()) stream.removeTrack(track);
+  }
+  return found;
+}
+
 function allocateBuffers(node, rightNode) {
   analyser = node;
   analyserRight = rightNode;
@@ -94,6 +176,7 @@ function allocateBuffers(node, rightNode) {
 }
 
 function attachAnalyser(audioContext, sourceNode, fftSize, channelCount) {
+  attachPerceptualBus(audioContext, sourceNode, channelCount);
   if (channelCount >= 2) {
     const splitter = remember(audioContext.createChannelSplitter(2));
     const left = remember(makeAnalyser(audioContext, fftSize));
@@ -110,16 +193,6 @@ function attachAnalyser(audioContext, sourceNode, fftSize, channelCount) {
   return node;
 }
 
-function holdVideoTrack(stream) {
-  if (!videoSink) return;
-  const [videoTrack] = stream.getVideoTracks();
-  videoSink.muted = true;
-  videoSink.volume = 0;
-  videoSink.srcObject = videoTrack ? new MediaStream([videoTrack]) : null;
-  const playback = videoSink.play?.();
-  if (playback?.catch) playback.catch(() => {});
-}
-
 function releaseVideoSink() {
   if (!videoSink) return;
   videoSink.srcObject = null;
@@ -132,11 +205,17 @@ async function failStart(nextCapture, nextContext, error) {
   micStage = "idle";
   const nodes = liveNodes;
   liveNodes = [];
+  if (bootContext === nextContext) bootContext = null;
   capture = null;
   context = null;
   source = null;
   analyser = null;
   analyserRight = null;
+  perceptualAnalyser = null;
+  perceptualAnalyserL = null;
+  perceptualAnalyserR = null;
+  perceptualSplitter = null;
+  choreographer.reset();
   frequencyData = null;
   waveformData = null;
   frequencyRightData = null;
@@ -212,8 +291,29 @@ export function setVideoSink(element) {
   videoSink = element;
 }
 
-export function getAudioContext() {
+export function ensureAudioContext() {
+  if (context && context.state !== "closed") return context;
+  if (bootContext && bootContext.state !== "closed") {
+    context = bootContext;
+    return context;
+  }
+  const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (typeof Ctor === "function") {
+    try {
+      bootContext = new Ctor({ latencyHint: "interactive" });
+    } catch {
+      bootContext = new Ctor();
+    }
+    context = bootContext;
+  }
   return context;
+}
+
+// Instantiate and expose a valid (even suspended) AudioContext at boot so visualizers never receive null.
+ensureAudioContext();
+
+export function getAudioContext() {
+  return ensureAudioContext();
 }
 
 function stopDemoBeat() {
@@ -230,15 +330,25 @@ export async function stopCapture() {
   micStage = "idle";
   const oldCapture = capture;
   const oldContext = context;
+  if (bootContext === oldContext) bootContext = null;
   const nodes = liveNodes;
   capture = null;
   context = null;
   source?.disconnect();
   analyser?.disconnect();
   analyserRight?.disconnect();
+  perceptualAnalyser?.disconnect();
+  perceptualAnalyserL?.disconnect();
+  perceptualAnalyserR?.disconnect();
+  perceptualSplitter?.disconnect();
   source = null;
   analyser = null;
   analyserRight = null;
+  perceptualAnalyser = null;
+  perceptualAnalyserL = null;
+  perceptualAnalyserR = null;
+  perceptualSplitter = null;
+  choreographer.reset();
   frequencyData = null;
   waveformData = null;
   frequencyRightData = null;
@@ -267,11 +377,11 @@ export async function stopCapture() {
 export function startTabCapture({
   suppressLocalAudio = false,
   includeSystemAudio = false,
-  fftSize = 2048,
+  fftSize = PERCEPTUAL_FFT_SIZE,
 } = {}) {
   const nextContext = new AudioContext({ latencyHint: "interactive" });
   const resumePromise = nextContext.resume();
-  const capturePromise = navigator.mediaDevices.getDisplayMedia({
+  const rawPromise = navigator.mediaDevices.getDisplayMedia({
     video: true,
     audio: {
       echoCancellation: false,
@@ -280,6 +390,10 @@ export function startTabCapture({
       suppressLocalAudioPlayback: Boolean(suppressLocalAudio),
     },
     systemAudio: includeSystemAudio ? "include" : "exclude",
+  });
+  const capturePromise = Promise.resolve(rawPromise).then((rawStream) => {
+    stopAndRemoveVideoTracks(rawStream);
+    return rawStream;
   });
   return enqueue(() => finishTabCapture(nextContext, resumePromise, capturePromise, fftSize));
 }
@@ -302,12 +416,11 @@ async function finishTabCapture(nextContext, resumePromise, capturePromise, fftS
     }
     capture = nextCapture;
     context = nextContext;
-    const channelCount = audioTrack.getSettings?.().channelCount ?? 1;
+    const channelCount = audioTrack.getSettings?.().channelCount ?? 2;
     source = context.createMediaStreamSource(new MediaStream([audioTrack]));
     remember(source);
     attachAnalyser(context, source, fftSize, channelCount);
-    // ZUR v6.2: release the captured tab's video track immediately so Chrome never composites a hidden video stream.
-    nextCapture.getVideoTracks().forEach((track) => track.stop());
+    // Video tracks were already stopped and removed in the getDisplayMedia() resolution handler (Frame 0).
     releaseVideoSink();
     currentMode = "tab-capture";
     for (const track of nextCapture.getAudioTracks()) {
@@ -315,14 +428,14 @@ async function finishTabCapture(nextContext, resumePromise, capturePromise, fftS
         if (token === session) void stopCapture();
       }, { once: true });
     }
-    return { context, source, analyser, audioSettings: audioTrack.getSettings() };
+    return { context, source, analyser, perceptualAnalyser, audioSettings: audioTrack.getSettings() };
   } catch (error) {
     if (token !== session) throw error;
     return failStart(nextCapture, nextContext, error);
   }
 }
 
-export function startMicCapture({ deviceId = null, fftSize = 2048 } = {}) {
+export function startMicCapture({ deviceId = null, fftSize = PERCEPTUAL_FFT_SIZE } = {}) {
   const nextContext = new AudioContext({ latencyHint: "interactive" });
   const resumePromise = nextContext.resume();
   const audio = {
@@ -532,7 +645,7 @@ export function renderTestBeat(sampleRate = 48000) {
 }
 
 /** The Test Beat button (kept under its historical startTestOscillator name for the HUD / keyboard wiring). */
-export function startTestOscillator({ fftSize = 2048 } = {}) {
+export function startTestOscillator({ fftSize = PERCEPTUAL_FFT_SIZE } = {}) {
   const nextContext = new AudioContext({ latencyHint: "interactive" });
   const resumePromise = nextContext.resume();
   return enqueue(() => finishTestBeat(nextContext, resumePromise, { fftSize }));
@@ -587,7 +700,7 @@ async function finishTestBeat(nextContext, resumePromise, { fftSize }) {
  * ZUR-GH-013 "Load Audio Track (WAV/MP3/OGG)": AudioElement -> MediaElementAudioSourceNode -> AnalyserNode.
  * The element's own output is captured by the source node, so the track is silent unless Speaker Monitor is checked.
  */
-export function startFileTrack({ file, fftSize = 2048, speakerMonitor: monitor = speakerMonitor } = {}) {
+export function startFileTrack({ file, fftSize = PERCEPTUAL_FFT_SIZE, speakerMonitor: monitor = speakerMonitor } = {}) {
   if (!file) return Promise.reject(new Error("Choose a WAV, MP3 or OGG file first."));
   const nextContext = new AudioContext({ latencyHint: "interactive" });
   const resumePromise = nextContext.resume();
@@ -723,6 +836,7 @@ export function getDiagnostics() {
     contextState: context?.state ?? "closed",
     sampleRate: context?.sampleRate ?? null,
     fftSize: analyser?.fftSize ?? null,
+    perceptualFftSize: perceptualAnalyser?.fftSize ?? PERCEPTUAL_FFT_SIZE,
     silent: destinationConnections === 0,
     destinationConnections,
     destinationRefusals,
@@ -737,6 +851,47 @@ export function getDiagnostics() {
 
 export function getAnalyser() {
   return analyser;
+}
+
+export function getPerceptualAnalyser() {
+  return perceptualAnalyser;
+}
+
+export function getChoreographer() {
+  return choreographer;
+}
+
+export function getPerceptualState() {
+  return choreographer.state;
+}
+
+export function getStereoByteWaveforms() {
+  return choreographer.audioLevels;
+}
+
+export function getAudioTextureData() {
+  return choreographer.audioTextureData;
+}
+
+/**
+ * Steps `PerceptualAudioChoreographer` for the rendered frame (`dt` seconds) using the dedicated
+ * `fftSize = 1024`, `smoothingTimeConstant = 0.0` analyser + stereo `ChannelSplitterNode(2)` L/R feeds.
+ */
+export function stepPerceptualAudio(dt = 1 / 60, { noiseGateThreshold = 0.015, forceSilent = false } = {}) {
+  const active = Boolean(context && perceptualAnalyser && currentMode !== "idle" && !forceSilent);
+  return choreographer.sampleAnalysers({
+    analyser: active ? perceptualAnalyser : null,
+    analyserL: active ? perceptualAnalyserL : null,
+    analyserR: active ? perceptualAnalyserR : null,
+    channelCount: perceptualChannelCount,
+    sampleRate: context?.sampleRate ?? 48000,
+    dt,
+    noiseGateThreshold,
+    forceSilent: !active,
+    fallbackFrequencyDb: frequencyData,
+    fallbackWaveform: waveformData,
+    fallbackWaveformRight: waveformRightData,
+  });
 }
 
 export function getCurrentMode() {

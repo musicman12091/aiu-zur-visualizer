@@ -6,11 +6,13 @@ import {
   STORAGE_KEY,
   ENGINE_IDS,
   applyEngine,
+  applyMilkdropPreset,
   applyModeKeepingScene,
   applyQuickPreset,
   applyParticlePatch,
   engineForScene,
   loadStoredState,
+  migrateSceneId,
   serializeStoredState,
   validatePreset,
 } from "./AppState.js";
@@ -18,8 +20,11 @@ import { FeatureExtractor, autoGainEnabledFor } from "../audio/FeatureExtractor.
 import {
   getAnalyser,
   getAudioContext,
+  getChoreographer,
   getDiagnostics,
   getMicState,
+  getPerceptualState,
+  getStereoByteWaveforms,
   getTrackState,
   playPauseTrack,
   readSnapshot,
@@ -33,25 +38,26 @@ import {
   startTabCapture,
   startTestBeat,
   startTestOscillator,
+  stepPerceptualAudio,
   stopCapture,
 } from "../audio/AudioEngine.js";
 import { ShaderHost } from "../render/ShaderHost.js";
 import { RenderHost } from "../render/RenderHost.js";
+import { ButterchurnStage } from "../render/ButterchurnStage.js";
 import { WaveformRibbonTunnel } from "../render/WaveformRibbonTunnel.js";
-import { AiuKintsugiSpire, KINTSUGI_SPIRE_SCENE_ID } from "../render/AiuKintsugiSpire.js";
-import { CybergardenCanopy, CYBERGARDEN_SCENE_ID } from "../render/CybergardenCanopy.js";
-import { AiuCyberCathedral, CYBER_CATHEDRAL_SCENE_ID } from "../render/AiuCyberCathedral.js";
+import { DiegeticKintsugiFluid, DIEGETIC_KINTSUGI_SCENE_ID } from "../render/DiegeticKintsugiFluid.js";
+import { DemosceneKifsLaser, DEMOSCENE_KIFS_SCENE_ID } from "../render/DemosceneKifsLaser.js";
 import { TransitionController } from "../render/TransitionController.js";
 import { ControlHUD } from "../controls/ControlHUD.js";
 import { ParticleSystem3D, loadParticleShaders } from "../render/ParticleSystem3D.js";
 import { VJAutopilot, VJ_PHASES, autopilotPreset } from "./VJAutopilot.js";
 import {
+  BridgeCommandGuard,
   ShowDirector,
   applyLookToPreset,
   isAllowedBridgeOrigin,
   isDiagMode,
   isEmbedStageMode,
-  parseBridgeCommand,
 } from "../director/ShowDirector.js";
 import {
   FLOW_MODES,
@@ -72,6 +78,7 @@ import {
 // zur_state_v3_2: older keys (zur_state_v3 / v2, zur.preset.v2) migrate through loadStoredState.
 const embedStage = isEmbedStageMode(location.search, location.hash);
 const diagEnabled = isDiagMode(location.search, location.hash);
+const captureEnabled = new URLSearchParams(location.search).get("capture") === "1";
 let runtimeProfile = detectRuntimeProfile({
   width: window.innerWidth || 1280,
   height: window.innerHeight || 720,
@@ -122,9 +129,10 @@ function loadInitialPreset() {
   // ZUR-GH-013: no HUD tabs. A ?preset= link applies its scene + particle keys on top of the stored state as-is.
   delete base.hud;
   if (decoded) {
-    if (decoded.sceneId) base.sceneId = decoded.sceneId;
+    if (decoded.sceneId) base.sceneId = migrateSceneId(decoded.sceneId);
     base.particles = normalizeParticles({ ...base.particles, ...decoded.particles });
   }
+  base.sceneId = migrateSceneId(base.sceneId);
   const result = validatePreset(base);
   return result.ok ? result.preset : JSON.parse(JSON.stringify(STAGE2_DEFAULT_PRESET));
 }
@@ -138,8 +146,10 @@ const extractor = new FeatureExtractor({
 });
 extractor.setMediumEnvelope(state.preset.audio.attackMs, state.preset.audio.releaseMs);
 
-const canvas = document.getElementById("stage");
-const shaderHost = new ShaderHost(canvas);
+const stageElement = document.getElementById("stage");
+const butterchurnCanvas = document.getElementById("zur-canvas-butterchurn");
+const customCanvas = document.getElementById("zur-canvas-custom") || stageElement;
+const shaderHost = new ShaderHost(customCanvas);
 const transition = new TransitionController({
   mode: state.preset.transition.mode,
   minimumDwellSeconds: state.preset.transition.minimumDwellSeconds,
@@ -148,7 +158,7 @@ const transition = new TransitionController({
 });
 const hud = new ControlHUD(document.getElementById("hud-root"), state);
 hud.setRuntimeProfile(runtimeProfile);
-if (embedStage) hud.setHidden(true);
+if (embedStage || captureEnabled) hud.setHidden(true);
 
 const initialDirectorMode = embedStage ? "club" : (state.preset.deck?.directorMode || "club");
 let lastAutoVibe = initialDirectorMode === "manual" ? "club" : initialDirectorMode;
@@ -288,10 +298,11 @@ function getGpuRenderer() {
 function buildQaJson() {
   return {
     timestamp: new Date().toISOString(),
-    version: "v8.0",
+    version: "v9.0",
     gpuRenderer: getGpuRenderer(),
     dpr: window.devicePixelRatio || 1,
-    canvas: { width: canvas.width, height: canvas.height },
+    canvas: { width: customCanvas.width, height: customCanvas.height },
+    dualCanvas: host?.getDualCanvasState?.() || null,
     fps: host?.displayedFps || 0,
     p95FrameMs: host?.p95FrameMs || 0,
     runtimeProfile,
@@ -323,10 +334,11 @@ function setRuntimeProfile(nextProfile) {
   host?.applySize();
 }
 
+const bridgeGuard = new BridgeCommandGuard();
 window.addEventListener("message", (event) => {
   if (!embedStage) return;
   if (!isAllowedBridgeOrigin(event.origin)) return;
-  const cmd = parseBridgeCommand(event.data);
+  const cmd = bridgeGuard.accept(event.data, performance.now());
   if (!cmd) return;
   if (cmd.action === "setMode") {
     showDirector.setMode(cmd.value, { applyImmediately: cmd.value !== "manual" });
@@ -336,6 +348,8 @@ window.addEventListener("message", (event) => {
     showDirector.setHold(Boolean(cmd.value));
   } else if (cmd.action === "stop") {
     hud.handlers.stop?.();
+  } else if (cmd.action === "setMilkdropPreset") {
+    hud.handlers.milkdropPreset?.(cmd.value);
   }
 });
 
@@ -345,12 +359,15 @@ window.addEventListener("hashchange", () => {
 });
 
 host = new RenderHost({
-  canvas,
+  canvas: customCanvas,
+  customCanvas,
+  butterchurnCanvas,
   shaderHost,
   extractor,
   transition,
   getPreset: () => state.preset,
   readAudio: readSnapshot,
+  stepPerceptual: stepPerceptualAudio,
   isHudOpen: () => hud.isOpen(),
   getRuntimeProfile: () => runtimeProfile,
   onGovernorStepDown: ({ particleTier }) => {
@@ -368,6 +385,7 @@ host = new RenderHost({
       rms: frame.rms || 0,
       onset: frame.onset || 0,
       beat: frame.beat || 0,
+      phraseNovelty: frame.perceptual?.phraseNovelty || 0,
       noiseGateThreshold: state.preset.audio?.noiseGateThreshold ?? 0.015,
       hidden: document.hidden === true,
     });
@@ -408,6 +426,10 @@ hud.setHandlers({
   },
   engine: (id) => {
     const result = state.replacePreset(applyEngine(state.preset, id));
+    if (!result.ok) hud.setError(result.errors[0]);
+  },
+  milkdropPreset: (presetId) => {
+    const result = state.replacePreset(applyMilkdropPreset(state.preset, presetId));
     if (!result.ok) hud.setError(result.errors[0]);
   },
   trackFile: (file, speakerMonitor) => {
@@ -573,10 +595,20 @@ async function boot() {
     capture: "idle",
   });
   host.getAnalyser = getAnalyser;
+  let butterchurnStage = null;
+  if (butterchurnCanvas) {
+    const initialSize = host.applySize();
+    butterchurnStage = new ButterchurnStage({
+      canvas: butterchurnCanvas,
+      audioContext: getAudioContext(),
+      width: initialSize.width,
+      height: initialSize.height,
+    });
+    host.setButterchurnStage(butterchurnStage);
+  }
   let particleSystem = null;
-  let kintsugiSpire = null;
-  let cybergardenCanopy = null;
-  let cyberCathedral = null;
+  let diegeticKintsugiFluid = null;
+  let demosceneKifsLaser = null;
   if (shaderHost.gl) {
     let sources = null;
     try {
@@ -596,22 +628,20 @@ async function boot() {
       hud.setError(`Waveform ribbon tunnel unavailable: ${error?.message || error}`);
     }
     try {
-      kintsugiSpire = new AiuKintsugiSpire(shaderHost.gl);
-      host.registerScenePlugin(KINTSUGI_SPIRE_SCENE_ID, kintsugiSpire);
+      diegeticKintsugiFluid = new DiegeticKintsugiFluid(shaderHost.gl, {
+        brandSdfTexture: shaderHost.brandSdfTexture,
+      });
+      host.registerScenePlugin(DIEGETIC_KINTSUGI_SCENE_ID, diegeticKintsugiFluid);
     } catch (error) {
-      hud.setError(`AIU Kintsugi Spire unavailable: ${error?.message || error}`);
+      hud.setError(`Diegetic Kintsugi Fluid unavailable: ${error?.message || error}`);
     }
     try {
-      cybergardenCanopy = new CybergardenCanopy(shaderHost.gl);
-      host.registerScenePlugin(CYBERGARDEN_SCENE_ID, cybergardenCanopy);
+      demosceneKifsLaser = new DemosceneKifsLaser(shaderHost.gl, {
+        brandSdfTexture: shaderHost.brandSdfTexture,
+      });
+      host.registerScenePlugin(DEMOSCENE_KIFS_SCENE_ID, demosceneKifsLaser);
     } catch (error) {
-      hud.setError(`Cybergarden Canopy unavailable: ${error?.message || error}`);
-    }
-    try {
-      cyberCathedral = new AiuCyberCathedral(shaderHost.gl);
-      host.registerScenePlugin(CYBER_CATHEDRAL_SCENE_ID, cyberCathedral);
-    } catch (error) {
-      hud.setError(`AIU Cyber Cathedral unavailable: ${error?.message || error}`);
+      hud.setError(`Demoscene KIFS Laser unavailable: ${error?.message || error}`);
     }
   }
   hud.setParticleStatus?.(particleSystem);
@@ -632,21 +662,27 @@ async function boot() {
     }
   }
   publishDiagnostics();
-  const debug = new URLSearchParams(location.search).has("debug");
+  const debug = new URLSearchParams(location.search).has("debug") || captureEnabled;
   if (debug) {
     window.__ZUR_DEBUG__ = {
       state,
       extractor,
       shaderHost,
       renderHost: host,
+      butterchurnStage,
+      butterchurnCanvas,
+      customCanvas,
+      stageElement,
       fpsGovernor: host.fpsGovernor,
       showDirector,
+      bridgeGuard,
       buildQaJson,
       embedStage,
+      captureEnabled,
       particleSystem,
-      kintsugiSpire,
-      cybergardenCanopy,
-      cyberCathedral,
+      diegeticKintsugiFluid,
+      demosceneKifsLaser,
+      brandSdf: shaderHost.brandSdfBaked,
       hud,
       getRuntimeProfile: () => runtimeProfile,
       setRuntimeProfile,
@@ -655,68 +691,77 @@ async function boot() {
       getTrackState,
       readSnapshot,
       getAudioContext,
+      getChoreographer,
+      getPerceptualState,
+      getStereoByteWaveforms,
+      stepPerceptualAudio,
     };
   }
   window.__ZUR_BOOT__ = "ok";
 }
 
-// Tap the canvas to hide / restore the whole HUD drawer (fullscreen swarm).
-// A double-tap toggles twice (net no-op) and resets zoom; clicks that end a pinch are swallowed.
-let suppressClickUntil = 0;
-canvas.addEventListener("click", (event) => {
-  if (embedStage || event.target !== canvas || performance.now() < suppressClickUntil) return;
-  hud.toggleHidden();
-});
+function bindStageGestures(canvas) {
+  if (!canvas) return;
+  // Tap the stage to hide / restore the whole HUD drawer (fullscreen swarm).
+  // A double-tap toggles twice (net no-op) and resets zoom; clicks that end a pinch are swallowed.
+  let suppressClickUntil = 0;
+  canvas.addEventListener("click", (event) => {
+    if (embedStage || event.target !== canvas || performance.now() < suppressClickUntil) return;
+    hud.toggleHidden();
+  });
 
-// ZUR-GH-009 camera zoom: 2-finger pinch, desktop wheel, double-tap reset. Everything acts on the canvas only,
-// so the HUD drawer keeps its one-finger pan-y scrolling.
-const pointers = new Map();
-let pinch = null;
-let lastTapAt = 0;
-const currentZoom = () => state.preset.particles?.cameraZoom ?? 1;
-const pointerDistance = () => {
-  const [a, b] = [...pointers.values()];
-  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-};
-canvas.addEventListener("pointerdown", (event) => {
-  if (event.target !== canvas) return;
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  if (pointers.size === 2) {
-    pinch = { startZoom: currentZoom(), startDist: pointerDistance() };
-    suppressClickUntil = performance.now() + 450;
-  } else if (pointers.size === 1 && event.pointerType !== "mouse") {
-    const now = performance.now();
-    if (now - lastTapAt < 320) {
-      updateParticles({ cameraZoom: 1 });
-      lastTapAt = 0;
-    } else {
-      lastTapAt = now;
+  // ZUR-GH-009 camera zoom: 2-finger pinch, desktop wheel, double-tap reset. Everything acts on the stage only,
+  // so the HUD drawer keeps its one-finger pan-y scrolling while stacked canvases keep pointer-events: none.
+  const pointers = new Map();
+  let pinch = null;
+  let lastTapAt = 0;
+  const currentZoom = () => state.preset.particles?.cameraZoom ?? 1;
+  const pointerDistance = () => {
+    const [a, b] = [...pointers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.target !== canvas) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) {
+      pinch = { startZoom: currentZoom(), startDist: pointerDistance() };
+      suppressClickUntil = performance.now() + 450;
+    } else if (pointers.size === 1 && event.pointerType !== "mouse") {
+      const now = performance.now();
+      if (now - lastTapAt < 320) {
+        updateParticles({ cameraZoom: 1 });
+        lastTapAt = 0;
+      } else {
+        lastTapAt = now;
+      }
     }
-  }
-});
-canvas.addEventListener("pointermove", (event) => {
-  if (event.target !== canvas || !pointers.has(event.pointerId)) return;
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  if (pinch && pointers.size === 2) {
-    updateParticles({ cameraZoom: pinchZoom(pinch.startZoom, pinch.startDist, pointerDistance()) });
-    suppressClickUntil = performance.now() + 450;
-  }
-});
-const endPointer = (event) => {
-  if (event.target !== canvas) return;
-  pointers.delete(event.pointerId);
-  if (pointers.size < 2) pinch = null;
-};
-canvas.addEventListener("pointerup", endPointer);
-canvas.addEventListener("pointercancel", endPointer);
-canvas.addEventListener("dblclick", (event) => {
-  if (event.target === canvas) updateParticles({ cameraZoom: 1 });
-});
-canvas.addEventListener("wheel", (event) => {
-  if (event.target !== canvas) return;
-  event.preventDefault();
-  updateParticles({ cameraZoom: wheelZoom(currentZoom(), event.deltaY) });
-}, { passive: false });
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.target !== canvas || !pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && pointers.size === 2) {
+      updateParticles({ cameraZoom: pinchZoom(pinch.startZoom, pinch.startDist, pointerDistance()) });
+      suppressClickUntil = performance.now() + 450;
+    }
+  });
+  const endPointer = (event) => {
+    if (event.target !== canvas) return;
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+  };
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("dblclick", (event) => {
+    if (event.target === canvas) updateParticles({ cameraZoom: 1 });
+  });
+  canvas.addEventListener("wheel", (event) => {
+    if (event.target !== canvas) return;
+    event.preventDefault();
+    updateParticles({ cameraZoom: wheelZoom(currentZoom(), event.deltaY) });
+  }, { passive: false });
+}
+
+bindStageGestures(stageElement || customCanvas);
 
 document.addEventListener("pointerdown", () => {
   void acquireWakeLock();

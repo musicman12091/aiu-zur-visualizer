@@ -8,20 +8,22 @@ export const PARTICLE_SCENE_ID = "particle-swarm-3d";
 export const PULSE_SCENE_ID = "pulse-field-3d";
 export const MEGASTRUCTURE_SCENE_ID = "megastructure-3d";
 export const RIBBON_TUNNEL_SCENE_ID = "waveform-ribbon-tunnel";
-export const KINTSUGI_SPIRE_SCENE_ID = "aiu-kintsugi-spire";
-export const CYBERGARDEN_SCENE_ID = "cybergarden-canopy";
-export const CYBER_CATHEDRAL_SCENE_ID = "aiu-cyber-cathedral";
+export const BUTTERCHURN_SCENE_ID = "butterchurn-milkdrop";
+export const DIEGETIC_KINTSUGI_SCENE_ID = "diegetic-kintsugi-fluid";
+export const DEMOSCENE_KIFS_SCENE_ID = "demoscene-kifs-laser";
 export const HERO_STAGE_SCENE_IDS = Object.freeze([
-  KINTSUGI_SPIRE_SCENE_ID, CYBERGARDEN_SCENE_ID, CYBER_CATHEDRAL_SCENE_ID,
+  BUTTERCHURN_SCENE_ID,
+  DIEGETIC_KINTSUGI_SCENE_ID,
+  DEMOSCENE_KIFS_SCENE_ID,
 ]);
 export const SCENE_IDS = Object.freeze([
   PARTICLE_SCENE_ID,
   PULSE_SCENE_ID,
   MEGASTRUCTURE_SCENE_ID,
   RIBBON_TUNNEL_SCENE_ID,
-  KINTSUGI_SPIRE_SCENE_ID,
-  CYBERGARDEN_SCENE_ID,
-  CYBER_CATHEDRAL_SCENE_ID,
+  BUTTERCHURN_SCENE_ID,
+  DIEGETIC_KINTSUGI_SCENE_ID,
+  DEMOSCENE_KIFS_SCENE_ID,
 ]);
 /** Scenes drawn by the transform-feedback ParticleSystem3D. */
 export const PARTICLE_SCENE_IDS = Object.freeze([PARTICLE_SCENE_ID, PULSE_SCENE_ID, MEGASTRUCTURE_SCENE_ID]);
@@ -608,9 +610,9 @@ const SCENE_SHORT = {
   [PULSE_SCENE_ID]: "pulse",
   [MEGASTRUCTURE_SCENE_ID]: "mega",
   [RIBBON_TUNNEL_SCENE_ID]: "ribbon",
-  [KINTSUGI_SPIRE_SCENE_ID]: "spire",
-  [CYBERGARDEN_SCENE_ID]: "canopy",
-  [CYBER_CATHEDRAL_SCENE_ID]: "cathedral",
+  [BUTTERCHURN_SCENE_ID]: "butterchurn",
+  [DIEGETIC_KINTSUGI_SCENE_ID]: "kintsugi-fluid",
+  [DEMOSCENE_KIFS_SCENE_ID]: "kifs-laser",
 };
 
 /** `?preset=scene:particles_flow:fish_shape:dart_size:1.5_k:6_spin:1_count:auto` */
@@ -662,9 +664,11 @@ export function decodePresetParam(value) {
       else if (raw === "pulse") result.sceneId = PULSE_SCENE_ID;
       else if (raw === "mega") result.sceneId = MEGASTRUCTURE_SCENE_ID;
       else if (raw === "ribbon") result.sceneId = RIBBON_TUNNEL_SCENE_ID;
-      else if (raw === "spire" || raw === KINTSUGI_SPIRE_SCENE_ID) result.sceneId = KINTSUGI_SPIRE_SCENE_ID;
-      else if (raw === "canopy" || raw === CYBERGARDEN_SCENE_ID) result.sceneId = CYBERGARDEN_SCENE_ID;
-      else if (raw === "cathedral" || raw === CYBER_CATHEDRAL_SCENE_ID) result.sceneId = CYBER_CATHEDRAL_SCENE_ID;
+      else if (raw === "spire") result.sceneId = DIEGETIC_KINTSUGI_SCENE_ID;
+      else if (raw === "canopy" || raw === "butterchurn" || raw === "milkdrop" || raw === BUTTERCHURN_SCENE_ID) result.sceneId = BUTTERCHURN_SCENE_ID;
+      else if (raw === "cathedral") result.sceneId = DEMOSCENE_KIFS_SCENE_ID;
+      else if (raw === "kintsugi-fluid" || raw === DIEGETIC_KINTSUGI_SCENE_ID) result.sceneId = DIEGETIC_KINTSUGI_SCENE_ID;
+      else if (raw === "kifs-laser" || raw === DEMOSCENE_KIFS_SCENE_ID) result.sceneId = DEMOSCENE_KIFS_SCENE_ID;
     } else if (key === "flow") result.particles.flowMode = raw;
     else if (key === "shape") result.particles.shape = raw;
     else if (key === "size") result.particles.particleSize = Number(raw);
@@ -1191,6 +1195,39 @@ export function actionPotentialPacket(s, pulsePos, cleanGate = 1) {
   if (g <= 0) return 0;
   const d = (s - pulsePos) * 14.0;
   return Math.exp(-(d * d)) * g;
+}
+
+export const NEURAL_GYRI_SHELL_PERCENT = 56;
+export const NEURAL_BEZIER_AXON_PERCENT = 26;
+
+/**
+ * ZUR v9.0-C: Deterministic JS mirror of render.vert.glsl asynchronous randomized cortical gyri
+ * pathway firing pulse scaled strictly by `silenceGain` (`silenceGain === 0 => 0`).
+ */
+export function neuralRandomFiring({
+  domainId = 7,
+  slotClock = 1.15,
+  fluxMid = 0.4,
+  fluxHigh = 0.5,
+  onset = 0.6,
+  treble = 0.4,
+  silenceGain = 1.0,
+  cleanGateVal = 1.0,
+} = {}) {
+  const sg = Math.max(0, Math.min(1, Number.isFinite(silenceGain) ? silenceGain : 0));
+  const cg = Math.max(0, Math.min(1, Number.isFinite(cleanGateVal) ? cleanGateVal : 0));
+  if (sg <= 0 || cg <= 0) return 0;
+  const dom = (domainId >>> 0);
+  const fireEpoch = Math.max(0, Math.floor(slotClock)) >>> 0;
+  const fireFrac = slotClock - Math.floor(slotClock);
+  const mixed = (Math.imul(dom, 747796405) ^ Math.imul(fireEpoch, 740019309)) >>> 0;
+  const randRoll = (hash32(mixed) >>> 8) / 16777216;
+  const fluxDrive = Math.min(1.8, Math.max(0, 0.32 + 1.45 * fluxMid + 1.65 * fluxHigh + 0.85 * onset + 0.35 * treble));
+  const activeProb = Math.min(0.62, Math.max(0, 0.14 + 0.34 * fluxDrive));
+  if (randRoll < 1.0 - activeProb) return 0;
+  const tSmooth = Math.min(1, Math.max(0, fireFrac / 0.08));
+  const fireEnv = Math.exp(-fireFrac * 5.2) * (tSmooth * tSmooth * (3 - 2 * tSmooth));
+  return fireEnv * Math.min(1.35, Math.max(0, 0.55 + 0.65 * fluxDrive)) * sg * cg;
 }
 
 export function liftDarkNavy([r, g, b]) {

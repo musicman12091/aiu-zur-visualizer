@@ -402,3 +402,8 @@ When `u_kaleidoSegments > 1`: mirrored polar radius `r = 1.0 - abs(fract(r · 0.
   blood-red → crimson-pulse (index 3).
 - **Formations**: wormhole (index 9, default), neural-brain (6), harmonic-ferrofluid (10).
 - **Storage**: `zur_state_v6_0` / schema 6.0; legacy v5_3 → v4 keys migrate; `hud` is deleted.
+
+## ZUR v9.0 — Dual-Engine Broadcast Overhaul (`zur-shell-v26` / `zur_state_v6_9`)
+
+- **Dual-Canvas Stack**: `#zur-canvas-butterchurn` (Canvas A, `z-index: 1`, `opacity: 1`, 38 local `./presets/*.json` via `ButterchurnStage.js`) under `#zur-canvas-custom` (Canvas B, `z-index: 2`, `DiegeticKintsugiFluid`, `DemosceneKifsLaser`, and 4 upgraded keepers), `pixelRatio = 1`, `<= 1,000,000` px cap, 1.5s zero-dip fade, True Silence Gate `maxRGB === 0`, `destinationConnections === 0`.
+- **Migration & Offline PWA**: Legacy v8.0 wireframe scene IDs and purged shapes remap via `AppState.migrateSceneId()`. `sw.js` (`zur-shell-v26`, `skipWaiting()` + `clients.claim()`) precaches relative `./` core, vendor, and all 38 `./presets/manifest.json` files with `0` HTTP 404s.

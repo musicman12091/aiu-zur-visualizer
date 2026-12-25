@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { MODE_A_PRESET, MODE_B_PRESET, BLUEPRINT_EXAMPLE_PRESET, AppState, validatePreset } from "../src/app/AppState.js";
 import {
   BANDS,
@@ -468,8 +468,8 @@ test("five quality tiers (auto + 4 hardware tiers) and trail decay match the har
   );
   const modeA = resolveRenderSize(MODE_A_PRESET, null, { isSoftware: false });
   const modeB = resolveRenderSize(MODE_B_PRESET, null, { isSoftware: false });
-  assert.deepEqual([modeA.width, modeA.height, modeA.fps, modeA.complexity], [1920, 1080, 60, 0.35]);
-  assert.deepEqual([modeB.width, modeB.height, modeB.fps, modeB.complexity], [1920, 1080, 60, 0.65]);
+  assert.deepEqual([modeA.width, modeA.height, modeA.fps, modeA.complexity], [1332, 750, 60, 0.35]);
+  assert.deepEqual([modeB.width, modeB.height, modeB.fps, modeB.complexity], [1332, 750, 60, 0.65]);
   assert.equal(shouldRenderFrame(16, 30), false);
   assert.equal(shouldRenderFrame(33, 30), true);
   assert.ok(Math.abs(trailDecay(0.22, 220) - 0.5) < 1e-12);
@@ -854,7 +854,7 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   });
   assert.deepEqual([...SCENE_IDS], [
     "particle-swarm-3d", "pulse-field-3d", "megastructure-3d", "waveform-ribbon-tunnel",
-    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
+    "butterchurn-milkdrop", "diegetic-kintsugi-fluid", "demoscene-kifs-laser",
   ]);
   assert.equal(MEGASTRUCTURE_SCENE_ID, "megastructure-3d");
   assert.ok(SCENE_IDS.includes("pulse-field-3d") && PULSE_SCENE_ID === "pulse-field-3d");
@@ -1262,7 +1262,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25"/);
+  assert.match(sw, /const CACHE = "zur-shell-v26"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1816,7 +1816,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_9");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 14), ["zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -2061,15 +2061,15 @@ test("ZUR-GH-013 unlocked deck: no HUD tabs, no enforceTabConstraints, every con
 test("ZUR-GH-013 Quick Presets strip + Engine Selector: ids, labels, scene routing, never touch particleStyle", () => {
   assert.deepEqual(gh010.QUICK_PRESETS.map((q) => q.label), [
     "Wormhole", "3D Brain", "Gargantua", "Ferrofluid Rings", "Spiral Galaxy", "Logo Text", "Megastructure", "Ribbon Tunnel",
-    "AIU Kintsugi Spire", "Cybergarden Canopy", "AIU Cyber Cathedral",
+    "Butterchurn MilkDrop", "Diegetic Kintsugi Fluid", "Demoscene KIFS Laser",
   ]);
   assert.deepEqual(gh010.ENGINES.map((e) => e.label), [
     "3D Particle Engine", "Megastructure", "3D Pulse Field", "Waveform Ribbon Tunnel",
-    "AIU Kintsugi Spire", "Cybergarden Canopy", "AIU Cyber Cathedral",
+    "Butterchurn MilkDrop", "Diegetic Kintsugi Fluid", "Demoscene KIFS Laser",
   ]);
   assert.deepEqual(gh010.ENGINES.map((e) => e.sceneId), [
     "particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel",
-    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
+    "butterchurn-milkdrop", "diegetic-kintsugi-fluid", "demoscene-kifs-laser",
   ]);
   for (const style of ["crisp-dot", "dart3d", "synapse-node", "star-streak"]) {
     let preset = structuredClone(gh010.STAGE2_DEFAULT_PRESET);
@@ -2482,9 +2482,9 @@ test("ZUR-GH-013 sceneId is derived from the Engine Selector for every engine", 
     megastructure: "megastructure-3d",
     pulse: "pulse-field-3d",
     "ribbon-tunnel": "waveform-ribbon-tunnel",
-    "kintsugi-spire": "aiu-kintsugi-spire",
-    cybergarden: "cybergarden-canopy",
-    "cyber-cathedral": "aiu-cyber-cathedral",
+    butterchurn: "butterchurn-milkdrop",
+    "kintsugi-fluid": "diegetic-kintsugi-fluid",
+    "kifs-laser": "demoscene-kifs-laser",
   };
   assert.deepEqual([...gh012App.ENGINE_IDS], Object.keys(expected));
   for (const [engine, scene] of Object.entries(expected)) {
@@ -2670,7 +2670,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3613,7 +3613,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25"/);
+  assert.match(sw, /const CACHE = "zur-shell-v26"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3680,7 +3680,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26";/);
 });
 
 
@@ -3697,7 +3697,7 @@ test("ZUR v6.5 (1) ShowDirector Full-Arsenal Deck: chaos >= 20, chill >= 8, club
   const chaosScenes = new Set(chaos.map((l) => l.sceneId));
   for (const s of [
     "particle-swarm-3d", "megastructure-3d", "pulse-field-3d", "waveform-ribbon-tunnel",
-    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
+    "butterchurn-milkdrop", "diegetic-kintsugi-fluid", "demoscene-kifs-laser",
   ]) {
     assert.ok(chaosScenes.has(s), `chaos covers scene ${s}`);
   }
@@ -3782,7 +3782,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v25";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26";/);
 });
 
 
@@ -3896,7 +3896,7 @@ test("ZUR v6.6 (3) Crisp 4-scene ShowDirector full arsenal (chaos >= 24, chill >
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.match(sw, /VelocityMedia\.js/);
 });
 
@@ -3973,7 +3973,7 @@ test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 z
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
@@ -4018,12 +4018,12 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   const sd = await import("../src/director/ShowDirector.js");
   assert.equal(SCENE_IDS.includes("aurora-ribbons"), false, "aurora-ribbons absent from SCENE_IDS");
   assert.equal(SCENE_IDS.includes("spectral-canyon-3d"), false, "spectral-canyon-3d absent from SCENE_IDS");
-  assert.equal(SCENE_IDS.length, 7, "7 crisp active broadcast scenes registered");
+  assert.equal(SCENE_IDS.length, 7, "7 crisp active broadcast scenes registered in v9.0");
   assert.equal(app.ENGINES.some((e) => e.sceneId === "aurora-ribbons" || e.sceneId === "spectral-canyon-3d"), false);
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4102,9 +4102,9 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 
   assert.doesNotMatch(stripComments(src), /createFramebuffer/, "zero multi-pass FBO bloom");
   assert.doesNotMatch(stripComments(src), /0\.2126/, "no Rec. 709 luma brightness gating");
 
-  // PWA cache bump zur-shell-v22 & clean N-1 eviction
+  // PWA cache bump zur-shell-v26 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
 
@@ -4213,14 +4213,15 @@ test("ZUR v7.0 (2) WEBGL_debug_renderer_info classifier, native 1:1 hardware res
   assert.equal(shMod.detectUnmaskedRenderer(mockGl), "AMD FirePro V3900");
   assert.equal(queriedRendererParam, false, "must never rely on masked gl.RENDERER");
 
-  // Hardware WebGL renders native CSS 1:1 (dpr = 1.0, up to 1920x1080)
+  // Hardware WebGL renders pixelRatio = 1 capped at <= 1,000,000 pixels (ZUR v9.0-B dual-canvas FirePro V3900 budget)
   const hw1080 = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 1920, clientHeight: 1080 }, { runtimeProfile: "desktop", devicePixelRatio: 2, isSoftware: false });
-  assert.equal(hw1080.width, 1920, "Hardware 1080p renders 1:1 native width");
-  assert.equal(hw1080.height, 1080, "Hardware 1080p renders 1:1 native height");
+  assert.equal(hw1080.width, 1332, "Hardware 1080p caps width cleanly under 1M px (1332x750 = 999,000)");
+  assert.equal(hw1080.height, 750, "Hardware 1080p caps height cleanly under 1M px (1332x750 = 999,000)");
+  assert.ok(hw1080.width * hw1080.height <= 1_000_000);
   assert.equal(hw1080.effectiveDpr, 1.0, "Hardware dpr locked to 1.0");
   const hw4k = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 2560, clientHeight: 1440 }, { runtimeProfile: "desktop", devicePixelRatio: 2, isSoftware: false });
-  assert.equal(hw4k.width, 1920, "Hardware caps at 1920x1080");
-  assert.equal(hw4k.height, 1080);
+  assert.equal(hw4k.width, 1332, "Hardware 1440p/4K caps at <= 1M px (1332x750)");
+  assert.equal(hw4k.height, 750);
 
   // Software WebGL keeps conservative cap
   const swDesk = rhMod.resolveRenderSize(MODE_A_PRESET, { clientWidth: 1920, clientHeight: 1080 }, { runtimeProfile: "desktop", devicePixelRatio: 1, isSoftware: true });
@@ -4282,7 +4283,7 @@ test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out
   assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
   assert.doesNotMatch(sw, /"\/assets\//);
 });
@@ -4311,7 +4312,7 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
   // Absent from scene registry, UI engine pickers, quick presets, built-in presets, and ShowDirector looks
   assert.deepEqual([...pmMod.SCENE_IDS], [
     "particle-swarm-3d", "pulse-field-3d", "megastructure-3d", "waveform-ribbon-tunnel",
-    "aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral",
+    "butterchurn-milkdrop", "diegetic-kintsugi-fluid", "demoscene-kifs-laser",
   ]);
   for (const dead of [...yanked, ...priorRemoved]) {
     assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
@@ -4333,9 +4334,9 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
     }
   }
 
-  // Zero-404 Service Worker precache check on zur-shell-v22
+  // Zero-404 Service Worker precache check on zur-shell-v26
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
   assert.doesNotMatch(sw, /"\/assets\//, "zero leading-slash /assets/ paths");
   const assetsMatch = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
@@ -4598,7 +4599,7 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
     assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
   }
   assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
-  assert.match(swSrc, /const CACHE = "zur-shell-v25";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v26";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
   assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
@@ -5051,7 +5052,7 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
     assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
     assert.equal(sdMod.CURATED_LOOKS.some((l) => l.sceneId === dead), false, `${dead} absent from ShowDirector`);
   }
-  assert.match(swSrc, /const CACHE = "zur-shell-v25";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v26";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
 
@@ -5068,144 +5069,9 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
   assert.equal(Math.max(...wtMod.sampleCanyonColor({ energy: 0, emission: 0 })), 0, "True Silence Gate maxRGB === 0 on canyon");
 });
 
-// ---------------------------------------------------------------- ZUR v8.0 (Full-Square-Field 1:1 Broadcast Stage Overhaul: 3 Hero Scenes, Purge Textbook Shapes, rMax >= 1.54, 0.75x Square Framing, zur-shell-v25)
+// ---------------------------------------------------------------- ZUR v8.0 -> v9.0-D (1:1 Square Calibration + Textbook Shape Purge Retained; 3 v8.0 Wireframes Retired)
 
-test("ZUR v8.0 (1) 3 bespoke modular 1:1 square hero scenes (aiu-kintsugi-spire, cybergarden-canopy, aiu-cyber-cathedral): geometry budgets <=32k verts / <=12k points, 0 extra FBOs, 0 fBm fog, True Silence Gate maxRGB===0 & strict finally GL state cleanup", async () => {
-  const spireMod = await import("../src/render/AiuKintsugiSpire.js");
-  const canopyMod = await import("../src/render/CybergardenCanopy.js");
-  const cathMod = await import("../src/render/AiuCyberCathedral.js");
-
-  // 1. Geometry budgets & structural requirements
-  const spireGeom = spireMod.buildSpireGeometry();
-  assert.ok(spireGeom.ribbonVertexCount > 6000 && spireGeom.ribbonVertexCount <= 32000, `Spire ribbon verts ${spireGeom.ribbonVertexCount} <= 32k`);
-  assert.ok(spireGeom.sparkCount > 0 && spireGeom.sparkCount <= 12000, `Spire sparks ${spireGeom.sparkCount} <= 12k`);
-  assert.ok(spireMod.SPIRE_CARRIER_MAX_RADIUS >= 1.54, `Spire carrier rings expand to r = ${spireMod.SPIRE_CARRIER_MAX_RADIUS} >= 1.54`);
-
-  const canopyGeom = canopyMod.buildCybergardenGeometry();
-  assert.ok(canopyGeom.curvedBranchCount >= 1000, `Cybergarden curved 3D branches ${canopyGeom.curvedBranchCount} >= 1000`);
-  assert.ok(canopyGeom.crossLinkCount >= 40, `Cybergarden anastomosis cross-links ${canopyGeom.crossLinkCount} >= 40`);
-  assert.equal(canopyGeom.cornerRootCount, 8, "Cybergarden anchors twin vascular trunks directly into ALL FOUR CORNERS");
-  assert.ok(canopyGeom.veinVertexCount <= 32000, `Cybergarden vein verts ${canopyGeom.veinVertexCount} <= 32k`);
-  assert.equal(canopyGeom.sporeCount, 12000, "Cybergarden renders 12,000 delicate 0.7px spore particles (<= 12k cap)");
-
-  // Verify Cybergarden has ZERO centered ball (4 corner quadrants carry substantially more spores & branches than r < 0.20 center disk)
-  let centerSpores = 0;
-  const cornerQuadSpores = [0, 0, 0, 0];
-  for (let i = 0; i < canopyGeom.sporeCount; i += 1) {
-    const sx = canopyGeom.sporeData[i * 4];
-    const sy = canopyGeom.sporeData[i * 4 + 1];
-    if (Math.hypot(sx, sy) < 0.18) centerSpores += 1;
-    if (Math.abs(sx) > 0.55 && Math.abs(sy) > 0.55) {
-      const q = (sx > 0 ? 1 : 0) + (sy > 0 ? 2 : 0);
-      cornerQuadSpores[q] += 1;
-    }
-  }
-  for (let q = 0; q < 4; q += 1) {
-    assert.ok(cornerQuadSpores[q] > 400, `Cybergarden corner quadrant ${q} richly populated (${cornerQuadSpores[q]} spores)`);
-    assert.ok(cornerQuadSpores[q] > centerSpores * 1.5, `Cybergarden zero centered ball (corner q${q}=${cornerQuadSpores[q]} >> center=${centerSpores})`);
-  }
-
-  const cathGeom = cathMod.buildCathedralGeometry();
-  assert.equal(cathMod.CATHEDRAL_BAY_COUNT, 28, "Cyber Cathedral flies through 28 seamless z-wrapping architectural bays");
-  assert.equal(cathGeom.fftBarCount, 64, "Cyber Cathedral etches 64 live vertical gold FFT spectrum bars up Left & Right wall pillars");
-  assert.equal(cathMod.CATHEDRAL_SIGN_INTERVAL, 6, "Cyber Cathedral mounts 3D neon vector AIU archway sign every 6th gate");
-  for (let idx = 0; idx < 36; idx += 1) {
-    assert.equal(cathMod.isAiuSignGate(idx), idx % 6 === 0, `AIU sign gate check at bay ${idx}`);
-  }
-  const totalCathVerts = cathGeom.solidVertexCount + cathGeom.ribbonVertexCount;
-  assert.ok(totalCathVerts <= 32000, `Cyber Cathedral total verts ${totalCathVerts} <= 32k`);
-  assert.ok(cathGeom.dustCount <= 12000, `Cyber Cathedral dust points ${cathGeom.dustCount} <= 12k`);
-
-  // 2. Zero extra FBOs, zero blurry fBm fog, zero dynamic [] GLSL indexing across all 3 scene modules
-  for (const file of [
-    "src/render/AiuKintsugiSpire.js",
-    "src/render/CybergardenCanopy.js",
-    "src/render/AiuCyberCathedral.js",
-  ]) {
-    const code = stripComments(read(file));
-    assert.doesNotMatch(code, /createFramebuffer|RGBA16F|RGBA32F/, `${file} allocates 0 extra FBOs`);
-    assert.doesNotMatch(code, /\bfbm\s*\(/i, `${file} uses 0 blurry fBm plasma fog`);
-  }
-
-  // 3. Deterministic True Silence Gate (0 audio => maxRGB === 0) & active palette verification
-  assert.deepEqual(spireMod.sampleKintsugiPlateJS(0.82, 0.82, { emission: 0, cleanGate: 1 }), [0, 0, 0]);
-  assert.deepEqual(spireMod.sampleKintsugiPlateJS(-0.82, 0.82, { emission: 1, cleanGate: 0 }), [0, 0, 0]);
-  assert.ok(Math.max(...spireMod.sampleKintsugiPlateJS(0.82, 0.82, { emission: 1, cleanGate: 1 })) > 0.015);
-
-  assert.deepEqual(canopyMod.sampleCanopyVeinColorJS({ emission: 0, cleanGate: 1 }), [0, 0, 0]);
-  assert.deepEqual(canopyMod.sampleCanopyVeinColorJS({ emission: 1, cleanGate: 0 }), [0, 0, 0]);
-  const activeVein = canopyMod.sampleCanopyVeinColorJS({ pathDist: 0.35, pulseClock: 0.35 * 1.45 - 0.5, onset: 1.0, emission: 1, cleanGate: 1 });
-  assert.ok(Math.max(...activeVein) > 0.85, "Cybergarden inward beat pulse blazes bright white-gold/cyan");
-
-  assert.deepEqual(cathMod.sampleCathedralObsidianJS({ emission: 0, cleanGate: 1 }), [0, 0, 0]);
-  assert.deepEqual(cathMod.sampleCathedralObsidianJS({ emission: 1, cleanGate: 0 }), [0, 0, 0]);
-
-  // 4. Mock WebGL2 state machine verification: finally-block restores DEPTH_TEST=false, BLEND=false, POLYGON_OFFSET_FILL=false, depthMask=true
-  for (const [SceneClass, label] of [
-    [spireMod.AiuKintsugiSpire, "AiuKintsugiSpire"],
-    [canopyMod.CybergardenCanopy, "CybergardenCanopy"],
-    [cathMod.AiuCyberCathedral, "AiuCyberCathedral"],
-  ]) {
-    const state = { depthTest: false, blend: false, polyOffset: false, depthMask: true, draws: 0 };
-    const mockGl = {
-      VERTEX_SHADER: 0x8B31, FRAGMENT_SHADER: 0x8B30, COMPILE_STATUS: 0x8B81, LINK_STATUS: 0x8B82,
-      ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88E4, FLOAT: 0x1406, FRAMEBUFFER: 0x8D40,
-      DEPTH_TEST: 0x0B71, CULL_FACE: 0x0B44, BLEND: 0x0BE2, POLYGON_OFFSET_FILL: 0x8037,
-      LEQUAL: 0x0203, COLOR_BUFFER_BIT: 0x4000, DEPTH_BUFFER_BIT: 0x0100,
-      ONE: 1, ONE_MINUS_SRC_ALPHA: 0x0303, TRIANGLES: 0x0004, POINTS: 0x0000,
-      TEXTURE0: 0x84C0, TEXTURE_2D: 0x0DE1,
-      createShader: () => ({}), shaderSource: () => {}, compileShader: () => {},
-      getShaderParameter: () => true, deleteShader: () => {},
-      createProgram: () => ({}), attachShader: () => {}, linkProgram: () => {},
-      getProgramParameter: () => true, deleteProgram: () => {},
-      getUniformLocation: (_p, name) => ({ name }),
-      createVertexArray: () => ({}), bindVertexArray: () => {}, deleteVertexArray: () => {},
-      createBuffer: () => ({}), bindBuffer: () => {}, bufferData: () => {}, deleteBuffer: () => {},
-      enableVertexAttribArray: () => {}, vertexAttribPointer: () => {},
-      bindFramebuffer: () => {}, viewport: () => {}, clearColor: () => {}, clear: () => {},
-      enable: (cap) => {
-        if (cap === 0x0B71) state.depthTest = true;
-        if (cap === 0x0BE2) state.blend = true;
-        if (cap === 0x8037) state.polyOffset = true;
-      },
-      disable: (cap) => {
-        if (cap === 0x0B71) state.depthTest = false;
-        if (cap === 0x0BE2) state.blend = false;
-        if (cap === 0x8037) state.polyOffset = false;
-      },
-      depthFunc: () => {},
-      depthMask: (flag) => { state.depthMask = flag; },
-      polygonOffset: () => {}, blendFunc: () => {}, useProgram: () => {},
-      uniform1f: () => {}, uniform2f: () => {}, uniform1i: () => {},
-      activeTexture: () => {}, bindTexture: () => {},
-      drawArrays: () => { state.draws += 1; },
-    };
-    const scene = new SceneClass(mockGl);
-    scene.render({
-      audioTexture: {}, noiseTexture: {},
-      frame: { delta: 0.016, bass: 0.85, mid: 0.72, high: 0.65, onset: 0.9 },
-      width: 1000, height: 1000, emission: 1, cleanGate: 1,
-    });
-    assert.ok(state.draws >= 2, `${label} executed ${state.draws} draws on active musical frame`);
-    assert.equal(state.depthTest, false, `${label} restores DEPTH_TEST=false on active exit`);
-    assert.equal(state.blend, false, `${label} restores BLEND=false on active exit`);
-    assert.equal(state.polyOffset, false, `${label} restores POLYGON_OFFSET_FILL=false on active exit`);
-    assert.equal(state.depthMask, true, `${label} restores depthMask(true) on active exit`);
-
-    state.draws = 0;
-    scene.render({
-      audioTexture: {}, noiseTexture: {},
-      frame: { delta: 0.016, bass: 0, mid: 0, high: 0, onset: 0 },
-      width: 1000, height: 1000, emission: 0, cleanGate: 0,
-    });
-    assert.equal(state.draws, 0, `${label} executes 0 draws during True Silence Gate`);
-    assert.equal(state.depthTest, false, `${label} restores DEPTH_TEST=false on silent exit`);
-    assert.equal(state.blend, false, `${label} restores BLEND=false on silent exit`);
-    assert.equal(state.depthMask, true, `${label} restores depthMask(true) on silent exit`);
-  }
-});
-
-test("ZUR v8.0 (2) 1:1 Square Full-Field Calibration (WaveformRibbonTunnel rMax >= 1.54 > sqrt(2), ParticleSystem3D 0.75x square framing), Textbook Shape Purge + Safe Preset Migration, 6-Class Interleaved ShowDirector & zur-shell-v25", async () => {
+test("ZUR v8.0/v9.0-D Square Calibration: WaveformRibbonTunnel rMax >= 1.54 > sqrt(2), ParticleSystem3D 0.75x square framing, Textbook Shape Purge + Safe Legacy Preset Compatibility", async () => {
   const wtMod = await import("../src/render/WaveformRibbonTunnel.js");
   const pmMod = await import("../src/render/particleMath.js");
   const rhMod = await import("../src/render/RenderHost.js");
@@ -5238,7 +5104,6 @@ test("ZUR v8.0 (2) 1:1 Square Full-Field Calibration (WaveformRibbonTunnel rMax 
     assert.notEqual(look.particles?.formationType, "supernova-shell", `${look.id} purged supernova-shell`);
     assert.notEqual(look.particles?.formationType, "wormhole", `${look.id} purged plain torus/wormhole`);
   }
-  // Legacy saved presets using geodesic-sphere, supernova-shell, or wormhole still validate & migrate without crashing
   for (const legacyPatch of [
     { sceneId: "pulse-field-3d", particles: { pulseLayout: "geodesic-sphere" } },
     { sceneId: "particle-swarm-3d", particles: { formationType: "supernova-shell" } },
@@ -5249,49 +5114,1365 @@ test("ZUR v8.0 (2) 1:1 Square Full-Field Calibration (WaveformRibbonTunnel rMax 
     Object.assign(legacyPreset.particles, legacyPatch.particles);
     assert.equal(appMod.validatePreset(legacyPreset).ok, true, "legacy preset enum remains backward-compatible");
   }
+});
 
-  // 4. All 3 new hero scenes curated with multi-palette variants (AIU Gold/Crimson, High-Voltage Cyan/Orchid, Active Hue-Shift)
-  //    and 6-class interleaving guarantees 0 consecutive looks sharing a scene class across 150 steps per vibe
-  for (const heroId of ["aiu-kintsugi-spire", "cybergarden-canopy", "aiu-cyber-cathedral"]) {
-    const heroLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId === heroId);
-    assert.ok(heroLooks.length >= 6, `${heroId} has ${heroLooks.length} >= 6 curated looks`);
-    assert.ok(heroLooks.some((l) => l.particles?.colorPalette === "golden-cortex" || l.particles?.colorPalette === "crimson-pulse"),
-      `${heroId} includes AIU Gold/Crimson variant`);
-    assert.ok(heroLooks.some((l) => l.particles?.colorPalette === "true-neon"),
-      `${heroId} includes High-Voltage Cyan/Orchid variant`);
-    assert.ok(heroLooks.some((l) => (l.visual?.hueCycleSpeed ?? 0) > 0),
-      `${heroId} includes Active Hue-Shift variant`);
+// ---------------------------------------------------------------- ZUR v9.0-A (Perceptual DSP Bus + Frame-0 Video Stop + Zero-CDN Butterchurn & Static ~50 Preset Staging)
+
+test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), Frame-0 getDisplayMedia videoTrack.stop() & removeTrack, fftSize=1024 smoothing=0.0 stereo ChannelSplitterNode(2) 1024-byte wave feeds & destinationConnections===0", async () => {
+  const ae = await import("../src/audio/AudioEngine.js");
+  const pac = await import("../src/audio/PerceptualAudioChoreographer.js");
+
+  assert.equal(pac.PERCEPTUAL_FFT_SIZE, 1024);
+  assert.equal(pac.PERCEPTUAL_BIN_COUNT, 512);
+  assert.equal(pac.PERCEPTUAL_SMOOTHING, 0.0);
+
+  const prevAudioCtx = globalThis.AudioContext;
+  const prevMediaStream = globalThis.MediaStream;
+  const navDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+
+  let destConnects = 0;
+  let videoStopped = 0;
+  let videoRemoved = 0;
+  let lastDisplayConstraints = null;
+  let splitterCreated = 0;
+  const createdAnalysers = [];
+
+  class MockBootAudioContext {
+    constructor() {
+      this.state = "suspended";
+      this.sampleRate = 48000;
+      this.currentTime = 0;
+      this.destination = { _isDest: true };
+    }
+    async resume() {
+      this.state = "running";
+    }
+    async close() {
+      this.state = "closed";
+    }
+    createMediaStreamSource() {
+      const ctx = this;
+      return {
+        connect(dest) {
+          if (dest === ctx.destination) destConnects += 1;
+          return dest;
+        },
+        disconnect() {},
+      };
+    }
+    createChannelSplitter(channels) {
+      splitterCreated += 1;
+      const ctx = this;
+      return {
+        channels,
+        connect(dest) {
+          if (dest === ctx.destination) destConnects += 1;
+          return dest;
+        },
+        disconnect() {},
+      };
+    }
+    createAnalyser() {
+      const ctx = this;
+      const node = {
+        fftSize: 2048,
+        smoothingTimeConstant: 0.8,
+        get frequencyBinCount() {
+          return this.fftSize >> 1;
+        },
+        connect(dest) {
+          if (dest === ctx.destination) destConnects += 1;
+          return dest;
+        },
+        disconnect() {},
+        getFloatFrequencyData(arr) { arr.fill(-45); },
+        getFloatTimeDomainData(arr) {
+          for (let i = 0; i < arr.length; i += 1) arr[i] = 0.5 * Math.sin((i / arr.length) * Math.PI * 8);
+        },
+        getByteFrequencyData(arr) {
+          for (let i = 0; i < arr.length; i += 1) arr[i] = i < 24 ? 210 : 60;
+        },
+        getByteTimeDomainData(arr) {
+          const phase = createdAnalysers.indexOf(node) % 2 === 1 ? 0.6 : 0.0;
+          for (let i = 0; i < arr.length; i += 1) {
+            arr[i] = Math.round(128 + 90 * Math.sin((i / arr.length) * Math.PI * 8 + phase));
+          }
+        },
+      };
+      createdAnalysers.push(node);
+      return node;
+    }
   }
 
-  let rngSeed = 800080;
+  class MockTabStream {
+    constructor(tracks) {
+      this._tracks = [...tracks];
+    }
+    getTracks() { return [...this._tracks]; }
+    getAudioTracks() { return this._tracks.filter((t) => t.kind === "audio"); }
+    getVideoTracks() { return this._tracks.filter((t) => t.kind === "video"); }
+    removeTrack(track) {
+      const idx = this._tracks.indexOf(track);
+      if (idx !== -1) {
+        this._tracks.splice(idx, 1);
+        if (track.kind === "video") videoRemoved += 1;
+      }
+    }
+  }
+
+  globalThis.AudioContext = MockBootAudioContext;
+  globalThis.MediaStream = MockTabStream;
+  const vTrack = {
+    kind: "video",
+    readyState: "live",
+    stop() { videoStopped += 1; this.readyState = "ended"; },
+    addEventListener() {},
+  };
+  const aTrack = {
+    kind: "audio",
+    readyState: "live",
+    getSettings: () => ({ channelCount: 2, sampleRate: 48000 }),
+    stop() { this.readyState = "ended"; },
+    addEventListener() {},
+  };
+  const rawTabStream = new MockTabStream([vTrack, aTrack]);
+  Object.defineProperty(globalThis, "navigator", {
+    value: {
+      mediaDevices: {
+        getDisplayMedia: async (constraints) => {
+          lastDisplayConstraints = constraints;
+          return rawTabStream;
+        },
+      },
+    },
+    configurable: true,
+  });
+
+  try {
+    // 1. Boot AudioContext: getAudioContext() returns a valid (even suspended) AudioContext before any capture starts
+    const bootCtx = ae.getAudioContext();
+    assert.ok(bootCtx instanceof MockBootAudioContext, "AudioEngine exposes valid non-null AudioContext at boot");
+    assert.equal(bootCtx.state, "suspended", "boot AudioContext is valid even while suspended");
+    assert.equal(ae.getDiagnostics().destinationConnections, 0);
+
+    // 2. Tab capture constraints + Frame-0 videoTrack.stop() & removeTrack + stereo 1024 perceptual bus
+    const res = await ae.startTabCapture({ suppressLocalAudio: false, includeSystemAudio: false });
+    assert.ok(res && res.perceptualAnalyser, "tab capture attaches dedicated perceptualAnalyser");
+    assert.equal(lastDisplayConstraints.video, true);
+    assert.equal(lastDisplayConstraints.audio.echoCancellation, false);
+    assert.equal(lastDisplayConstraints.audio.noiseSuppression, false);
+    assert.equal(lastDisplayConstraints.audio.autoGainControl, false);
+    assert.equal(videoStopped, 1, "Frame-0 videoTrack.stop() called exactly once");
+    assert.equal(videoRemoved, 1, "Frame-0 rawStream.removeTrack(videoTrack) detached video track");
+    assert.equal(rawTabStream.getVideoTracks().length, 0, "0 video tracks remain on stream");
+    assert.equal(rawTabStream.getAudioTracks().length, 1, "stereo audio track remains live");
+    assert.equal(res.perceptualAnalyser.fftSize, 1024, "perceptual analyser locked to fftSize = 1024");
+    assert.equal(res.perceptualAnalyser.smoothingTimeConstant, 0.0, "perceptual analyser locked to smoothingTimeConstant = 0.0");
+    assert.ok(splitterCreated >= 1, "stereo ChannelSplitterNode(2) attached");
+
+    const pState = ae.stepPerceptualAudio(1 / 60);
+    const stereo = ae.getStereoByteWaveforms();
+    assert.equal(stereo.timeByteArray.length, 1024);
+    assert.equal(stereo.timeByteArrayL.length, 1024);
+    assert.equal(stereo.timeByteArrayR.length, 1024);
+    assert.strictEqual(pState.waveBytes, stereo.timeByteArray);
+    assert.strictEqual(pState.waveBytesL, stereo.timeByteArrayL);
+    assert.strictEqual(pState.waveBytesR, stereo.timeByteArrayR);
+    // Verify distinct stereo L/R phase samples survive through ChannelSplitterNode(2)
+    let diffLR = 0;
+    for (let i = 0; i < 1024; i += 1) diffLR += Math.abs(stereo.timeByteArrayL[i] - stereo.timeByteArrayR[i]);
+    assert.ok(diffLR > 1000, "stereo L/R 1024-byte waveforms carry distinct left and right channel samples");
+    assert.equal(ae.getDiagnostics().destinationConnections, 0);
+    assert.equal(destConnects, 0);
+
+    // Phase integrators must not rewind across stopCapture() (soft reset keeps phases + springs)
+    for (let i = 0; i < 10; i += 1) ae.stepPerceptualAudio(1 / 60);
+    const tunnelBeforeStop = ae.getPerceptualState().phases.tunnel;
+    const curlBeforeStop = ae.getPerceptualState().phases.curl;
+    const paletteBeforeStop = ae.getPerceptualState().phases.palette;
+    assert.ok(tunnelBeforeStop > 0);
+
+    await ae.stopCapture();
+    const postStopState = ae.stepPerceptualAudio(1 / 60);
+    assert.ok(postStopState.phases.tunnel > tunnelBeforeStop, "phases.tunnel continues forward across stopCapture()");
+    assert.ok(postStopState.phases.curl > curlBeforeStop, "phases.curl continues forward across stopCapture()");
+    assert.ok(postStopState.phases.palette > paletteBeforeStop, "phases.palette continues forward across stopCapture()");
+    assert.equal(postStopState.silenceGain, 0, "idle engine reports silenceGain 0");
+
+    // stopAndRemoveVideoTracks: no WeakSet guard; tolerant of streams lacking removeTrack/getVideoTracks
+    const bareTrack = { kind: "video", readyState: "live", stop() { this.readyState = "ended"; } };
+    const bareStream = { getVideoTracks: () => [bareTrack] };
+    assert.equal(ae.stopAndRemoveVideoTracks(bareStream), 1);
+    assert.equal(bareTrack.readyState, "ended", "video track stopped even when stream lacks removeTrack");
+    assert.equal(ae.stopAndRemoveVideoTracks({}), 0, "stream without getVideoTracks does not throw");
+    assert.equal(ae.stopAndRemoveVideoTracks(null), 0);
+    assert.equal(ae.stopAndRemoveVideoTracks(rawTabStream), 0, "repeat call on the detached tab stream finds 0 video tracks");
+    assert.equal(videoStopped, 1, "repeat call does not re-stop removed tracks");
+    assert.doesNotMatch(read("src/audio/AudioEngine.js"), /holdVideoTrack|stoppedVideoStreams/, "dead video-hold path and WeakSet guard removed");
+    assert.doesNotMatch(read("src/render/RenderHost.js"), /forceSilent:[^\n]*gate\s*<=/, "per-frame clean gate does not force the choreographer silent");
+    // Even after stopCapture(), getAudioContext() never returns null
+    const postStopCtx = ae.getAudioContext();
+    assert.ok(postStopCtx instanceof MockBootAudioContext, "getAudioContext() never returns null after stopCapture()");
+    assert.equal(ae.getDiagnostics().destinationConnections, 0);
+  } finally {
+    await ae.stopCapture();
+    globalThis.AudioContext = prevAudioCtx;
+    globalThis.MediaStream = prevMediaStream;
+    if (navDesc) Object.defineProperty(globalThis, "navigator", navDesc);
+  }
+});
+
+test("ZUR v9.0-A (2) PerceptualAudioChoreographer math: MilkDrop adjustRateToFPS(0.20/0.80/0.992, dt) * silenceGain, log half-wave spectral flux, strictly monotonic forward phases (0 uTime*bass), k2Stable damped springs & 512x2 R8 texture", async () => {
+  const pac = await import("../src/audio/PerceptualAudioChoreographer.js");
+
+  // 1. Exact MilkDrop adjustRateToFPS(rateAt30, dt) = Math.pow(Math.pow(rateAt30, 30), dt)
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.20, 1 / 30) - 0.20) < 1e-12);
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.80, 1 / 30) - 0.80) < 1e-12);
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.992, 1 / 30) - 0.992) < 1e-12);
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.20, 1 / 60) - Math.sqrt(0.20)) < 1e-12, "0.447214 @ 60 Hz");
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.80, 1 / 60) - Math.sqrt(0.80)) < 1e-12, "0.894427 @ 60 Hz");
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.992, 1 / 60) - Math.sqrt(0.992)) < 1e-12, "0.995992 @ 60 Hz");
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.20, 1 / 60) ** 2 - pac.adjustRateToFPS(0.20, 1 / 30)) < 1e-12, "exact FPS semigroup invariance");
+  assert.ok(Math.abs(pac.adjustRateToFPS(0.80, 0.5) - 0.80 ** 15) < 1e-15, "no hidden dt clamp inside adjustRateToFPS");
+  assert.equal(pac.adjustRateToFPS(0.80, 0), 1, "dt = 0 retains state exactly");
+
+  // 1b. Long-average warm-up is time-based (MilkDrop 0.9 for 50 frames @ 30 FPS = 5/3 s), so it is frame-rate invariant
+  assert.equal(pac.MILKDROP_LONG_AVG_WARMUP_RATE, 0.9);
+  assert.ok(Math.abs(pac.MILKDROP_LONG_AVG_WARMUP_SECONDS - 50 / 30) < 1e-12);
+  {
+    const f = new Uint8Array(512);
+    for (let i = 1; i < 14; i += 1) f[i] = 200;
+    for (let i = 14; i < 120; i += 1) f[i] = 90;
+    const w = new Uint8Array(1024);
+    for (let i = 0; i < 1024; i += 1) w[i] = Math.round(128 + 80 * Math.sin((i / 64) * Math.PI * 2));
+    const runAt = (hz, seconds) => {
+      const c = new pac.PerceptualAudioChoreographer({ sampleRate: 48000 });
+      for (let n = 0; n < Math.round(hz * seconds); n += 1) c.updateFromBytes({ freqBytes: f, waveBytes: w, dt: 1 / hz });
+      return c;
+    };
+    for (const seconds of [0.5, 1.0]) {
+      const a = runAt(30, seconds);
+      const b = runAt(144, seconds);
+      for (let band = 0; band < 3; band += 1) {
+        const rel = Math.abs(a.longAvg[band] - b.longAvg[band]) / Math.max(1e-9, a.longAvg[band]);
+        assert.ok(rel < 1e-3, `longAvg[${band}] frame-rate invariant at ${seconds}s: 30 Hz ${a.longAvg[band]} vs 144 Hz ${b.longAvg[band]}`);
+      }
+    }
+    // Hard reset is opt-in; soft reset keeps phases monotonic
+    const c = runAt(60, 0.5);
+    const before = c.phases.tunnel;
+    c.reset();
+    assert.equal(c.phases.tunnel, before, "soft reset() keeps phases");
+    c.reset({ hard: true });
+    assert.equal(c.phases.tunnel, 0, "reset({ hard: true }) zeroes phases");
+  }
+  assert.doesNotMatch(stripComments(read("src/audio/PerceptualAudioChoreographer.js")), /_frameCount\s*<\s*\d+/, "no frame-count based warm-up");
+
+  // 2. Ban uTime * bass in PerceptualAudioChoreographer.js and AudioEngine.js
+  for (const file of ["src/audio/PerceptualAudioChoreographer.js", "src/audio/AudioEngine.js"]) {
+    const clean = stripComments(read(file));
+    assert.doesNotMatch(clean, /\bu_?time\s*\*\s*u_?bass\b|\bbass\s*\*\s*u_?time\b/i, `${file} bans uTime * bass`);
+  }
+
+  // 3. Silence -> Drop -> Decay -> Digital Silence choreography verification
+  const choreo = new pac.PerceptualAudioChoreographer({ sampleRate: 48000 });
+  const texRef = choreo.audioTextureData;
+  assert.equal(texRef.length, 1024, "512x2 R8 GPU audio texture buffer is 1024 bytes");
+
+  const silentFreq = new Uint8Array(512);
+  const silentWave = new Uint8Array(1024).fill(128);
+  const s0 = choreo.updateFromBytes({ freqBytes: silentFreq, waveBytes: silentWave, dt: 1 / 60 });
+  assert.equal(s0.silenceGain, 0, "silenceGain === 0 on digital silence");
+  assert.equal(s0.bassAtt, 0);
+  assert.equal(s0.midAtt, 0);
+  assert.equal(s0.trebAtt, 0);
+  assert.equal(s0.fluxLow, 0);
+  assert.equal(s0.fluxMid, 0);
+  assert.equal(s0.fluxHigh, 0);
+  for (let i = 0; i < 512; i += 1) assert.equal(s0.audioTextureData[i], 0, "Row 0 FFT === 0 in silence");
+  for (let i = 512; i < 1024; i += 1) assert.equal(s0.audioTextureData[i], 128, "Row 1 wave === 128 in silence");
+
+  let prevTunnel = s0.phases.tunnel;
+  let prevCurl = s0.phases.curl;
+  let prevPalette = s0.phases.palette;
+
+  // Heavy kick + high-hat transient frames followed by sudden drop to quiet & silence: phases must NEVER move backwards!
+  const kickFreq = new Uint8Array(512);
+  for (let i = 1; i < 12; i += 1) kickFreq[i] = 250;
+  for (let i = 12; i < 80; i += 1) kickFreq[i] = 180;
+  for (let i = 80; i < 320; i += 1) kickFreq[i] = 220;
+  const kickWave = new Uint8Array(1024);
+  for (let i = 0; i < 1024; i += 1) {
+    // Shift sine by phase 1.1 rad so rising zero-crossing is inside (0..511), proving zero-crossing stabilization
+    kickWave[i] = Math.round(128 + 110 * Math.sin(((i - 37) / 128) * Math.PI * 2));
+  }
+
+  let peakFluxLow = 0;
+  let peakFluxHigh = 0;
+  let peakBassAtt = 0;
+  for (let frame = 0; frame < 12; frame += 1) {
+    const active = frame % 3 === 0;
+    const st = choreo.updateFromBytes({
+      freqBytes: active ? kickFreq : new Uint8Array(512).fill(18),
+      waveBytes: active ? kickWave : new Uint8Array(1024).fill(132),
+      dt: 1 / 60,
+    });
+    assert.strictEqual(st.audioTextureData, texRef, "zero-GC 512x2 R8 buffer reuse");
+    assert.ok(st.phases.tunnel > prevTunnel, `phases.tunnel strictly monotonic at frame ${frame}`);
+    assert.ok(st.phases.curl > prevCurl, `phases.curl strictly monotonic at frame ${frame}`);
+    assert.ok(st.phases.palette > prevPalette, `phases.palette strictly monotonic at frame ${frame}`);
+    prevTunnel = st.phases.tunnel;
+    prevCurl = st.phases.curl;
+    prevPalette = st.phases.palette;
+    peakFluxLow = Math.max(peakFluxLow, st.fluxLow);
+    peakFluxHigh = Math.max(peakFluxHigh, st.fluxHigh);
+    peakBassAtt = Math.max(peakBassAtt, st.bassAtt);
+    if (active && frame >= 3) {
+      assert.equal(st.zeroCrossingOffset, 38, "Row 1 waveform phase-locked to rising zero-crossing right after sample 37");
+      assert.ok(st.audioTextureData[512] > 128, "Row 1 starts on rising positive half-cycle");
+    }
+  }
+  assert.ok(choreo.silenceGain > 0.85, `smooth silenceGain ramped up (${choreo.silenceGain.toFixed(3)})`);
+  assert.ok(peakBassAtt > 0.85, `MilkDrop self-normalized bassAtt (${peakBassAtt.toFixed(3)}) > 0.85`);
+  assert.ok(peakFluxLow > 0.05 && peakFluxHigh > 0.05, "log half-wave spectral flux detects low & high transients");
+
+  // Sudden return to pure digital silence: phases STILL advance monotonically and silenceGain drops to 0
+  const afterDropSilence = choreo.updateFromBytes({ freqBytes: silentFreq, waveBytes: silentWave, dt: 1 / 60 });
+  assert.equal(afterDropSilence.silenceGain, 0);
+  assert.equal(afterDropSilence.bassAtt, 0);
+  assert.ok(afterDropSilence.phases.tunnel > prevTunnel, "phases.tunnel strictly forward even on sudden drop->silence");
+  assert.ok(afterDropSilence.phases.curl > prevCurl, "phases.curl strictly forward even on sudden drop->silence");
+  assert.ok(afterDropSilence.phases.palette > prevPalette, "phases.palette strictly forward even on sudden drop->silence");
+
+  // 4. Unconditionally stable k2Stable 2nd-order damped springs (camRoll, fovPunch, kifsAngle) under extreme dt spikes
+  for (const [name, spring] of Object.entries(choreo.springs)) {
+    assert.ok(["camRoll", "fovPunch", "kifsAngle"].includes(name));
+    spring.reset(0);
+    for (const extremeDt of [1 / 144, 1 / 60, 0.08, 0.25, 0.5]) {
+      const y = spring.step(1.0, extremeDt);
+      assert.ok(Number.isFinite(y) && Math.abs(y) < 5.0, `${name} spring unconditionally stable at dt=${extremeDt} (y=${y})`);
+      const expectedK2 = pac.computeK2Stable(spring.k1, spring.k2, Math.min(extremeDt, 0.5));
+      assert.equal(spring.lastK2Stable, expectedK2);
+    }
+    for (let i = 0; i < 180; i += 1) spring.step(0, 1 / 60);
+    assert.ok(Math.abs(spring.y) < 1e-3, `${name} spring converges cleanly back to 0`);
+  }
+});
+
+test("ZUR v9.0-A (3) Zero-CDN Butterchurn ESM vendor (0 bare imports), dev-only flash-guard excluded from sw.js, THIRD_PARTY_NOTICES.md,gitignore & ~50 staged MilkDrop2 presets (<15KB, warp>200, comp>200, 0 md1/broken/image, 0 extra2)", async () => {
+  const gitignore = read(".gitignore");
+  assert.match(gitignore, /^node_modules\/$/m, ".gitignore excludes node_modules/");
+  assert.match(gitignore, /^scratch\/$/m, ".gitignore excludes scratch/");
+
+  const pkg = JSON.parse(read("package.json"));
+  assert.match(String(pkg.devDependencies?.butterchurn || ""), /^\^?3\.0\.0-beta\.5$/);
+  assert.match(String(pkg.devDependencies?.["butterchurn-presets"] || ""), /^\^?3\.0\.0-beta\.4$/);
+  assert.ok(Boolean(pkg.devDependencies?.["flash-guard"]), "flash-guard installed in devDependencies");
+  assert.equal(pkg.dependencies?.["flash-guard"], undefined, "flash-guard kept out of runtime dependencies");
+
+  // 1. Vendored Rollup ESM src/vendor/butterchurn.esm.js: UTF-8 no BOM, 0 bare imports, 0 CDN URLs
+  assert.equal(existsSync("src/vendor/butterchurn.esm.js"), true, "src/vendor/butterchurn.esm.js exists");
+  const vendorBuf = readFileSync("src/vendor/butterchurn.esm.js");
+  assert.notEqual(vendorBuf[0], 0xef, "butterchurn.esm.js has no UTF-8 BOM");
+  assert.notEqual(vendorBuf[0], 0xff, "butterchurn.esm.js has no UTF-16LE BOM");
+  const vendorSrc = vendorBuf.toString("utf8");
+  assert.doesNotMatch(vendorSrc, /^\s*import\s+/m, "butterchurn.esm.js has 0 bare ES module imports");
+  {
+    // Raw-source scan (a regex comment stripper would mangle "//" inside URL/regex string literals in a 430 KB bundle).
+    const staticSpecs = [
+      ...vendorSrc.matchAll(/^\s*import\s*(?:[\w$*{}\s,]+\s*from\s*)?["']([^"']+)["']/gm),
+      ...vendorSrc.matchAll(/^\s*export\s*[\w$*{}\s,]*\s*from\s*["']([^"']+)["']/gm),
+    ].map((m) => m[1]);
+    const bare = staticSpecs.filter((s) => !/^(?:\.{1,2}\/|\/|https?:|data:|blob:)/.test(s));
+    assert.deepEqual(bare, [], `butterchurn.esm.js has 0 unresolved bare specifiers (found: ${bare.join(", ")})`);
+    assert.equal([...vendorSrc.matchAll(/\bimport\s*\(/g)].length, 0, "no dynamic import() in vendored bundle");
+    for (const m of vendorSrc.matchAll(/\brequire\s*\(/g)) {
+      const before = vendorSrc.slice(0, m.index);
+      assert.ok(before.lastIndexOf("/*") > before.lastIndexOf("*/"), `require( at offset ${m.index} is inside a block comment (dead)`);
+    }
+    assert.equal([...vendorSrc.matchAll(/\bcommonjsRequire\s*\(/g)].length, 1, "commonjsRequire stub is defined but never called");
+  }
+  assert.match(vendorSrc, /createVisualizer\(context,\s*canvas,\s*opts\)/, "exports Butterchurn.createVisualizer");
+  assert.match(vendorSrc, /export\s*\{\s*Butterchurn\s+as\s+default\s*\}/, "Rollup ESM default export intact");
+
+  // 2. flash-guard strictly excluded from runtime sw.js & src/
+  const swSrc = read("sw.js");
+  assert.doesNotMatch(swSrc, /flash-guard|readback\.worker/i, "flash-guard strictly excluded from runtime sw.js");
+  assert.ok(swSrc.includes('"./src/audio/PerceptualAudioChoreographer.js"'), "sw.js precaches PerceptualAudioChoreographer.js");
+
+  // 3. THIRD_PARTY_NOTICES.md documents MIT & Unlicense notices with UTF-8 no BOM
+  assert.equal(existsSync("THIRD_PARTY_NOTICES.md"), true);
+  const noticesBuf = readFileSync("THIRD_PARTY_NOTICES.md");
+  assert.notEqual(noticesBuf[0], 0xef, "THIRD_PARTY_NOTICES.md has no UTF-8 BOM");
+  const notices = noticesBuf.toString("utf8");
+  assert.match(notices, /Butterchurn[\s\S]*MIT License/i);
+  assert.match(notices, /butterchurn-presets/i);
+  assert.match(notices, /Flash-Guard[\s\S]*Unlicense/i);
+  for (const author of ["Flexi", "martin", "Geiss", "Rovastar", "Eo.S.", "Stahlregen", "Cope", "Aderrasi"]) {
+    assert.ok(notices.includes(author), `THIRD_PARTY_NOTICES.md credits ${author}`);
+  }
+
+  // 4. scripts/curate-butterchurn-presets.mjs & staged ./presets/ (~50 presets, <15KB, warp>200, comp>200, 0 md1/image/broken, 0 extra2)
+  assert.equal(existsSync("scripts/curate-butterchurn-presets.mjs"), true);
+  const scriptSrc = read("scripts/curate-butterchurn-presets.mjs");
+  assert.doesNotMatch(scriptSrc, /extra2/i, "curate script does NOT reference nonexistent extra2");
+
+  const { getMD1PresetKeys, getImagePresetKeys } = await import("../node_modules/butterchurn-presets/presetPackMeta.js");
+  const md1Set = new Set(getMD1PresetKeys().presets);
+  const imageSet = new Set(getImagePresetKeys().presets);
+
+  assert.equal(existsSync("presets/manifest.json"), true, "presets/manifest.json exists");
+  const manifestBuf = readFileSync("presets/manifest.json");
+  assert.notEqual(manifestBuf[0], 0xef, "presets/manifest.json has no BOM");
+  const manifest = JSON.parse(manifestBuf.toString("utf8"));
+  assert.ok(Array.isArray(manifest.presets));
+  const validPresetCount = manifest.stage === "d3d11-optical-sieve-locked"
+    ? (manifest.presets.length >= 36 && manifest.presets.length <= 40)
+    : (manifest.presets.length >= 45 && manifest.presets.length <= 55);
+  assert.equal(validPresetCount, true, `valid preset count (${manifest.presets.length}) for stage ${manifest.stage}`);
+
+  const seenFiles = new Set();
+  const coveredAuthors = new Set();
+  for (const entry of manifest.presets) {
+    assert.ok(typeof entry.file === "string" && entry.file.startsWith("./presets/") && entry.file.endsWith(".json"));
+    assert.equal(seenFiles.has(entry.file), false, `unique preset path ${entry.file}`);
+    seenFiles.add(entry.file);
+    assert.equal(md1Set.has(entry.originalKey), false, `${entry.originalKey} excluded from md1`);
+    assert.equal(imageSet.has(entry.originalKey), false, `${entry.originalKey} excluded from image pack`);
+    assert.doesNotMatch(entry.originalKey, /broken|epileptic/i, `${entry.originalKey} not broken/epileptic`);
+
+    const diskPath = entry.file.slice(2);
+    assert.equal(existsSync(diskPath), true, `${diskPath} exists on disk`);
+    const rawBuf = readFileSync(diskPath);
+    assert.notEqual(rawBuf[0], 0xef, `${diskPath} has no UTF-8 BOM`);
+    assert.ok(rawBuf.length < 15000, `${diskPath} size ${rawBuf.length} < 15KB`);
+
+    const preset = JSON.parse(rawBuf.toString("utf8"));
+    assert.equal(typeof preset.warp, "string", `${diskPath} warp is string (not baseVals.warp float)`);
+    assert.ok(preset.warp.length > 200, `${diskPath} warp.length (${preset.warp.length}) > 200`);
+    assert.equal(typeof preset.comp, "string", `${diskPath} comp is string`);
+    assert.ok(preset.comp.length > 200, `${diskPath} comp.length (${preset.comp.length}) > 200`);
+
+    for (const a of entry.authors || [entry.author]) coveredAuthors.add(a);
+
+    assert.ok(preset.baseVals && typeof preset.baseVals === "object", `${diskPath} has baseVals`);
+    const samplers = [...`${preset.warp}\n${preset.comp}`.matchAll(/\bsampler_([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+    const external = samplers.filter((s) => !/^(?:(?:fw|fc|pw|pc)_)?(?:main|blur[123]|noise_lq_lite|noise_lq|noise_mq|noise_hq|noisevol_lq|noisevol_hq)$/.test(s));
+    assert.deepEqual(external, [], `${diskPath} uses only built-in samplers (external: ${external.join(", ")})`);
+  }
+  const stagedOnDisk = readdirSync("presets").filter((f) => f.endsWith(".json") && f !== "manifest.json");
+  assert.equal(stagedOnDisk.length, manifest.presets.length, "presets/ on disk matches manifest 1:1 (no orphans)");
+  for (const f of stagedOnDisk) assert.ok(seenFiles.has(`./presets/${f}`), `presets/${f} is listed in manifest`);
+  for (const master of ["Flexi", "martin", "Geiss", "Rovastar", "Eo.S.", "Stahlregen", "Cope", "Aderrasi"]) {
+    assert.equal(coveredAuthors.has(master), true, `staged presets cover whitelisted master ${master}`);
+  }
+});
+
+// ---------------------------------------------------------------- ZUR v9.0-B (Dual-Canvas Zero-Dip Host + Silence-Safe ButterchurnStage + Live D3D11 Optical Sieve)
+
+test("ZUR v9.0-B (1) Dual-Canvas Zero-Dip Host: #zur-canvas-butterchurn (z:1, opacity:1) under #zur-canvas-custom (z:2, WebGL2 alpha/stencil/antialias/preserveDrawingBuffer:false, depth:true), pixelRatio=1 <=1M px cap, setRendererSize on resize, 1.5s zero-dip fade, deferred visibility:hidden & rAF gating", async () => {
+  const html = read("index.html");
+  assert.match(html, /<canvas id="zur-canvas-butterchurn"[^>]*><\/canvas>/);
+  assert.match(html, /<canvas id="zur-canvas-custom"[^>]*><\/canvas>/);
+  const idxA = html.indexOf('id="zur-canvas-butterchurn"');
+  const idxB = html.indexOf('id="zur-canvas-custom"');
+  assert.ok(idxA > 0 && idxB > idxA, "Canvas A (#zur-canvas-butterchurn) stacked before/under Canvas B (#zur-canvas-custom)");
+  assert.match(html, /#zur-canvas-butterchurn,\s*#zur-canvas-custom\s*\{[^}]*pointer-events:\s*none;/);
+  assert.match(html, /#zur-canvas-butterchurn\s*\{[^}]*z-index:\s*1;[^}]*opacity:\s*1;/);
+  assert.match(html, /#zur-canvas-custom\s*\{[^}]*z-index:\s*2;[^}]*opacity:\s*1;/);
+
+  // Verify Canvas B WebGL2 context attributes in ShaderHost.js
+  const shSrc = read("src/render/ShaderHost.js");
+  assert.match(shSrc, /getContext\("webgl2",\s*\{[\s\S]*?alpha:\s*false[\s\S]*?antialias:\s*false[\s\S]*?depth:\s*true[\s\S]*?stencil:\s*false[\s\S]*?preserveDrawingBuffer:\s*false/);
+
+  const rh = await import("../src/render/RenderHost.js");
+  assert.equal(rh.STAGE_PIXEL_RATIO, 1);
+  assert.equal(rh.MAX_STAGE_PIXELS, 1_000_000);
+  assert.equal(rh.CROSS_ENGINE_FADE_SECONDS, 1.5);
+
+  // Verify pixelRatio = 1 and <= 1,000,000 px cap across square, HD, FHD, QHD, 4K, and portrait viewports
+  for (const [cw, ch] of [[1000, 1000], [1280, 720], [1920, 1080], [2560, 1440], [3840, 2160], [1080, 2400]]) {
+    const sz = rh.resolveRenderSize(MODE_A_PRESET, { clientWidth: cw, clientHeight: ch }, { devicePixelRatio: 3, isSoftware: false });
+    assert.equal(sz.pixelRatio, 1, `${cw}x${ch} locks pixelRatio = 1`);
+    assert.equal(sz.effectiveDpr, 1, `${cw}x${ch} ignores DPR 3`);
+    assert.ok(sz.width * sz.height <= 1_000_000, `${cw}x${ch} -> ${sz.width}x${sz.height} (${sz.width * sz.height} <= 1,000,000)`);
+  }
+  const sq = rh.resolveRenderSize(MODE_A_PRESET, { clientWidth: 1000, clientHeight: 1000 }, { devicePixelRatio: 2, isSoftware: false });
+  assert.equal(sq.width, 1000);
+  assert.equal(sq.height, 1000);
+
+  // Verify 1.5s zero-dip cross-engine fade, deferred visibility:hidden, setRendererSize on resize & rAF gating
+  const canvasA = { id: "zur-canvas-butterchurn", width: 1000, height: 1000, clientWidth: 1000, clientHeight: 1000, style: {} };
+  const canvasB = { id: "zur-canvas-custom", width: 1000, height: 1000, clientWidth: 1000, clientHeight: 1000, style: {} };
+  const resizeCallsA = [];
+  const resizeCallsB = [];
+  let bcRenders = 0;
+  let customRenders = 0;
+
+  const mockShaderHost = {
+    width: 1000,
+    height: 1000,
+    softwareRenderer: false,
+    scenePrograms: new Map(),
+    audioPacker: { data: new Uint8Array(1024) },
+    frame: {},
+    palette: new Float32Array(15),
+    resize(w, h) { this.width = w; this.height = h; canvasB.width = w; canvasB.height = h; resizeCallsB.push([w, h]); },
+    setFrame(f) { Object.assign(this.frame, f); },
+    setActiveSceneId() {},
+    updateAudioTexture() {},
+    render() { customRenders += 1; },
+  };
+  const mockBcStage = {
+    canvas: canvasA,
+    width: 1000,
+    height: 1000,
+    hasPreset: true,
+    loadingPreset: false,
+    resize(w, h) { this.width = w; this.height = h; canvasA.width = w; canvasA.height = h; resizeCallsA.push([w, h]); },
+    render() { bcRenders += 1; },
+  };
+
+  const host = new rh.RenderHost({
+    canvas: canvasB,
+    customCanvas: canvasB,
+    butterchurnCanvas: canvasA,
+    butterchurnStage: mockBcStage,
+    shaderHost: mockShaderHost,
+    extractor: new FeatureExtractor(),
+    getPreset: () => STAGE2_DEFAULT_PRESET,
+  });
+
+  // Boot steady-state Custom: Canvas B visible @ opacity 1, Canvas A hidden @ opacity 1, rAF gated ONLY to Custom
+  assert.equal(canvasB.style.zIndex, "2");
+  assert.equal(canvasB.style.pointerEvents, "none");
+  assert.equal(canvasB.style.opacity, "1");
+  assert.equal(canvasB.style.visibility, "visible");
+  assert.equal(canvasA.style.zIndex, "1");
+  assert.equal(canvasA.style.pointerEvents, "none");
+  assert.equal(canvasA.style.opacity, "1");
+  assert.equal(canvasA.style.visibility, "hidden");
+  assert.deepEqual(host.computeRenderGates(), { renderButterchurn: false, renderCustom: true });
+
+  // Resize propagates <= 1M px capped dimensions to BOTH canvases (calling ButterchurnStage.resize -> setRendererSize)
+  canvasB.clientWidth = 1920;
+  canvasB.clientHeight = 1080;
+  const resized = host.applySize();
+  assert.deepEqual([resized.width, resized.height], [1332, 750]);
+  assert.deepEqual(resizeCallsA.at(-1), [1332, 750]);
+  assert.deepEqual(resizeCallsB.at(-1), [1332, 750]);
+
+  // Trigger 1.5s fade Custom -> Butterchurn (90 steps of 1/60 s = 1.50 s)
+  host.setActiveEngine("butterchurn");
+  assert.equal(host.isCrossfading, true);
+  assert.equal(canvasA.style.visibility, "visible", "incoming Canvas A unhidden immediately when fade starts");
+  assert.equal(canvasB.style.visibility, "visible", "outgoing Canvas B stays visible during fade");
+
+  const origRaf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+  try {
+    host.running = true;
+    host._loop(1000); // initialize timestamp (dt = 1/60 -> step 1 of 90)
+    for (let step = 1; step < 89; step += 1) {
+      bcRenders = 0;
+      customRenders = 0;
+      host._loop(1000 + step * (1000 / 60));
+      const opA = Number(canvasA.style.opacity);
+      const opB = Number(canvasB.style.opacity);
+      assert.equal(opA, 1, `step ${step}: bottom Canvas A kept strictly at opacity 1 during fade`);
+      assert.ok(opB > 0 && opB < 1, `step ${step}: top Canvas B drives fade opacity (${opB})`);
+      // Zero-dip optical invariant: composite luminance weight opB + (1 - opB) * opA === 1.0000
+      const compositeWeight = opB + (1 - opB) * opA;
+      assert.ok(Math.abs(compositeWeight - 1.0) < 1e-6, `step ${step}: zero mid-fade luma dip (${compositeWeight})`);
+      assert.equal(canvasA.style.visibility, "visible", "Canvas A visible mid-fade");
+      assert.equal(canvasB.style.visibility, "visible", "Canvas B visible mid-fade (never hidden before fade ends)");
+      assert.equal(bcRenders, 1, "Canvas A rendered during fade");
+      assert.equal(customRenders, 1, "Canvas B rendered during fade");
+    }
+
+    // Complete 1.5s fade -> Canvas B hits opacity 0 and ONLY NOW gets visibility: hidden; rAF gates OFF Custom
+    bcRenders = 0;
+    customRenders = 0;
+    host._loop(1000 + 92 * (1000 / 60));
+    assert.equal(host.isCrossfading, false);
+    assert.equal(host.activeEngine, "butterchurn");
+    assert.equal(canvasA.style.opacity, "1");
+    assert.equal(canvasA.style.visibility, "visible");
+    assert.equal(canvasB.style.opacity, "0");
+    assert.equal(canvasB.style.visibility, "hidden", "dormant Canvas B hidden ONLY AFTER fade ends");
+    assert.equal(bcRenders, 1, "active Canvas A renders in rAF");
+    assert.equal(customRenders, 0, "dormant Canvas B gated OFF in rAF");
+
+    // Reverse 1.5s fade Butterchurn -> Custom
+    host.setActiveEngine("custom");
+    assert.equal(host.isCrossfading, true);
+    assert.equal(canvasB.style.visibility, "visible", "Canvas B unhidden at opacity 0 when reverse fade starts");
+    assert.equal(canvasA.style.visibility, "visible", "Canvas A stays visible @ opacity 1 throughout reverse fade");
+    host._loop(3000); // mid-fade step
+    assert.equal(canvasA.style.opacity, "1");
+    assert.equal(canvasA.style.visibility, "visible");
+    for (let k = 1; k <= 92; k += 1) host._loop(3000 + k * (1000 / 60));
+    assert.equal(host.isCrossfading, false);
+    assert.equal(host.activeEngine, "custom");
+    assert.equal(canvasB.style.opacity, "1");
+    assert.equal(canvasB.style.visibility, "visible");
+    assert.equal(canvasA.style.visibility, "hidden", "dormant Canvas A hidden ONLY AFTER reverse fade ends");
+  } finally {
+    host.running = false;
+    globalThis.requestAnimationFrame = origRaf;
+  }
+});
+
+test("ZUR v9.0-B (2) Silence-Safe ButterchurnStage: textureRatio=1 mesh=48x48, stereo audioLevels, launchSongTitleAnim('AI: UNDERGROUND') on load/phrases, #000000 ctx2d.fillRect + skip render() when silenceGain<=0.001 & smooth onset ramp", async () => {
+  const prevWin = globalThis.window;
+  if (typeof globalThis.window === "undefined") globalThis.window = globalThis;
+  try {
+    const bcMod = await import("../src/render/ButterchurnStage.js");
+    assert.equal(bcMod.BUTTERCHURN_SONG_TITLE, "AI: UNDERGROUND");
+    assert.equal(bcMod.BUTTERCHURN_PIXEL_RATIO, 1);
+    assert.equal(bcMod.BUTTERCHURN_TEXTURE_RATIO, 1);
+    assert.equal(bcMod.BUTTERCHURN_MESH_WIDTH, 48);
+    assert.equal(bcMod.BUTTERCHURN_MESH_HEIGHT, 48);
+    assert.equal(bcMod.BUTTERCHURN_SILENCE_FLOOR, 0.001);
+
+    const sw = read("sw.js");
+    assert.ok(sw.includes('"./src/render/ButterchurnStage.js"'), "sw.js precaches ButterchurnStage.js");
+    assert.ok(sw.includes('"./src/vendor/butterchurn.esm.js"'), "sw.js precaches vendored butterchurn.esm.js");
+
+    let createdOpts = null;
+    let resizeCalls = [];
+    let renderCalls = [];
+    let titleCalls = [];
+    let fillRectCalls = [];
+    let drawAlphaLog = [];
+
+    const mockCtx2d = {
+      fillStyle: "",
+      globalAlpha: 1,
+      fillRect(x, y, w, h) {
+        fillRectCalls.push({ x, y, w, h, fillStyle: this.fillStyle, alpha: this.globalAlpha });
+      },
+    };
+    const mockCanvas = {
+      width: 0,
+      height: 0,
+      getContext(kind) {
+        return kind === "2d" ? mockCtx2d : null;
+      },
+    };
+
+    const stage = new bcMod.ButterchurnStage({
+      canvas: mockCanvas,
+      audioContext: { sampleRate: 48000 },
+      width: 1000,
+      height: 1000,
+      createVisualizer: (_ctx, _canvas, opts) => {
+        createdOpts = opts;
+        return {
+          outputGl: mockCtx2d,
+          async loadPreset() {},
+          setRendererSize(w, h, rOpts) { resizeCalls.push({ w, h, rOpts }); },
+          launchSongTitleAnim(text) { titleCalls.push(text); },
+          render(args) {
+            drawAlphaLog.push(mockCtx2d.globalAlpha);
+            renderCalls.push({
+              hasWave: args?.audioLevels?.timeByteArray instanceof Uint8Array,
+              hasWaveL: args?.audioLevels?.timeByteArrayL instanceof Uint8Array,
+              hasWaveR: args?.audioLevels?.timeByteArrayR instanceof Uint8Array,
+              elapsedTime: args?.elapsedTime,
+            });
+          },
+        };
+      },
+    });
+
+    assert.equal(createdOpts.pixelRatio, 1);
+    assert.equal(createdOpts.textureRatio, 1);
+    assert.equal(createdOpts.meshWidth, 48);
+    assert.equal(createdOpts.meshHeight, 48);
+    assert.ok(fillRectCalls.length >= 1 && fillRectCalls[0].fillStyle === "#000000", "clears outputCanvas to #000000 on init");
+
+    // 1. Load preset -> fires launchSongTitleAnim("AI: UNDERGROUND")
+    await stage.loadPreset({ baseVals: {}, shapes: [], waves: [], warp: "", comp: "" }, { id: "test-preset" });
+    assert.deepEqual(titleCalls, ["AI: UNDERGROUND"], "launchSongTitleAnim('AI: UNDERGROUND') fired on load");
+
+    // 2. Silence Gate (silenceGain <= 0.001): clears outputCanvas to #000000 and skips visualizer.render()
+    fillRectCalls = [];
+    renderCalls = [];
+    for (const sg of [0, 0.0004, 0.001]) {
+      const res = stage.render({ silenceGain: sg, deltaSeconds: 1 / 60 });
+      assert.equal(res.rendered, false);
+      assert.equal(res.isSilent, true);
+      assert.equal(res.opacity, 0);
+    }
+    assert.equal(renderCalls.length, 0, "visualizer.render() strictly skipped when silenceGain <= 0.001");
+    assert.equal(fillRectCalls.length, 3, "ctx2d.fillRect(0,0,w,h) clears #000000 on silent frames");
+    for (const c of fillRectCalls) {
+      assert.deepEqual([c.x, c.y, c.w, c.h, c.fillStyle], [0, 0, 1000, 1000, "#000000"]);
+    }
+
+    // 3. Onset from silence: smooth monotonic opacity ramp (0 -> 1) + stereo 1024-byte audioLevels passed to render()
+    const wave = new Uint8Array(1024).fill(140);
+    const waveL = new Uint8Array(1024).fill(150);
+    const waveR = new Uint8Array(1024).fill(130);
+    drawAlphaLog = [];
+    let prevOp = 0;
+    for (let i = 0; i < 20; i += 1) {
+      const res = stage.render({
+        audioLevels: { timeByteArray: wave, timeByteArrayL: waveL, timeByteArrayR: waveR },
+        silenceGain: 1.0,
+        deltaSeconds: 1 / 60,
+      });
+      assert.equal(res.rendered, true);
+      assert.ok(res.opacity > prevOp || res.opacity === 1, `smooth monotonic onset ramp at frame ${i}: ${prevOp} -> ${res.opacity}`);
+      prevOp = res.opacity;
+    }
+    assert.ok(drawAlphaLog[0] > 0 && drawAlphaLog[0] < 0.5, `first onset frame ramps smoothly from black (alpha=${drawAlphaLog[0]})`);
+    assert.equal(prevOp, 1, "onset ramp settles cleanly at 1.0");
+    assert.equal(renderCalls.length, 20);
+    assert.deepEqual([renderCalls[0].hasWave, renderCalls[0].hasWaveL, renderCalls[0].hasWaveR], [true, true, true]);
+
+    // 4. Phrase novelty trigger (after cooldown) launches "AI: UNDERGROUND"
+    stage._phraseCooldown = 0;
+    stage.render({
+      audioLevels: { timeByteArray: wave, timeByteArrayL: waveL, timeByteArrayR: waveR },
+      silenceGain: 1.0,
+      deltaSeconds: 1 / 60,
+      phraseNovelty: 0.25,
+    });
+    assert.equal(titleCalls.length, 2, "phrase novelty boundary triggers launchSongTitleAnim('AI: UNDERGROUND')");
+    assert.equal(titleCalls[1], "AI: UNDERGROUND");
+
+    // 5. Resize propagates setRendererSize(w, h, { pixelRatio: 1, textureRatio: 1, meshWidth: 48, meshHeight: 48 })
+    stage.resize(800, 800);
+    assert.equal(resizeCalls.length, 1);
+    assert.deepEqual(resizeCalls[0], {
+      w: 800,
+      h: 800,
+      rOpts: { pixelRatio: 1, textureRatio: 1, meshWidth: 48, meshHeight: 48 },
+    });
+
+    // 6. Zero-CDN guard rejects remote preset URLs
+    await assert.rejects(() => stage.loadPresetUrl("https://cdn.example.com/preset.json"), /refused non-local/);
+  } finally {
+    if (typeof prevWin === "undefined") delete globalThis.window;
+  }
+});
+
+test("ZUR v9.0-B (3) Live D3D11 90-Frame Flash-Guard Optical Sieve lock: 36..40 presets in presets/manifest.json, 0 exceedsThreshold/exceedsRedThreshold, meanLuminance<=0.42, p95<=16.8ms, 1:1 disk match & UTF-8 no BOM", () => {
+  for (const path of [
+    "index.html",
+    "sw.js",
+    "src/app/main.js",
+    "src/render/RenderHost.js",
+    "src/render/ShaderHost.js",
+    "src/render/ButterchurnStage.js",
+    "scripts/sieve-butterchurn-presets.mjs",
+    "presets/manifest.json",
+  ]) {
+    assert.equal(existsSync(path), true, `${path} exists`);
+    const buf = readFileSync(path);
+    assert.notEqual(buf[0], 0xef, `${path} has no UTF-8 BOM`);
+    assert.notEqual(buf[0], 0xff, `${path} has no UTF-16LE BOM`);
+    assert.notEqual(buf[0], 0xfe, `${path} has no UTF-16BE BOM`);
+  }
+
+  const manifest = JSON.parse(read("presets/manifest.json"));
+  assert.equal(manifest.version, "9.0-b-locked");
+  assert.equal(manifest.stage, "d3d11-optical-sieve-locked");
+  assert.match(String(manifest.hardwareRenderer || ""), /FirePro V3900/i);
+  assert.equal(manifest.resolution, "1000x1000");
+  assert.ok(Array.isArray(manifest.presets));
+  assert.equal(manifest.count, manifest.presets.length);
+  assert.ok(manifest.presets.length >= 36 && manifest.presets.length <= 40, `locked ${manifest.presets.length} presets in 36..40`);
+
+  const diskFiles = readdirSync("presets").filter((f) => f.endsWith(".json") && f !== "manifest.json");
+  assert.equal(diskFiles.length, manifest.presets.length, "presets/ directory matches locked manifest 1:1");
+
+  const expectedSet = new Set();
+  for (const entry of manifest.presets) {
+    assert.ok(entry.sieve && typeof entry.sieve === "object", `${entry.id} carries 90-frame D3D11 sieve metrics`);
+    assert.equal(entry.sieve.frames, 90, `${entry.id} evaluated for 90 beat frames`);
+    assert.equal(entry.sieve.width, 1000);
+    assert.equal(entry.sieve.height, 1000);
+    assert.equal(entry.sieve.deltaMs, 16.67);
+    assert.equal(entry.sieve.exceedsThreshold, false, `${entry.id} passes WCAG general flash threshold`);
+    assert.equal(entry.sieve.exceedsRedThreshold, false, `${entry.id} passes WCAG red flash threshold`);
+    assert.notEqual(entry.sieve.flashRisk, "high", `${entry.id} flashRisk (${entry.sieve.flashRisk}) is never high`);
+    assert.ok(entry.sieve.meanLuminance > 0 && entry.sieve.meanLuminance <= 0.42, `${entry.id} meanLuminance ${entry.sieve.meanLuminance} <= 0.42`);
+    assert.ok(entry.sieve.p95Ms > 0 && entry.sieve.p95Ms <= 16.8, `${entry.id} p95Ms ${entry.sieve.p95Ms} <= 16.8ms`);
+    expectedSet.add(entry.file);
+  }
+  for (const f of diskFiles) {
+    assert.equal(expectedSet.has(`./presets/${f}`), true, `./presets/${f} is locked in manifest.json`);
+  }
+});
+
+// ---------------------------------------------------------------- ZUR v9.0-C (2D EDT Brand SDF + Flagship FXC/VLIW5 Shaders + 4 Upgraded Keepers)
+
+test("ZUR v9.0-C (1) 2D EDT Brand SDF (BrandSdfBaker.js): exact 1D/2D separable Felzenszwalb-Huttenlocher EDT, Pirate Tower (x=0, y in [-0.36,+0.68]) + 'AI: UNDERGROUND' (y=-0.58) 512x512 RGBA8 (.r=SDF, .gb=grad, .a=spire) & unstretched min-axis coords at 1000x1000 & 1332x750", async () => {
+  const baker = await import("../src/render/BrandSdfBaker.js");
+
+  assert.equal(baker.BRAND_SDF_SIZE, 512);
+  assert.equal(baker.TOWER_X, 0.0);
+  assert.equal(baker.TOWER_Y_MIN, -0.36);
+  assert.equal(baker.TOWER_Y_MAX, 0.68);
+  assert.equal(baker.BRAND_TEXT, "AI: UNDERGROUND");
+  assert.equal(baker.BRAND_TEXT_Y, -0.58);
+
+  // 1. Verify exact 2D separable EDT against brute-force Euclidean distance on a 24x24 grid with multiple seeds
+  const W = 24;
+  const H = 24;
+  const seeds = [[3, 5], [14, 7], [19, 20], [8, 17]];
+  const grid = new Float64Array(W * H).fill(1e20);
+  for (const [sx, sy] of seeds) grid[sy * W + sx] = 0;
+  baker.edt2D(grid, W, H);
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      let best = Infinity;
+      for (const [sx, sy] of seeds) {
+        const d2 = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+        if (d2 < best) best = d2;
+      }
+      assert.ok(Math.abs(grid[y * W + x] - best) < 1e-9, `exact 2D EDT at (${x},${y}): got ${grid[y * W + x]}, expected ${best}`);
+    }
+  }
+
+  // 2. Bake 512x512 RGBA8 uBrandSDF and verify Pirate Tower, "AI: UNDERGROUND", outward gradient (.gb), & spire mask (.a)
+  const res = baker.bakeBrandSdf(512, { forceSoftware: true });
+  assert.equal(res.size, 512);
+  assert.equal(res.data.length, 512 * 512 * 4);
+  assert.ok(res.elapsedMs < 150, `512x512 2D EDT completed in ${res.elapsedMs}ms`);
+
+  const sampleAtIso = (ix, iy) => {
+    const px = Math.min(511, Math.max(0, Math.floor((ix * 0.5 + 0.5) * 512)));
+    const py = Math.min(511, Math.max(0, Math.floor((iy * 0.5 + 0.5) * 512)));
+    const off = (py * 512 + px) * 4;
+    return [res.data[off], res.data[off + 1], res.data[off + 2], res.data[off + 3]];
+  };
+
+  // Spire beacon at (0, +0.65) is inside tower (.r < 128) and has peak spire emitter mask (.a >= 245)
+  const spireSample = sampleAtIso(0.0, 0.65);
+  assert.ok(spireSample[0] < 128, `Pirate Tower spire tip inside SDF (.r=${spireSample[0]} < 128)`);
+  assert.ok(spireSample[3] >= 245, `Spire emitter mask peaks at beacon (.a=${spireSample[3]} >= 245)`);
+
+  // Base footing at (0, -0.36) is inside tower, while below base (0, -0.44) is outside (.r > 128)
+  assert.ok(sampleAtIso(0.0, -0.36)[0] < 128, "Pirate Tower base y=-0.36 inside SDF");
+  assert.ok(sampleAtIso(0.0, -0.44)[0] > 128, "Gap between tower base (-0.36) and text (-0.58) is outside SDF");
+  assert.ok(sampleAtIso(0.0, 0.78)[0] > 128, "Above tower y=+0.78 is outside SDF");
+
+  // "AI: UNDERGROUND" band around y = -0.58 has crisp inside glyph pixels across horizontal span
+  let textInsideCols = 0;
+  for (let col = 40; col < 472; col += 1) {
+    let hit = false;
+    for (let dy = -14; dy <= 14; dy += 1) {
+      const py = Math.floor((-0.58 * 0.5 + 0.5) * 512) + dy;
+      if (res.data[(py * 512 + col) * 4] < 128) { hit = true; break; }
+    }
+    if (hit) textInsideCols += 1;
+  }
+  assert.ok(textInsideCols > 180, `'AI: UNDERGROUND' occupies ${textInsideCols} horizontal columns at y=-0.58`);
+
+  // Outward analytic normal (.gb): above spire tip (0, +0.74), ny > 0 (.b > 180); right of spire (+0.08, +0.55), nx > 0 (.g > 180)
+  const aboveSpire = sampleAtIso(0.0, 0.74);
+  assert.ok(aboveSpire[2] > 180, `Outward gradient above spire points +Y (.b=${aboveSpire[2]})`);
+  const rightOfMast = sampleAtIso(0.08, 0.55);
+  assert.ok(rightOfMast[1] > 180, `Outward gradient right of mast points +X (.g=${rightOfMast[1]})`);
+
+  // 3. Aspect-safe min-axis sampling invariance across 1000x1000 (1:1) and 1332x750 (16:9 <=1M px)
+  const sqTop = baker.brandIsoCoords(500, 840, 1000, 1000);       // +0.68 on 1000x1000 -> y = 840
+  const wideTop = baker.brandIsoCoords(666, 630, 1332, 750);      // +0.68 on 1332x750 -> 375 + 0.34*750 = 630
+  assert.ok(Math.abs(sqTop[0] - wideTop[0]) < 1e-9 && Math.abs(sqTop[1] - wideTop[1]) < 1e-9,
+    "Spire tip maps to identical isotropic coords on 1000x1000 and 1332x750");
+  const sqRight = baker.brandIsoCoords(500 + 250, 500, 1000, 1000);     // +0.50 iso X (250px from center on min=1000)
+  const wideRight = baker.brandIsoCoords(666 + 187.5, 375, 1332, 750);  // +0.50 iso X (187.5px from center on min=750)
+  assert.ok(Math.abs(sqRight[0] - 0.5) < 1e-9 && Math.abs(wideRight[0] - 0.5) < 1e-9,
+    "1:1 circular/square aspect ratio preserved with zero horizontal stretch at 1332x750");
+});
+
+test("ZUR v9.0-C (2) FXC/VLIW5 Canvas-B Flagships (DiegeticKintsugiFluid & DemosceneKifsLaser): 0 X4000/X3595/X3571 hazards, #define ZERO + uint >> shifts, Cauchy 1/(0.003+d*d), AgX + IEC sRGB + IGN TPDF * silenceGain, FBO zero-clear/resize & Silence maxRGB===0", async () => {
+  const kf = await import("../src/render/DiegeticKintsugiFluid.js");
+  const kl = await import("../src/render/DemosceneKifsLaser.js");
+  const app = await import("../src/app/AppState.js");
+  const pm = await import("../src/render/particleMath.js");
+
+  assert.equal(pm.SCENE_IDS.includes("diegetic-kintsugi-fluid"), true);
+  assert.equal(pm.SCENE_IDS.includes("demoscene-kifs-laser"), true);
+  assert.equal(app.ENGINES.some((e) => e.sceneId === "diegetic-kintsugi-fluid"), true);
+  assert.equal(app.ENGINES.some((e) => e.sceneId === "demoscene-kifs-laser"), true);
+
+  const allShaders = [
+    ["kintsugi.feedback", kf.DIEGETIC_KINTSUGI_SHADERS.feedbackFrag],
+    ["kintsugi.blurG9", kf.DIEGETIC_KINTSUGI_SHADERS.blurFrag],
+    ["kintsugi.composite", kf.DIEGETIC_KINTSUGI_SHADERS.compositeFrag],
+    ["kifs.frag", kl.DEMOSCENE_KIFS_SHADERS.frag],
+  ];
+
+  for (const [label, raw] of allShaders) {
+    const src = stripComments(raw);
+    assert.doesNotMatch(src, /\btexture\s*\(/, `${label} uses textureLod(..., 0.0) exclusively (0 X3595)`);
+    assert.doesNotMatch(src, /\bfwidth\s*\(|\bdFdx\s*\(|\bdFdy\s*\(/, `${label} avoids implicit derivatives`);
+    assert.doesNotMatch(src, /\bdiscard\b|\bgl_FragDepth\b/, `${label} preserves Hi-Z ROP rate (0 X8000)`);
+    assert.doesNotMatch(src, /\bround\s*\(/, `${label} bans round() domain-repeat cracks`);
+    // Every pow(...) call wraps its base in max(..., 1e-8) or uses a guaranteed positive base variable gNdotH / NoH = max(..., 1e-8)
+    for (const m of src.matchAll(/\bpow\s*\(([^,]+),/g)) {
+      const arg = m[1].trim();
+      const safe = arg.startsWith("max(") || arg === "gNdotH" || arg === "NoH";
+      assert.equal(safe, true, `${label} pow(${arg}, ...) guarded against negative/zero base (0 X3571)`);
+    }
+  }
+
+  // Verify exact required shader signatures & constants
+  const fbSrc = stripComments(kf.DIEGETIC_KINTSUGI_SHADERS.feedbackFrag);
+  const blSrc = stripComments(kf.DIEGETIC_KINTSUGI_SHADERS.blurFrag);
+  const cpSrc = stripComments(kf.DIEGETIC_KINTSUGI_SHADERS.compositeFrag);
+  const klSrc = stripComments(kl.DEMOSCENE_KIFS_SHADERS.frag);
+
+  assert.match(fbSrc, /vec3 simplexNoiseD2\(vec2 p, float flowAngle\)/);
+  assert.match(fbSrc, /mat3 hueRotMatrix\(float theta\)/);
+  assert.match(fbSrc, /0\.5 \/ 255\.0/, "stagnation-free 0.5/255 RGBA8 decay");
+  assert.match(blSrc, /1\.3333333[\s\S]*3\.1111111[\s\S]*0\.2734375[\s\S]*0\.3281250[\s\S]*0\.03515625/, "exact 5-tap bilinear G9 weights");
+  assert.match(cpSrc, /\(2\.0 \* gl_FragCoord\.xy - uTexSize\.xy\) \/ min\(uTexSize\.x, uTexSize\.y\)/);
+  assert.match(cpSrc, /const vec3 F0_GOLD = vec3\(1\.00, 0\.78, 0\.34\);/);
+  assert.match(cpSrc, /const vec3 CRIMSON_MAGMA = vec3\(0\.95, 0\.035, 0\.008\);/);
+  assert.match(cpSrc, /vec4 voronoiObsidian3x3\(/);
+  assert.match(cpSrc, /1\.0 \/ 6\.0\)/, "L6 squircle framing");
+  assert.match(cpSrc, /vec3 tonemapAgXPunchy\(/);
+  assert.match(cpSrc, /vec3 linearToSrgb\(/);
+  assert.match(cpSrc, /ditherIGN_TPDF\(/);
+
+  assert.match(klSrc, /#define ZERO \(min\(uFrame, 0\)\)/);
+  assert.match(klSrc, /const int MAX_STEPS = 40;/);
+  assert.match(klSrc, /vec2 mapScene\(vec3 pIn\)/);
+  assert.match(klSrc, /floor\(p \/ s \+ 0\.5\)/);
+  assert.match(klSrc, /1\.0 \/ \(0\.003 \+ dEmissive \* dEmissive\)/, "Cauchy laser glow 1/(0.003+d*d)");
+  assert.match(klSrc, /vec4 calcNormalAndCurv\(vec3 p, float t0, float rayDepth\)/);
+  assert.match(klSrc, /uint ui = uint\(max\(i, 0\)\);/);
+  assert.match(klSrc, /float calcAO\(vec3 p, vec3 n\)/);
+  assert.match(klSrc, /vec3 envBRDFApprox\(vec3 f0, float NoV, float roughness\)/);
+  assert.match(klSrc, /\(2\.0 \* gl_FragCoord\.xy - uTexSize\.xy\) \/ min\(uTexSize\.x, uTexSize\.y\)/);
+
+  // Verify True Silence Gate (silenceGain === 0 => exact [0, 0, 0]) & IEC 61966-2-1 obsidian shadow linearity
+  assert.deepEqual(kf.sampleDiegeticKintsugiJS({ silenceGain: 0 }), [0, 0, 0]);
+  assert.deepEqual(kl.sampleDemosceneKifsJS({ silenceGain: 0 }), [0, 0, 0]);
+  assert.ok(Math.max(...kf.sampleDiegeticKintsugiJS({ silenceGain: 1 })) > 0.25);
+  assert.ok(Math.max(...kl.sampleDemosceneKifsJS({ silenceGain: 1 })) > 0.20);
+  const obsidianSrgb = kf.linearToSrgbJS([0.001, 0.001, 0.001])[0];
+  assert.ok(Math.abs(obsidianSrgb - 0.01292) < 1e-6, "piecewise IEC 61966-2-1 encodes 0.001 linear to 0.01292 (eliminating 0.0457 gamma floor)");
+
+  // Mock WebGL2 verification: FBO allocation (w*h ping-pong + (w>>1)*(h>>1) Blur1), zero-clear on init/resize, DEPTH_TEST/depthMask off during draw, restored on exit
+  const fboSizes = [];
+  let fboClears = 0;
+  const glState = { depthTest: true, depthMask: true, blend: true, depthOffDuringDraw: true, draws: 0 };
+  const mockGl = {
+    VERTEX_SHADER: 0x8B31, FRAGMENT_SHADER: 0x8B30, COMPILE_STATUS: 0x8B81, LINK_STATUS: 0x8B82,
+    TEXTURE_2D: 0x0DE1, TEXTURE_MIN_FILTER: 0x2801, TEXTURE_MAG_FILTER: 0x2800,
+    TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803, LINEAR: 0x2601, CLAMP_TO_EDGE: 0x812F,
+    RGBA8: 0x8058, RGBA: 0x1908, UNSIGNED_BYTE: 0x1401, FRAMEBUFFER: 0x8D40,
+    COLOR_ATTACHMENT0: 0x8CE0, FRAMEBUFFER_COMPLETE: 0x8CD5, COLOR_BUFFER_BIT: 0x4000,
+    DEPTH_TEST: 0x0B71, BLEND: 0x0BE2, CULL_FACE: 0x0B44, TRIANGLES: 0x0004, TEXTURE0: 0x84C0, TEXTURE1: 0x84C1,
+    createShader: () => ({}), shaderSource: () => {}, compileShader: () => {},
+    getShaderParameter: () => true, getShaderInfoLog: () => "", deleteShader: () => {},
+    createProgram: () => ({}), attachShader: () => {}, linkProgram: () => {},
+    getProgramParameter: () => true, getProgramInfoLog: () => "", deleteProgram: () => {},
+    getUniformLocation: (_p, name) => ({ name }),
+    createVertexArray: () => ({}), bindVertexArray: () => {}, deleteVertexArray: () => {},
+    createTexture: () => ({}), bindTexture: () => {}, deleteTexture: () => {},
+    texParameteri: () => {},
+    texImage2D: (_t, _l, _if, w, h) => { fboSizes.push([w, h]); },
+    createFramebuffer: () => ({ fbo: true }), bindFramebuffer: () => {}, deleteFramebuffer: () => {},
+    framebufferTexture2D: () => {}, checkFramebufferStatus: () => 0x8CD5,
+    viewport: () => {}, clearColor: () => {},
+    clear: () => { fboClears += 1; },
+    enable: (cap) => { if (cap === 0x0B71) glState.depthTest = true; if (cap === 0x0BE2) glState.blend = true; },
+    disable: (cap) => { if (cap === 0x0B71) glState.depthTest = false; if (cap === 0x0BE2) glState.blend = false; },
+    depthMask: (flag) => { glState.depthMask = flag; },
+    useProgram: () => {}, activeTexture: () => {},
+    uniform1i: () => {}, uniform1f: () => {}, uniform2f: () => {}, uniform4f: () => {}, uniformMatrix2fv: () => {},
+    drawArrays: () => {
+      glState.draws += 1;
+      if (glState.depthTest || glState.depthMask) glState.depthOffDuringDraw = false;
+    },
+  };
+
+  const fluidScene = new kf.DiegeticKintsugiFluid(mockGl);
+  fluidScene.render({ width: 1000, height: 1000, silenceGain: 1.0, emission: 1, cleanGate: 1, frame: { delta: 1 / 60 } });
+  assert.deepEqual(fboSizes, [[1000, 1000], [1000, 1000], [500, 500], [500, 500]], "ping-pong 1000x1000 + Blur1 500x500 RGBA8 FBOs");
+  assert.ok(fboClears >= 4, "all 4 FBOs zero-cleared on allocation");
+  assert.equal(glState.draws, 4, "feedback + blurH + blurV + composite passes executed");
+  assert.equal(glState.depthOffDuringDraw, true, "DEPTH_TEST and depthMask(false) strictly off during all draws");
+  assert.equal(glState.depthTest, false, "DEPTH_TEST restored disabled on exit");
+  assert.equal(glState.depthMask, true, "depthMask(true) restored on exit");
+
+  // Resize to 1332x750 reallocates and zero-clears w*h (1332x750) + (w>>1)*(h>>1) (666x375)
+  fboSizes.length = 0;
+  fboClears = 0;
+  fluidScene.resize(1332, 750);
+  assert.deepEqual(fboSizes, [[1332, 750], [1332, 750], [666, 375], [666, 375]], "resized to 1332x750 + 666x375 Blur1");
+  assert.equal(fboClears, 4, "resized FBOs zero-cleared");
+
+  // KIFS laser scene mock GL check
+  glState.draws = 0;
+  glState.depthTest = true;
+  glState.depthOffDuringDraw = true;
+  const kifsScene = new kl.DemosceneKifsLaser(mockGl);
+  kifsScene.render({ width: 1332, height: 750, silenceGain: 1.0, emission: 1, cleanGate: 1, frame: { delta: 1 / 60 } });
+  assert.equal(glState.draws, 1, "DemosceneKifsLaser renders in 1 stateless fullscreen pass (0 extra FBOs)");
+  assert.equal(glState.depthOffDuringDraw, true, "DEPTH_TEST and depthMask(false) off during KIFS raymarch");
+  assert.equal(glState.depthMask, true, "depthMask(true) restored on exit");
+});
+
+test("ZUR v9.0-C (3) 4 Upgraded Keepers: Physarum <=0.55px dart untouched, Physarum trail FIRST behind additive 'AI: UNDERGROUND' logo SECOND (DEPTH_TEST off), WaveformRibbonTunnel trebAtt/fluxHigh shimmer (FUNNEL_R_RIM=2.56, >=10-ring occlusion, DEPTH_TEST+depthMask+clear DEPTH), & translucent 3D folded gyri neural-brain shell (squareAspectOrbitScale=0.75) with random firing*silenceGain", async () => {
+  const wt = await import("../src/render/WaveformRibbonTunnel.js");
+  const pm = await import("../src/render/particleMath.js");
+
+  // 1. Keeper 1: Physarum <= 0.55px dart flow untouched
+  assert.equal(pm.DART_SCALE, 0.55);
+  const simSrc = stripComments(read("src/shaders/sim.vert.glsl"));
+  assert.match(simSrc, /float physarumField\(vec3 p\)/);
+  assert.match(simSrc, /senseLeft = physarumField/);
+  assert.match(simSrc, /senseForward = physarumField/);
+  assert.match(simSrc, /senseRight = physarumField/);
+
+  // 2. Keeper 2: Physarum trail background drawn FIRST behind additive "AI: UNDERGROUND" logo SECOND (DEPTH_TEST off)
+  const psSrc = stripComments(read("src/render/ParticleSystem3D.js"));
+  const idxPhysFirst = psSrc.indexOf('this.lastLogoLayerOrder.push("physarum-trail")');
+  const idxLogoSecond = psSrc.indexOf('this.lastLogoLayerOrder.push("logo-additive")');
+  assert.ok(idxPhysFirst > 0 && idxLogoSecond > idxPhysFirst,
+    "ParticleSystem3D draws full-screen Physarum trail FIRST before additive 'AI: UNDERGROUND' logo SECOND");
+  assert.match(psSrc, /gl\.blendFunc\(gl\.ONE, gl\.ONE\)/, "additive blending for logo emblem");
+  assert.doesNotMatch(psSrc, /DEPTH_COMPONENT24|DEPTH_ATTACHMENT|DEPTH_BUFFER_BIT/, "zero depth buffers on ParticleSystem3D FBOs");
+
+  // 3. Keeper 3: WaveformRibbonTunnel trebAtt/fluxHigh crest shimmer + FUNNEL_R_RIM=2.56 + DEPTH_TEST + depthMask(true) + DEPTH_BUFFER_BIT
+  assert.equal(wt.FUNNEL_R_RIM, 2.56);
+  const wtSrc = stripComments(read("src/render/WaveformRibbonTunnel.js"));
+  assert.match(wtSrc, /uniform float u_trebAtt;/);
+  assert.match(wtSrc, /uniform float u_fluxHigh;/);
+  assert.match(wtSrc, /uniform float u_shimmerPhase;/);
+  assert.match(wtSrc, /gl\.enable\(gl\.DEPTH_TEST\)/);
+  assert.match(wtSrc, /gl\.depthMask\(true\)/);
+  assert.match(wtSrc, /gl\.clear\(gl\.COLOR_BUFFER_BIT \| gl\.DEPTH_BUFFER_BIT\)/);
+  assert.equal(wt.computeCrestShimmer({ emission: 0, energy: 1, trebAtt: 1.5, fluxHigh: 0.8 }), 0, "crest shimmer === 0 on silence");
+  let maxShimmer = 0;
+  let minShimmer = Infinity;
+  for (let s = 0; s < 32; s += 1) {
+    const sh = wt.computeCrestShimmer({
+      theta: (s / 32) * Math.PI * 2,
+      age: 0.2,
+      peak: 0.9,
+      trebAtt: 1.4,
+      fluxHigh: 0.7,
+      shimmerPhase: 0.4,
+      emission: 1,
+      energy: 1,
+    });
+    if (sh > maxShimmer) maxShimmer = sh;
+    if (sh < minShimmer) minShimmer = sh;
+  }
+  assert.ok(maxShimmer > 0.45 && maxShimmer - minShimmer > 0.35,
+    "trebAtt + fluxHigh drive active crest shimmer ripples");
+
+  // 4. Keeper 4: Translucent 3D folded gyri neural-brain shell (squareAspectOrbitScale=0.75) + random firing * silenceGain
+  assert.equal(pm.squareAspectOrbitScale(1.0), 0.75);
+  assert.equal(pm.NEURAL_GYRI_SHELL_PERCENT, 56);
+  assert.equal(pm.NEURAL_BEZIER_AXON_PERCENT, 26);
+  assert.equal(pm.NEURAL_SOMA_PERCENT, 18);
+  assert.equal(pm.NEURAL_GYRI_SHELL_PERCENT + pm.NEURAL_BEZIER_AXON_PERCENT + pm.NEURAL_SOMA_PERCENT, 100);
+  const rVertSrc = stripComments(read("src/shaders/render.vert.glsl"));
+  const rFragSrc = stripComments(read("src/shaders/render.frag.glsl"));
+  assert.match(simSrc, /fineSulci/, "multi-harmonic folded cortical gyri & sulci grooves");
+  assert.match(rVertSrc, /uniform float u_silenceGain;/);
+  assert.match(rVertSrc, /uniform float u_fluxMid;/);
+  assert.match(rVertSrc, /uniform float u_fluxHigh;/);
+  assert.match(rVertSrc, /flat out float v_gyriShell;/);
+  assert.match(rVertSrc, /randomFiring = fireGate \* fireEnv[\s\S]*\* sg \* cleanGate/, "random cortical firing strictly scaled by silenceGain");
+  assert.match(rFragSrc, /CORTEX_SOMA_ALPHA \* \(v_gyriShell > 0\.5 \? 0\.92 : 1\.6\)/, "translucent 3D cortical gyri shell membrane");
+
+  assert.equal(pm.neuralRandomFiring({ silenceGain: 0, cleanGateVal: 1, fluxMid: 1, fluxHigh: 1 }), 0, "random firing === 0 when silenceGain === 0");
+  let firedCount = 0;
+  for (let d = 0; d < 48; d += 1) {
+    if (pm.neuralRandomFiring({ domainId: d, slotClock: 2.04, fluxMid: 0.6, fluxHigh: 0.7, onset: 0.8, silenceGain: 1.0 }) > 0.1) {
+      firedCount += 1;
+    }
+  }
+  assert.ok(firedCount >= 4 && firedCount <= 40, `asynchronous random firing ignites ${firedCount}/48 cortical domains (neither dead nor uniform flash)`);
+
+  // Verify sw.js precaches all 3 new v9.0-C modules with UTF-8 no BOM
+  const sw = read("sw.js");
+  for (const modPath of [
+    "./src/render/BrandSdfBaker.js",
+    "./src/render/DiegeticKintsugiFluid.js",
+    "./src/render/DemosceneKifsLaser.js",
+  ]) {
+    assert.equal(sw.includes(`"${modPath}"`), true, `sw.js precaches ${modPath}`);
+    const diskPath = modPath.slice(2);
+    assert.equal(existsSync(diskPath), true, `${diskPath} exists`);
+    const buf = readFileSync(diskPath);
+    assert.notEqual(buf[0], 0xef, `${diskPath} has no UTF-8 BOM`);
+  }
+});
+
+// ---------------------------------------------------------------- ZUR v9.0-D (Wireframe Purge + migrateSceneId + ShowDirector 38-Preset Interleave + ControlHUD Picker + zur-shell-v26)
+
+test("ZUR v9.0-D (1) v8.0 Wireframe Purge & AppState.migrateSceneId(): 3 wireframe modules deleted, 0 active wiring outside AppState.migrateSceneId(), and lossless v8.0 -> v9.0 localStorage/JSON migration", async () => {
+  const appMod = await import("../src/app/AppState.js");
+  const rhMod = await import("../src/render/RenderHost.js");
+
+  // 1. All 3 v8.0 wireframe modules permanently deleted from disk
+  for (const deletedFile of [
+    "src/render/AiuKintsugiSpire.js",
+    "src/render/CybergardenCanopy.js",
+    "src/render/AiuCyberCathedral.js",
+  ]) {
+    assert.equal(existsSync(deletedFile), false, `${deletedFile} deleted from disk`);
+  }
+
+  // 2. Zero active wiring of those 3 class/scene IDs in RenderHost, ShaderHost, ShowDirector, ControlHUD, hudTabs, particleMath, main.js, sw.js
+  const purgedClassesAndIds = [
+    "AiuKintsugiSpire",
+    "CybergardenCanopy",
+    "AiuCyberCathedral",
+    "aiu-kintsugi-spire",
+    "cybergarden-canopy",
+    "aiu-cyber-cathedral",
+  ];
+  for (const activeFile of [
+    "src/render/RenderHost.js",
+    "src/render/ShaderHost.js",
+    "src/render/particleMath.js",
+    "src/director/ShowDirector.js",
+    "src/controls/ControlHUD.js",
+    "src/controls/hudTabs.js",
+    "src/app/main.js",
+    "sw.js",
+  ]) {
+    const text = read(activeFile);
+    for (const token of purgedClassesAndIds) {
+      assert.equal(text.includes(token), false, `${activeFile} must not reference purged wireframe token ${token}`);
+    }
+  }
+  const appSrc = read("src/app/AppState.js");
+  for (const clsName of ["AiuKintsugiSpire", "CybergardenCanopy", "AiuCyberCathedral"]) {
+    assert.equal(appSrc.includes(clsName), false, `AppState.js does not import ${clsName}`);
+  }
+
+  // 3. Exact migrateSceneId() mappings
+  assert.equal(typeof appMod.migrateSceneId, "function");
+  assert.equal(appMod.migrateSceneId("aiu-kintsugi-spire"), "diegetic-kintsugi-fluid");
+  assert.equal(appMod.migrateSceneId("cybergarden-canopy"), "butterchurn-milkdrop");
+  assert.equal(appMod.migrateSceneId("aiu-cyber-cathedral"), "demoscene-kifs-laser");
+  for (const shapeId of ["geodesic-sphere", "supernova-shell", "wormhole", "band-clouds"]) {
+    assert.equal(appMod.migrateSceneId(shapeId), "butterchurn-milkdrop", `${shapeId} -> butterchurn-milkdrop`);
+  }
+  assert.equal(
+    appMod.migrateSceneId("particle-swarm-3d", { formationType: "supernova-shell" }),
+    "butterchurn-milkdrop",
+  );
+  assert.equal(
+    appMod.migrateSceneId("pulse-field-3d", { pulseLayout: "geodesic-sphere" }),
+    "butterchurn-milkdrop",
+  );
+  assert.equal(
+    appMod.migrateSceneId({ sceneId: "pulse-field-3d", particles: { pulseLayout: "band-clouds" } }),
+    "butterchurn-milkdrop",
+  );
+  for (const activeId of [
+    "butterchurn-milkdrop",
+    "diegetic-kintsugi-fluid",
+    "demoscene-kifs-laser",
+    "waveform-ribbon-tunnel",
+    "particle-swarm-3d",
+  ]) {
+    assert.equal(appMod.migrateSceneId(activeId), activeId, `${activeId} unchanged`);
+  }
+  assert.equal(rhMod.isButterchurnPreset({ sceneId: "butterchurn-milkdrop" }), true);
+
+  // 4. Full localStorage (zur_state_v6_9) & JSON importPreset upgrade from v8.0 saved presets (incl. legacy deck.quickPreset)
+  for (const [oldScene, oldQuick, expectedScene, expectedQuick] of [
+    ["aiu-kintsugi-spire", "kintsugi-spire", "diegetic-kintsugi-fluid", "kintsugi-fluid"],
+    ["cybergarden-canopy", "cybergarden", "butterchurn-milkdrop", "butterchurn"],
+    ["aiu-cyber-cathedral", "cyber-cathedral", "demoscene-kifs-laser", "kifs-laser"],
+  ]) {
+    const v80Saved = structuredClone(appMod.MODE_A_PRESET);
+    v80Saved.sceneId = oldScene;
+    v80Saved.deck = { quickPreset: oldQuick, directorMode: "club" };
+    v80Saved.audio.preAmpGain = 5.4;
+    v80Saved.visual.gain = 1.6;
+    v80Saved.particles = { ...appMod.STAGE2_DEFAULT_PRESET.particles, particleCountTier: "16k" };
+
+    const loaded = appMod.loadStoredState(mockStorage({
+      zur_state_v6_9: JSON.stringify({ storageSchema: 6.9, preset: v80Saved }),
+    }));
+    assert.ok(loaded && loaded.migrated === true, `v8.0 ${oldScene} marked migrated`);
+    assert.equal(loaded.preset.sceneId, expectedScene, `${oldScene} -> ${expectedScene}`);
+    assert.equal(loaded.preset.deck.quickPreset, expectedQuick, `quickPreset ${oldQuick} -> ${expectedQuick}`);
+    assert.equal(loaded.preset.audio.preAmpGain, 5.4, "audio preAmpGain preserved");
+    assert.equal(loaded.preset.visual.gain, 1.6, "visual gain preserved");
+    assert.equal(appMod.validatePreset(loaded.preset).ok, true);
+
+    const st = new appMod.AppState(appMod.MODE_A_PRESET);
+    const imp = st.importPreset(JSON.stringify(v80Saved));
+    assert.equal(imp.ok, true, `importPreset migrates ${oldScene}`);
+    assert.equal(st.preset.sceneId, expectedScene);
+  }
+});
+
+test("ZUR v9.0-D (2) Interleaved ShowDirector (38 Butterchurn Presets + Flagships + Keepers + Phrase Cuts), ControlHUD MilkDrop Picker/Author Credit & #embed=stage Nonce/Cooldown Guard", async () => {
+  const catMod = await import("../src/render/milkdropCatalog.js");
+  const sdMod = await import("../src/director/ShowDirector.js");
+  const appMod = await import("../src/app/AppState.js");
+
+  // 1. MilkDrop catalog matches presets/manifest.json 1:1 (exact 38 presets)
+  const manifest = JSON.parse(read("presets/manifest.json"));
+  assert.equal(manifest.presets.length, 38);
+  assert.equal(catMod.MILKDROP_PRESETS.length, 38);
+  assert.deepEqual(
+    catMod.MILKDROP_PRESETS.map((p) => ({ id: p.id, title: p.title, author: p.author, file: p.file })),
+    manifest.presets.map((p) => ({ id: p.id, title: p.title, author: p.author, file: p.file })),
+  );
+
+  // 2. ShowDirector includes all 38 MilkDrop presets + DiegeticKintsugiFluid + DemosceneKifsLaser + Keepers with 0 consecutive same-class looks
+  const bcLooks = sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "butterchurn-milkdrop");
+  assert.equal(bcLooks.length, 38, "all 38 curated MilkDrop presets represented in CURATED_LOOKS");
+  assert.equal(new Set(bcLooks.map((l) => l.milkdropPresetId)).size, 38, "38 distinct MilkDrop preset IDs in CURATED_LOOKS");
+  assert.ok(sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "diegetic-kintsugi-fluid").length >= 6);
+  assert.ok(sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "demoscene-kifs-laser").length >= 6);
+  assert.ok(sdMod.CURATED_LOOKS.filter((l) => l.sceneId === "waveform-ribbon-tunnel").length >= 6);
+
+  let rngSeed = 900090;
   const rng = () => { rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0; return rngSeed / 4294967296; };
   for (const vibe of ["chill", "club", "chaos"]) {
     const dir = new sdMod.ShowDirector({ mode: vibe, rng });
     let prevCat = sdMod.lookCategory(dir.activeLook);
     let prevId = dir.activeLook.id;
-    for (let step = 0; step < 150; step += 1) {
+    const seenBcIds = new Set(dir.activeLook.milkdropPresetId ? [dir.activeLook.milkdropPresetId] : []);
+    for (let step = 0; step < 260; step += 1) {
       const next = dir.nextLook();
       const cat = sdMod.lookCategory(next);
       assert.notEqual(next.id, prevId, `${vibe} step ${step}: 0 consecutive duplicate look IDs`);
-      assert.notEqual(cat, prevCat, `${vibe} step ${step}: 0 consecutive same-scene-class looks (${prevCat} -> ${cat})`);
+      assert.notEqual(cat, prevCat, `${vibe} step ${step}: 0 consecutive same-class looks (${prevCat} -> ${cat})`);
+      if (next.milkdropPresetId) seenBcIds.add(next.milkdropPresetId);
       prevCat = cat;
       prevId = next.id;
     }
+    assert.equal(seenBcIds.size, 38, `${vibe} rotates across all 38 MilkDrop presets across multi-cycle bag visits`);
   }
 
-  // 5. Service Worker zur-shell-v25 precaches all 3 new modular scenes with relative ./ paths & 0 404s
+  // 3. Phrase-novelty cut after 45s hard floor (e.g. in chill 90s mode, macro phrase boundary at 46s triggers phrase-cut)
+  const phraseDir = new sdMod.ShowDirector({ mode: "chill", rng });
+  for (let i = 0; i < 160; i += 1) {
+    // 160 * 0.25s = 40s < 45s floor: even a massive phraseNovelty peak never cuts before 45s hard floor
+    const early = phraseDir.tick({ deltaSeconds: 0.25, rms: 0.4, onset: 0.2, phraseNovelty: 0.35, hidden: false });
+    assert.equal(early.transitioned, false, "never phrase-cuts before 45s hard floor");
+  }
+  for (let i = 0; i < 24; i += 1) {
+    phraseDir.tick({ deltaSeconds: 0.25, rms: 0.4, onset: 0.1, phraseNovelty: 0.01, hidden: false });
+  }
+  const cut = phraseDir.tick({ deltaSeconds: 0.1, rms: 0.45, onset: 0.15, phraseNovelty: 0.18, hidden: false });
+  assert.equal(cut.transitioned, true, "cuts on macro phrase novelty peak after 45s floor");
+  assert.equal(cut.reason, "phrase-cut");
+
+  // 4. ControlHUD MilkDrop preset picker + author credit + focus guard
+  const { doc, FakeNode } = makeFakeDom();
+  const hadDoc = "document" in globalThis;
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  try {
+    const { ControlHUD } = await import("../src/controls/ControlHUD.js");
+    const st = new appMod.AppState(appMod.STAGE2_DEFAULT_PRESET);
+    const hud = new ControlHUD(new FakeNode("div"), st);
+    let pickedPreset = "";
+    hud.setHandlers({
+      milkdropPreset: (id) => {
+        pickedPreset = id;
+        st.replacePreset(appMod.applyMilkdropPreset(st.preset, id));
+      },
+    });
+    const sel = hud.milkdropPreset.select;
+    assert.equal(sel.id, "sel-milkdrop-preset");
+    assert.equal(sel.options.length, 38, "MilkDrop preset picker lists all 38 presets");
+    assert.match(hud.milkdropAuthor.textContent, /MilkDrop Author:/);
+
+    // Focus guard: while select is focused, external state change does not clobber open picker; blur reconciles
+    sel.focus();
+    const focusedVal = sel.value;
+    st.replacePreset(appMod.applyMilkdropPreset(st.preset, "flexi-area-51"));
+    assert.equal(sel.value, focusedVal, "focused MilkDrop select untouched by state sync");
+    sel.blur();
+    assert.equal(sel.value, "flexi-area-51", "blur reconciles MilkDrop select");
+    assert.match(hud.milkdropAuthor.textContent, /Active MilkDrop Author: Flexi/);
+
+    // User pick updates AppState
+    sel.value = "martin-crystal-palace";
+    sel.dispatch("change");
+    assert.equal(pickedPreset, "martin-crystal-palace");
+    assert.equal(st.preset.sceneId, "butterchurn-milkdrop");
+    assert.equal(st.preset.deck.milkdropPresetId, "martin-crystal-palace");
+    assert.match(hud.milkdropAuthor.textContent, /martin/);
+  } finally {
+    if (hadDoc) globalThis.document = prevDoc; else delete globalThis.document;
+  }
+
+  // 5. #embed=stage BridgeCommandGuard nonce deduplication & cooldown
+  const guard = new sdMod.BridgeCommandGuard({ cooldownMs: 250 });
+  const c1 = guard.accept({ type: "zur:command", action: "nextLook", requestId: "req-1" }, 1000);
+  assert.ok(c1 && c1.action === "nextLook" && c1.requestId === "req-1");
+  assert.equal(guard.accept({ type: "zur:command", action: "nextLook", requestId: "req-1" }, 2000), null, "duplicate nonce rejected");
+  assert.equal(guard.accept({ type: "zur:command", action: "nextLook", requestId: "req-2" }, 1100), null, "cooldown < 250ms rejected");
+  const c2 = guard.accept({ type: "zur:command", action: "setMilkdropPreset", value: "flexi-area-51", requestId: "req-2" }, 1300);
+  assert.ok(c2 && c2.action === "setMilkdropPreset" && c2.value === "flexi-area-51");
+  const stopCmd = guard.accept({ type: "zur:command", action: "stop", requestId: "req-stop" }, 1310);
+  assert.ok(stopCmd && stopCmd.action === "stop", "stop safety command bypasses transition cooldown");
+});
+
+test("ZUR v9.0-D (3) Manifest-locked sw.js (zur-shell-v26, skipWaiting+clients.claim, 38 relative ./presets/*.json, 100% fs.existsSync), retired corner pixel gates & 0 banned persona terms", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v25";/);
+  assert.match(sw, /const CACHE = "zur-shell-v26";/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
-  for (const modPath of [
-    "./src/render/AiuKintsugiSpire.js",
-    "./src/render/CybergardenCanopy.js",
-    "./src/render/AiuCyberCathedral.js",
-  ]) {
-    assert.ok(sw.includes(`"${modPath}"`), `sw.js precaches ${modPath}`);
-    assert.equal(existsSync(modPath.slice(2)), true, `${modPath} exists on disk`);
+
+  const assetsBlock = sw.match(/const ASSETS = \[([\s\S]*?)\];/)?.[1] || "";
+  const swAssets = [...assetsBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(swAssets.length >= 75, `zur-shell-v26 precaches ${swAssets.length} core/vendor/preset assets`);
+  assert.equal(new Set(swAssets).size, swAssets.length, "0 duplicate precache entries in sw.js");
+
+  for (const entry of swAssets) {
+    assert.equal(entry.startsWith("./"), true, `relative ./ precache entry required (no leading /): ${entry}`);
+    assert.equal(entry.startsWith("/"), false, `no leading / allowed in sw.js: ${entry}`);
+    const diskPath = entry === "./" ? "index.html" : entry.slice(2);
+    assert.equal(existsSync(diskPath), true, `100% fs.existsSync on sw.js precache entry: ${entry} -> ${diskPath}`);
   }
+
+  const manifest = JSON.parse(read("presets/manifest.json"));
+  assert.equal(manifest.presets.length, 38);
+  assert.equal(swAssets.includes("./presets/manifest.json"), true, "sw.js precaches ./presets/manifest.json");
+  const swPresetJsonFiles = swAssets.filter((p) => p.startsWith("./presets/") && p !== "./presets/manifest.json");
+  assert.equal(swPresetJsonFiles.length, 38, "sw.js precaches exact 38 ./presets/*.json files");
+  assert.deepEqual([...swPresetJsonFiles].sort(), manifest.presets.map((p) => p.file).sort(), "sw.js preset entries match manifest.json 1:1");
+
+  // Confirm retired corner saturation gates are absent from verify-contracts.mjs
+  const selfSrc = read("tests/verify-contracts.mjs");
+  const cornerGateRe = new RegExp("maxRGB\\s*===\\s*" + "255");
+  assert.equal(cornerGateRe.test(selfSrc), false, "retired corner saturation gates absent from verify-contracts.mjs");
+
+  // Walk entire repository (excluding node_modules/ and .git/) to assert 0 matches for banned persona names
+  const bannedRe = new RegExp("\\b(?:" + ["co" + "ry", "tre" + "vor", "la" + "hey"].join("|") + ")\\b", "i");
+  const walkFiles = (dir) => {
+    const out = [];
+    for (const item of readdirSync(dir, { withFileTypes: true })) {
+      if (item.name === "node_modules" || item.name === ".git" || item.name === "scratch") continue;
+      const full = `${dir}/${item.name}`;
+      if (item.isDirectory()) out.push(...walkFiles(full));
+      else if (/\.(?:js|mjs|glsl|html|css|json|md|txt)$/i.test(item.name)) out.push(full);
+    }
+    return out;
+  };
+  const matches = [];
+  for (const filePath of walkFiles(".")) {
+    const content = read(filePath);
+    if (bannedRe.test(content)) matches.push(filePath);
+  }
+  assert.deepEqual(matches, [], `0 repo matches for banned persona terms (found: ${matches.join(", ")})`);
 });
 
 

@@ -14,8 +14,22 @@ import { DEFAULT_PARTICLES } from "../render/particleMath.js";
 import {
   ENGINES, PARTICLE_SIZE_HUD_MAX, QUICK_PRESETS, controlVisible, engineForScene, quickPresetForState,
 } from "../app/AppState.js";
+import {
+  BUTTERCHURN_SCENE_ID,
+  DEFAULT_MILKDROP_PRESET_ID,
+  MILKDROP_PRESETS,
+  formatMilkdropAuthorCredit,
+  getMilkdropPresetMeta,
+} from "../render/milkdropCatalog.js";
 import { TEST_BEAT_LABEL, TRACK_ACCEPT } from "../audio/AudioEngine.js";
 import { DECK_LAYOUT, fillSelect, optionsFor } from "./hudTabs.js";
+
+const MILKDROP_SELECT_OPTIONS = Object.freeze(
+  MILKDROP_PRESETS.map((p) => ({
+    value: p.id,
+    label: `${p.title} — ${formatMilkdropAuthorCredit(p)}`,
+  })),
+);
 
 /** Flat read-only view of the preset for the deck (no constraints: what is stored is what is shown). */
 function deckView(preset) {
@@ -71,6 +85,7 @@ export class ControlHUD {
     this.controls = {};
     this.frameTick = 0;
     this._lastFrameDomMs = -Infinity;
+    this._lastMilkdropDomMs = -Infinity;
     this.runtimeProfile = "desktop";
     this._build();
     // Status emits (FPS once a second, wake-lock on every pointerdown, capture) only touch the header pills and the
@@ -282,6 +297,20 @@ export class ControlHUD {
       this.engineBar.append(button);
     }
     this.advancedDrawer.append(this.engineBar);
+
+    // (b2) MilkDrop Preset Picker + Author Credit (38 curated D3D11-sieved presets, focus-guarded).
+    this.milkdropSection = el("div", "field-group milkdrop-picker");
+    this.milkdropSection.id = "hud-milkdrop-picker";
+    this.milkdropPreset = this._select(
+      "sel-milkdrop-preset",
+      "MilkDrop Preset (38 Curated)",
+      MILKDROP_SELECT_OPTIONS,
+      (value) => this.handlers.milkdropPreset?.(value),
+    );
+    this.milkdropAuthor = el("p", "milkdrop-author", "");
+    this.milkdropAuthor.id = "milkdrop-author-credit";
+    this.milkdropSection.append(this.milkdropPreset.wrap, this.milkdropAuthor);
+    this.advancedDrawer.append(this.milkdropSection);
 
     // (c) Unlocked deck: every row is built once inside the Advanced drawer.
     const visual = el("div", "hud-visual");
@@ -635,11 +664,14 @@ export class ControlHUD {
     this.btnDirectorHold.setAttribute("aria-pressed", String(Boolean(status.hold)));
     const lookText = status.activeLookName || "Manual";
     if (this.lookNameEl.textContent !== lookText) this.lookNameEl.textContent = lookText;
-    const metaText = status.mode === "manual"
+    const baseMeta = status.mode === "manual"
       ? "MANUAL"
       : status.hold
         ? `HOLD · ${status.vibe.toUpperCase()}`
         : `AUTO · ${status.vibe.toUpperCase()}`;
+    const metaText = status.activeMilkdropAuthor
+      ? `${baseMeta} · ${status.activeMilkdropAuthor}`
+      : baseMeta;
     if (this.lookMetaEl.textContent !== metaText) this.lookMetaEl.textContent = metaText;
   }
 
@@ -723,6 +755,23 @@ export class ControlHUD {
         this.pills.particles.dataset.count = String(count);
       }
     }
+    if (nowMs - this._lastMilkdropDomMs >= 1000) {
+      this._lastMilkdropDomMs = nowMs;
+      this._syncMilkdropControls(this.state.preset);
+    }
+  }
+
+  _syncMilkdropControls(preset) {
+    if (!this.milkdropPreset || !this.milkdropAuthor) return;
+    const selectedId = preset?.deck?.milkdropPresetId || DEFAULT_MILKDROP_PRESET_ID;
+    const meta = getMilkdropPresetMeta(selectedId);
+    this._setSelectValue(this.milkdropPreset.select, meta.id);
+    const active = preset?.sceneId === BUTTERCHURN_SCENE_ID;
+    const creditText = `${active ? "Active" : "Staged"} MilkDrop Author: ${formatMilkdropAuthorCredit(meta)} · ${meta.category}`;
+    if (this.milkdropAuthor.textContent !== creditText) {
+      this.milkdropAuthor.textContent = creditText;
+    }
+    this.milkdropSection.dataset.active = String(active);
   }
 
   setParticleStatus(particleSystem) {
@@ -814,6 +863,7 @@ export class ControlHUD {
       button.classList.toggle("is-active", active);
     }
     if (this.visual.dataset.activeEngine !== engine) this.visual.dataset.activeEngine = engine;
+    this._syncMilkdropControls(preset);
 
     // ZUR-GH-011 / 013: the deck is laid out exactly once; every later update diffs options and values in place, so
     // the focused select / dragged slider is never moved, rebuilt or snapped back.
