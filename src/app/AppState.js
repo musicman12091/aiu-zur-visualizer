@@ -83,6 +83,7 @@ export const BLUEPRINT_EXAMPLE_PRESET = {
     hueShift: 0.0,
     cameraMode: "orbit-3d",
     vjAutopilot: false,
+    alwaysLit: true,
     bloom: 0.12,
     trailHalfLifeMs: 220,
     cameraShake: 0.05,
@@ -118,6 +119,7 @@ export const MODE_A_PRESET = {
     hueShift: 0.0,
     cameraMode: "orbit-3d",
     vjAutopilot: false,
+    alwaysLit: true,
     bloom: 0.12,
     trailHalfLifeMs: 220,
     cameraShake: 0.05,
@@ -158,6 +160,7 @@ export const MODE_B_PRESET = {
     hueShift: 0.0,
     cameraMode: "orbit-3d",
     vjAutopilot: false,
+    alwaysLit: true,
     bloom: 0.12,
     trailHalfLifeMs: 180,
     cameraShake: 0.04,
@@ -238,16 +241,24 @@ export { CAMERA_MODES };
 /** ZUR-GH-014: every Quick Preset tap re-frames the shot (zoom 1.00, short 0.08 trail, physarum flow). */
 export const QUICK_PRESET_RESETS = Object.freeze({ cameraZoom: 1.0, trailLength: 0.08, flowMode: "physarum" });
 
-/** Pure: applies a Quick Preset patch to a copy of the preset (particleStyle and the palette are never touched). */
+/** Pure: applies a Quick Preset patch to a copy of the preset (particleStyle, palette, and alwaysLit are never touched). */
 export function applyQuickPreset(preset, quickPresetId) {
   const entry = QUICK_PRESETS.find((item) => item.id === quickPresetId);
   const next = JSON.parse(JSON.stringify(preset));
   if (!entry) return next;
+  const keepAlwaysLit = preset?.visual?.alwaysLit !== false;
   next.sceneId = entry.sceneId;
+  if (isObject(next.visual)) next.visual.alwaysLit = keepAlwaysLit;
   next.particles = normalizeParticles({
     ...DEFAULT_PARTICLES, ...(next.particles || {}), ...entry.particles, ...QUICK_PRESET_RESETS,
   });
-  next.deck = { ...(isObject(next.deck) ? next.deck : {}), quickPreset: entry.id };
+  next.deck = {
+    ...(isObject(next.deck) ? next.deck : {}),
+    quickPreset: entry.id,
+    ...(entry.sceneId === BUTTERCHURN_SCENE_ID && !MILKDROP_PRESET_IDS.includes(next.deck?.milkdropPresetId)
+      ? { milkdropPresetId: DEFAULT_MILKDROP_PRESET_ID }
+      : {}),
+  };
   return next;
 }
 
@@ -306,10 +317,11 @@ export function controlVisible(control, preset) {
   return true;
 }
 
-/** Pure: Engine Selector switch. Only the scene changes; formation / style / palette are left as they are. */
+/** Pure: Engine Selector switch. Only the scene changes; formation / style / palette / alwaysLit are left as they are. */
 export function applyEngine(preset, engineId) {
   const next = JSON.parse(JSON.stringify(preset));
   if (!ENGINE_IDS.includes(engineId)) return next;
+  if (isObject(next.visual)) next.visual.alwaysLit = preset?.visual?.alwaysLit !== false;
   next.sceneId = sceneForEngine(engineId);
   next.deck = {
     ...(isObject(next.deck) ? next.deck : {}),
@@ -321,10 +333,11 @@ export function applyEngine(preset, engineId) {
   return next;
 }
 
-/** Pure: selects one of the 38 curated MilkDrop2 presets and activates the Butterchurn engine without mutating audio/style. */
+/** Pure: selects one of the 38 curated MilkDrop2 presets and activates the Butterchurn engine without mutating audio/style/alwaysLit. */
 export function applyMilkdropPreset(preset, milkdropPresetId) {
   const next = JSON.parse(JSON.stringify(preset));
   const validId = MILKDROP_PRESET_IDS.includes(milkdropPresetId) ? milkdropPresetId : DEFAULT_MILKDROP_PRESET_ID;
+  if (isObject(next.visual)) next.visual.alwaysLit = preset?.visual?.alwaysLit !== false;
   next.sceneId = BUTTERCHURN_SCENE_ID;
   next.deck = {
     ...(isObject(next.deck) ? next.deck : {}),
@@ -389,6 +402,7 @@ export function applyModeKeepingScene(modePreset, current) {
   base.sceneId = SCENE_IDS.includes(base.sceneId) ? base.sceneId : PARTICLE_SCENE_ID;
   base.visual = {
     ...(isObject(base.visual) ? base.visual : {}),
+    alwaysLit: isObject(current) ? (current.visual?.alwaysLit !== false) : (modePreset?.visual?.alwaysLit !== false),
     width: modePreset?.visual?.width ?? 1280,
     height: modePreset?.visual?.height ?? 720,
     fps: modePreset?.visual?.fps ?? 60,
@@ -464,6 +478,12 @@ export const V60_STORAGE_SCHEMA = 6.0;
 /** ZUR-GH-014: saves older than v6.1 with a cameraZoom below this snap back to 1.00 (fixes the 20% thumbnails). */
 export const V61_MIN_ZOOM = 0.75;
 export const V4_NEON_FLAG = "zur_v4_neon_forced";
+export const V901_ALWAYS_LIT_FLAG = "zur_v901_always_lit_on";
+
+/** ZUR v9.0.1: Returns true when Always Lit is enabled on `preset` (defaults to ON / `true` unless explicitly `false`). */
+export function isAlwaysLit(preset) {
+  return preset?.visual?.alwaysLit !== false;
+}
 export const LEGACY_STORAGE_KEYS = Object.freeze([
   "zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0", "zur_state_v3_2", "zur_state_v3",
   "zur_state_v2", "zur_state_v1", "zur.preset.v2", "zur.preset.v1",
@@ -569,6 +589,15 @@ export function sanitizePresetV71(preset, { upgradeLockedSafe = true } = {}) {
     next.sceneId = migratedScene;
     changed = true;
   }
+  if (next.sceneId === BUTTERCHURN_SCENE_ID) {
+    if (!isObject(next.deck)) {
+      next.deck = { milkdropPresetId: DEFAULT_MILKDROP_PRESET_ID };
+      changed = true;
+    } else if (!MILKDROP_PRESET_IDS.includes(next.deck.milkdropPresetId)) {
+      next.deck.milkdropPresetId = DEFAULT_MILKDROP_PRESET_ID;
+      changed = true;
+    }
+  }
   if (isObject(next.deck)) {
     if (typeof next.deck.quickPreset === "string") {
       const remappedQuick = LEGACY_QUICK_PRESET_MIGRATION[next.deck.quickPreset];
@@ -580,7 +609,7 @@ export function sanitizePresetV71(preset, { upgradeLockedSafe = true } = {}) {
         changed = true;
       }
     }
-    if (next.deck.milkdropPresetId != null && !MILKDROP_PRESET_IDS.includes(next.deck.milkdropPresetId)) {
+    if ("milkdropPresetId" in next.deck && !MILKDROP_PRESET_IDS.includes(next.deck.milkdropPresetId)) {
       next.deck.milkdropPresetId = DEFAULT_MILKDROP_PRESET_ID;
       changed = true;
     }
@@ -702,6 +731,13 @@ export function migrateStoredPayload(raw) {
   const sanitized = sanitizePresetV71(preset, { upgradeLockedSafe: schema < 6.8 });
   preset = sanitized.preset;
   if (sanitized.changed) migrated = true;
+  if (typeof preset.visual?.alwaysLit !== "boolean") {
+    preset = {
+      ...preset,
+      visual: { ...preset.visual, alwaysLit: true },
+    };
+    migrated = true;
+  }
   return { preset, migrated, forcedNeon, blood };
 }
 
@@ -732,6 +768,21 @@ export function loadStoredState(storage) {
         }
       } catch {
         // Storage can be read-only; the current session can still use the migrated preset.
+      }
+      // ZUR v9.0.1: One-time migration from v9.0 localStorage to Always Lit ON (preserving gain/preAmp + all user toggles).
+      try {
+        if (storage.getItem(V901_ALWAYS_LIT_FLAG) !== "1") {
+          if (preset.visual?.alwaysLit !== true) {
+            preset = {
+              ...preset,
+              visual: { ...preset.visual, alwaysLit: true },
+            };
+            migrated = true;
+          }
+          storage.setItem(V901_ALWAYS_LIT_FLAG, "1");
+        }
+      } catch {
+        // Read-only storage fallback: keep session preset usable.
       }
       return { ...result, preset, migrated, key };
     }
@@ -828,6 +879,9 @@ export function validatePreset(input) {
     if (visual.fpsGovernor != null && typeof visual.fpsGovernor !== "boolean") {
       errors.push("visual.fpsGovernor must be boolean");
     }
+    if (visual.alwaysLit != null && typeof visual.alwaysLit !== "boolean") {
+      errors.push("visual.alwaysLit must be boolean");
+    }
   }
 
   if (input.particles != null) {
@@ -890,8 +944,8 @@ export function validatePreset(input) {
       if (deck.directorMode != null && !["chill", "club", "chaos", "manual"].includes(deck.directorMode)) {
         errors.push('deck.directorMode must be "chill", "club", "chaos", or "manual"');
       }
-      if (deck.milkdropPresetId != null && !MILKDROP_PRESET_IDS.includes(deck.milkdropPresetId)) {
-        errors.push(`deck.milkdropPresetId must be one of the ${MILKDROP_PRESET_IDS.length} curated MilkDrop presets`);
+      if (deck.milkdropPresetId != null && typeof deck.milkdropPresetId !== "string") {
+        errors.push("deck.milkdropPresetId must be a string");
       }
     }
   }
@@ -910,6 +964,16 @@ export function validatePreset(input) {
   if (isObject(clean.visual)) {
     delete clean.visual.chromaticAberration;
     delete clean.visual.godRays;
+  }
+  if (clean.sceneId === BUTTERCHURN_SCENE_ID) {
+    clean.deck = {
+      ...(isObject(clean.deck) ? clean.deck : {}),
+      milkdropPresetId: MILKDROP_PRESET_IDS.includes(clean.deck?.milkdropPresetId)
+        ? clean.deck.milkdropPresetId
+        : DEFAULT_MILKDROP_PRESET_ID,
+    };
+  } else if (isObject(clean.deck) && "milkdropPresetId" in clean.deck && !MILKDROP_PRESET_IDS.includes(clean.deck.milkdropPresetId)) {
+    clean.deck.milkdropPresetId = DEFAULT_MILKDROP_PRESET_ID;
   }
   return { ok: true, errors: [], preset: clean };
 }
@@ -980,6 +1044,10 @@ export class AppState {
     if (isObject(parsed) && isObject(parsed.particles)) parsed.particles = normalizeParticles(parsed.particles);
     // ZUR v7.1: run the same shared sanitizer as localStorage migration on JSON preset import.
     const sanitized = sanitizePresetV71(parsed, { upgradeLockedSafe: true }).preset;
+    // ZUR v9.0.1: block imported presets from resetting the user's live Always Lit toggle.
+    if (isObject(sanitized) && isObject(sanitized.visual)) {
+      sanitized.visual.alwaysLit = this.preset?.visual?.alwaysLit !== false;
+    }
     return this.replacePreset(sanitized);
   }
 }

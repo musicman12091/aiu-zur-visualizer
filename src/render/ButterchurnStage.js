@@ -13,7 +13,7 @@
  */
 
 import Butterchurn from "../vendor/butterchurn.esm.js";
-import { PERCEPTUAL_FFT_SIZE } from "../audio/PerceptualAudioChoreographer.js";
+import { PERCEPTUAL_FFT_SIZE, alwaysLitIdleWeight } from "../audio/PerceptualAudioChoreographer.js";
 
 export const BUTTERCHURN_SONG_TITLE = "AI: UNDERGROUND";
 export const BUTTERCHURN_PIXEL_RATIO = 1;
@@ -25,6 +25,58 @@ export const BUTTERCHURN_ONSET_TAU_SEC = 0.045;
 export const BUTTERCHURN_PHRASE_COOLDOWN_SEC = 18.0;
 export const BUTTERCHURN_PHRASE_NOVELTY_THRESHOLD = 0.11;
 export const BUTTERCHURN_SILENCE_REENTRY_SEC = 1.8;
+export const BUTTERCHURN_IDLE_WAVE_AMP = 14;
+
+/**
+ * ZUR v9.0.1: Populates pre-allocated 1024-byte stereo `Uint8Array` waveforms (`128 +- 14` multi-sine
+ * spanning bass, mid, and treble FFT bins) for `Butterchurn.render({ elapsedTime, audioLevels })`
+ * when `alwaysLit && rawSilent` (including suspended boot `AudioContext`).
+ */
+export function fillSyntheticIdleAudioLevels(
+  timeSeconds,
+  outWave,
+  outWaveL = outWave,
+  outWaveR = outWaveL,
+  amplitude = BUTTERCHURN_IDLE_WAVE_AMP,
+) {
+  const t = Number.isFinite(timeSeconds) ? timeSeconds : 0;
+  const amp = Number.isFinite(amplitude) ? Math.max(0, Math.min(64, amplitude)) : BUTTERCHURN_IDLE_WAVE_AMP;
+  const n = outWave.length;
+  const tauOverN = (Math.PI * 2) / Math.max(1, n);
+  const p1 = t * 2.1;
+  const p2 = t * 3.4 + 0.7;
+  const p3 = t * 5.3 + 1.9;
+  const env = 0.90 + 0.10 * Math.sin(t * 0.65);
+  const lo = Math.max(0, Math.round(128 - amp));
+  const hi = Math.min(255, Math.round(128 + amp));
+  for (let i = 0; i < n; i += 1) {
+    const u = i * tauOverN;
+    const sL = (
+      0.52 * Math.sin(u * 3 + p1)
+      + 0.31 * Math.sin(u * 13 - p2)
+      + 0.17 * Math.sin(u * 53 + p3)
+    ) * amp * env;
+    const sR = (
+      0.52 * Math.sin(u * 3 + p1 + 0.55)
+      + 0.31 * Math.cos(u * 13 - p2 + 0.35)
+      + 0.17 * Math.sin(u * 53 - p3 + 0.8)
+    ) * amp * env;
+    const bL = Math.max(lo, Math.min(hi, Math.round(128 + sL)));
+    const bR = Math.max(lo, Math.min(hi, Math.round(128 + sR)));
+    outWaveL[i] = bL;
+    outWaveR[i] = bR;
+    outWave[i] = (bL + bR) >> 1;
+  }
+  return outWave;
+}
+
+function isFlat128Wave(arr) {
+  if (!arr || !arr.length) return true;
+  for (let i = 0; i < arr.length; i += 4) {
+    if (Math.abs(arr[i] - 128) > 1) return false;
+  }
+  return true;
+}
 
 function isExternalUrl(url) {
   return /^(?:https?:)?\/\//i.test(String(url || "").trim());
@@ -97,17 +149,26 @@ export class ButterchurnStage {
 
     this.opacity = 0;
     this.isSilent = true;
+    this.alwaysLit = false;
+    this._idleTime = 0;
     this._silentDurationSec = 0;
     this._phraseCooldown = 0;
 
     this.titleLaunchCount = 0;
     this.renderCount = 0;
     this.skippedSilenceCount = 0;
+    this.syntheticIdleFrameCount = 0;
 
-    // Pre-allocated zero-GC fallback stereo 1024-byte silent wave buffers and render parameter carrier
+    // Pre-allocated zero-GC fallback stereo 1024-byte silent + synthetic idle wave buffers and render carrier
     const flatWave = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
     const flatWaveL = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
     const flatWaveR = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
+    this._idleWave = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
+    this._idleWaveL = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
+    this._idleWaveR = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
+    this._blendWave = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
+    this._blendWaveL = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
+    this._blendWaveR = new Uint8Array(PERCEPTUAL_FFT_SIZE).fill(128);
     this._fallbackAudioLevels = {
       timeByteArray: flatWave,
       timeByteArrayL: flatWaveL,
@@ -147,7 +208,7 @@ export class ButterchurnStage {
       this.canvas.height = h;
     }
     this.visualizer?.setRendererSize?.(w, h, this.rendererOpts);
-    if (this.isSilent || !this.hasPreset || this.opacity <= BUTTERCHURN_SILENCE_FLOOR) {
+    if ((!this.alwaysLit && (this.isSilent || this.opacity <= BUTTERCHURN_SILENCE_FLOOR)) || !this.hasPreset) {
       this.clearToBlack();
     }
   }
@@ -188,7 +249,7 @@ export class ButterchurnStage {
       if (launchTitle) {
         this.launchSongTitleAnim(songTitle);
       }
-      if (this.isSilent) {
+      if (this.isSilent && !this.alwaysLit) {
         this.clearToBlack();
       }
       return true;
@@ -242,8 +303,9 @@ export class ButterchurnStage {
 
   /**
    * Renders one audio-reactive MilkDrop2 frame onto `outputCanvas`.
-   * When `silenceGain <= 0.001`, clears `outputCanvas` to `#000000` and skips `visualizer.render()`.
-   * On audio onset, ramps blit opacity smoothly (`0 -> 1`) and fires title anim on phrase boundaries.
+   * - When `!alwaysLit` and `silenceGain <= 0.001`: clears `outputCanvas` to `#000000` (`maxRGB === 0`) and skips `visualizer.render()`.
+   * - When `alwaysLit && rawSilent` (incl. suspended boot): generates synthetic stereo `Uint8Array(1024)` `audioLevels`
+   *   (`128 +- 14` multi-sine) and passes `{ elapsedTime, audioLevels }` to `visualizer.render(...)`.
    */
   render({
     audioLevels = null,
@@ -251,13 +313,20 @@ export class ButterchurnStage {
     timeByteArrayL = null,
     timeByteArrayR = null,
     silenceGain = 0,
+    alwaysLit = false,
+    rawSilent = false,
+    liveRms = 0,
     deltaSeconds = 1 / 60,
     phraseNovelty = 0,
     isPhrase = false,
   } = {}) {
     const dt = Number.isFinite(deltaSeconds) && deltaSeconds > 0 ? Math.min(deltaSeconds, 0.25) : 1 / 60;
-    const sg = Number.isFinite(silenceGain) ? Math.min(1, Math.max(0, silenceGain)) : 0;
+    const rawSg = Number.isFinite(silenceGain) ? Math.min(1, Math.max(0, silenceGain)) : 0;
+    const lit = Boolean(alwaysLit);
+    this.alwaysLit = lit;
+    const sg = lit ? 1 : rawSg;
     this._phraseCooldown = Math.max(0, this._phraseCooldown - dt);
+    this._idleTime += dt;
 
     if (sg <= BUTTERCHURN_SILENCE_FLOOR) {
       this.isSilent = true;
@@ -265,10 +334,10 @@ export class ButterchurnStage {
       this.opacity = 0;
       this.clearToBlack();
       this.skippedSilenceCount += 1;
-      return { rendered: false, opacity: 0, isSilent: true };
+      return { rendered: false, opacity: 0, isSilent: true, syntheticIdle: false };
     }
 
-    const wasLongSilence = this._silentDurationSec >= BUTTERCHURN_SILENCE_REENTRY_SEC;
+    const wasLongSilence = !lit && this._silentDurationSec >= BUTTERCHURN_SILENCE_REENTRY_SEC;
     this.isSilent = false;
     this._silentDurationSec = 0;
 
@@ -279,10 +348,10 @@ export class ButterchurnStage {
 
     if (!this.ready || !this.visualizer || !this.hasPreset) {
       this.clearToBlack();
-      return { rendered: false, opacity: this.opacity, isSilent: false };
+      return { rendered: false, opacity: this.opacity, isSilent: false, syntheticIdle: false };
     }
 
-    const novelty = Number.isFinite(phraseNovelty) ? phraseNovelty : 0;
+    const novelty = rawSilent ? 0 : (Number.isFinite(phraseNovelty) ? phraseNovelty : 0);
     if (
       this._phraseCooldown <= 0 &&
       (isPhrase === true || wasLongSilence || novelty >= BUTTERCHURN_PHRASE_NOVELTY_THRESHOLD)
@@ -290,9 +359,58 @@ export class ButterchurnStage {
       this.launchSongTitleAnim(this.songTitle);
     }
 
-    const srcWave = audioLevels?.timeByteArray || timeByteArray || this._fallbackAudioLevels.timeByteArray;
-    const srcWaveL = audioLevels?.timeByteArrayL || timeByteArrayL || srcWave;
-    const srcWaveR = audioLevels?.timeByteArrayR || timeByteArrayR || srcWaveL;
+    const inWave = audioLevels?.timeByteArray || timeByteArray || null;
+    const inWaveL = audioLevels?.timeByteArrayL || timeByteArrayL || inWave;
+    const inWaveR = audioLevels?.timeByteArrayR || timeByteArrayR || inWaveL;
+
+    let srcWave;
+    let srcWaveL;
+    let srcWaveR;
+    let syntheticIdle = false;
+
+    const usePureSyntheticIdle = lit && (Boolean(rawSilent) || !inWave || isFlat128Wave(inWave));
+    if (usePureSyntheticIdle) {
+      fillSyntheticIdleAudioLevels(this._idleTime, this._idleWave, this._idleWaveL, this._idleWaveR, BUTTERCHURN_IDLE_WAVE_AMP);
+      srcWave = this._idleWave;
+      srcWaveL = this._idleWaveL;
+      srcWaveR = this._idleWaveR;
+      syntheticIdle = true;
+      this.syntheticIdleFrameCount += 1;
+    } else if (lit && Number.isFinite(liveRms) && liveRms < 0.22 && inWave) {
+      const idleW = alwaysLitIdleWeight(liveRms, true);
+      if (idleW > 1e-3) {
+        fillSyntheticIdleAudioLevels(
+          this._idleTime,
+          this._idleWave,
+          this._idleWaveL,
+          this._idleWaveR,
+          BUTTERCHURN_IDLE_WAVE_AMP * idleW,
+        );
+        const len = Math.min(PERCEPTUAL_FFT_SIZE, inWave.length);
+        for (let i = 0; i < len; i += 1) {
+          const dL = inWaveL[i] - 128;
+          const iL = this._idleWaveL[i] - 128;
+          const dR = inWaveR[i] - 128;
+          const iR = this._idleWaveR[i] - 128;
+          const bL = 128 + (Math.abs(dL) >= Math.abs(iL) ? dL : iL);
+          const bR = 128 + (Math.abs(dR) >= Math.abs(iR) ? dR : iR);
+          this._blendWaveL[i] = bL;
+          this._blendWaveR[i] = bR;
+          this._blendWave[i] = (bL + bR) >> 1;
+        }
+        srcWave = this._blendWave;
+        srcWaveL = this._blendWaveL;
+        srcWaveR = this._blendWaveR;
+      } else {
+        srcWave = inWave;
+        srcWaveL = inWaveL;
+        srcWaveR = inWaveR;
+      }
+    } else {
+      srcWave = inWave || this._fallbackAudioLevels.timeByteArray;
+      srcWaveL = inWaveL || srcWave;
+      srcWaveR = inWaveR || srcWaveL;
+    }
 
     this._audioLevelsCarrier.timeByteArray = srcWave;
     this._audioLevelsCarrier.timeByteArrayL = srcWaveL;
@@ -312,7 +430,7 @@ export class ButterchurnStage {
     }
 
     this.renderCount += 1;
-    return { rendered: true, opacity: this.opacity, isSilent: false };
+    return { rendered: true, opacity: this.opacity, isSilent: false, syntheticIdle };
   }
 
   dispose() {

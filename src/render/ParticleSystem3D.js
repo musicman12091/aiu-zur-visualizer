@@ -346,6 +346,7 @@ export class ParticleSystem3D {
     this.logoPhysarumTargets = [];
     this.logoPhysarumRead = 0;
     this._logoPhysarumWasLit = false;
+    this._wasAlwaysLit = false;
     this.lastLogoLayerOrder = [];
     this.viewProj = new Float32Array(16);
     this.view = new Float32Array(16);
@@ -758,6 +759,24 @@ export class ParticleSystem3D {
     this.lastKeep60 = keep60;
     this.lastTrailEnergyNorm = energyNorm;
     const tau = tauFromKeep60(keep60);
+    // ZUR v9.0.1: When Always Lit is toggled OFF during silence, immediately clear the scene trail FBO so Canvas B hits maxRGB === 0.
+    const alwaysLitActive = Boolean(extras.alwaysLit);
+    if (this._wasAlwaysLit && !alwaysLitActive && (frame.isSilent || emission <= 0.001)) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer);
+      gl.viewport(0, 0, this.width, this.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (this.logoPhysarumTargets.length === 2) {
+        for (const tgt of this.logoPhysarumTargets) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.framebuffer);
+          gl.viewport(0, 0, this.width, this.height);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        this._logoPhysarumWasLit = false;
+      }
+    }
+    this._wasAlwaysLit = alwaysLitActive;
     // ZUR-GH-013: with the gate closed the trail fades with a 120 ms time constant (silence goes black fast).
     const keep = gatedTrailKeep(keepForDt(keep60, dt), dt, gate, reactivityMode);
     this.lastKeep = keep;

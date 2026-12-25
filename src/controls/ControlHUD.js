@@ -210,7 +210,17 @@ export class ControlHUD {
     this.btnCopyQa.id = "btn-copy-qa";
     this.btnCopyQa.addEventListener("click", () => this.handlers.copyQaJson?.());
 
-    this.directorControls.append(this.btnDirectorAuto, this.btnDirectorHold, this.btnDirectorNext, this.btnCopyQa);
+    this.btnAlwaysLit = el("button", "director-ctrl-btn is-active", "Always Lit");
+    this.btnAlwaysLit.type = "button";
+    this.btnAlwaysLit.id = "btn-always-lit";
+    this.btnAlwaysLit.setAttribute("aria-pressed", "true");
+    this.btnAlwaysLit.title = "Keep organic idle breath lit during silence (OFF = strict blackout)";
+    this.btnAlwaysLit.addEventListener("click", () => {
+      const next = !(this.state.preset.visual?.alwaysLit !== false);
+      this._setAlwaysLit(next);
+    });
+
+    this.directorControls.append(this.btnDirectorAuto, this.btnDirectorHold, this.btnDirectorNext, this.btnAlwaysLit, this.btnCopyQa);
     this.body.append(this.directorControls);
 
     // 3. Compact Audio Quick-Bar (Desktop: Tab, Mic, Test Beat, Stop; Mobile: Mic, Track, Test Beat, Stop)
@@ -504,13 +514,16 @@ export class ControlHUD {
         });
       },
     );
+    this.alwaysLit = this._checkbox("chk-always-lit", "Always Lit (Idle Breath Floor)", (checked) => {
+      this._setAlwaysLit(checked);
+    });
     this.density = this._checkbox("chk-density", "Density auto-scale", (checked) => {
       this.handlers.particles?.({ densityAutoScale: checked });
     });
     this.fpsGovernor = this._checkbox("chk-fps-governor", "Adaptive FPS Governor (p95 > 22 ms step-down)", (checked) => {
       this.handlers.fpsGovernor?.(checked);
     });
-    presets.append(this.preamp.wrap, this.gate.wrap, this.gain.wrap, this.fft.wrap, this.tier.wrap, this.density.wrap, this.fpsGovernor.wrap);
+    presets.append(this.preamp.wrap, this.gate.wrap, this.gain.wrap, this.fft.wrap, this.tier.wrap, this.alwaysLit.wrap, this.density.wrap, this.fpsGovernor.wrap);
 
     const auto = section("VJ Autopilot");
     this.autopilot = el("button", "pill", "⚡ VJ Autopilot (Drop Detector)");
@@ -630,6 +643,20 @@ export class ControlHUD {
     if (!result.ok) this.setError(result.errors[0]);
     else this.setError("");
     return result;
+  }
+
+  _setAlwaysLit(enabled) {
+    const lit = Boolean(enabled);
+    if (this.handlers.alwaysLit) {
+      this.handlers.alwaysLit(lit);
+      return;
+    }
+    this._commit((draft) => {
+      draft.visual.alwaysLit = lit;
+      if (!lit && draft.particles && draft.particles.reactivityMode !== "true-gate") {
+        draft.particles.reactivityMode = "true-gate";
+      }
+    });
   }
 
   toggle(force) {
@@ -897,6 +924,12 @@ export class ControlHUD {
     const tier = visual.qualityTier || "auto";
     this._setSelectValue(this.tier.select, tier);
     if (this.density.input.checked !== flat.densityAutoScale) this.density.input.checked = flat.densityAutoScale;
+    const alwaysLitOn = visual.alwaysLit !== false;
+    if (this.alwaysLit && this.alwaysLit.input.checked !== alwaysLitOn) this.alwaysLit.input.checked = alwaysLitOn;
+    if (this.btnAlwaysLit) {
+      this.btnAlwaysLit.classList.toggle("is-active", alwaysLitOn);
+      this.btnAlwaysLit.setAttribute("aria-pressed", String(alwaysLitOn));
+    }
     const govOn = visual.fpsGovernor !== false;
     if (this.fpsGovernor.input.checked !== govOn) this.fpsGovernor.input.checked = govOn;
     this.autopilot.setAttribute("aria-pressed", String(Boolean(visual.vjAutopilot)));

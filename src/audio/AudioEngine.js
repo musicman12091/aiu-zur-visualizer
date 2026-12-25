@@ -86,6 +86,20 @@ function enqueue(task) {
   return run;
 }
 
+async function settleResume(resumePromise, timeoutMs = 200) {
+  let timer = null;
+  try {
+    await Promise.race([
+      Promise.resolve(resumePromise).catch(() => {}),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
 function isAudioDestination(node) {
   if (!context || !node) return false;
   if (node === context.destination) return true;
@@ -381,7 +395,7 @@ export function startTabCapture({
 } = {}) {
   const nextContext = new AudioContext({ latencyHint: "interactive" });
   const resumePromise = nextContext.resume();
-  const rawPromise = navigator.mediaDevices.getDisplayMedia({
+  const capturePromise = navigator.mediaDevices.getDisplayMedia({
     video: true,
     audio: {
       echoCancellation: false,
@@ -390,10 +404,6 @@ export function startTabCapture({
       suppressLocalAudioPlayback: Boolean(suppressLocalAudio),
     },
     systemAudio: includeSystemAudio ? "include" : "exclude",
-  });
-  const capturePromise = Promise.resolve(rawPromise).then((rawStream) => {
-    stopAndRemoveVideoTracks(rawStream);
-    return rawStream;
   });
   return enqueue(() => finishTabCapture(nextContext, resumePromise, capturePromise, fftSize));
 }
@@ -404,7 +414,7 @@ async function finishTabCapture(nextContext, resumePromise, capturePromise, fftS
   let nextCapture = null;
   try {
     nextCapture = await capturePromise;
-    await resumePromise;
+    await settleResume(resumePromise);
     if (token !== session) {
       nextCapture?.getTracks().forEach((track) => track.stop());
       if (nextContext.state !== "closed") await nextContext.close();
@@ -420,10 +430,22 @@ async function finishTabCapture(nextContext, resumePromise, capturePromise, fftS
     source = context.createMediaStreamSource(new MediaStream([audioTrack]));
     remember(source);
     attachAnalyser(context, source, fftSize, channelCount);
-    // Video tracks were already stopped and removed in the getDisplayMedia() resolution handler (Frame 0).
-    releaseVideoSink();
+    // ZUR v9.0.1: Keep videoTrack live for the entire session so Windows DWM loopback audio continues pumping;
+    // route videoTrack only into muted videoSink (if attached) and stop all tracks in stopCapture().
+    const [videoTrack] = nextCapture.getVideoTracks();
+    if (videoSink && videoTrack) {
+      videoSink.muted = true;
+      try {
+        videoSink.srcObject = new MediaStream([videoTrack]);
+        void videoSink.play?.()?.catch?.(() => {});
+      } catch {
+        // Non-DOM mock streams in unit tests do not attach to HTMLVideoElement.
+      }
+    } else {
+      releaseVideoSink();
+    }
     currentMode = "tab-capture";
-    for (const track of nextCapture.getAudioTracks()) {
+    for (const track of nextCapture.getTracks()) {
       track.addEventListener("ended", () => {
         if (token === session) void stopCapture();
       }, { once: true });

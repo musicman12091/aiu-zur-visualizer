@@ -160,20 +160,42 @@ const hud = new ControlHUD(document.getElementById("hud-root"), state);
 hud.setRuntimeProfile(runtimeProfile);
 if (embedStage || captureEnabled) hud.setHidden(true);
 
+const hasExplicitUrlPreset = new URLSearchParams(location.search).has("preset");
 const initialDirectorMode = embedStage ? "club" : (state.preset.deck?.directorMode || "club");
 let lastAutoVibe = initialDirectorMode === "manual" ? "club" : initialDirectorMode;
+let applyingDirectorLook = false;
 const showDirector = new ShowDirector({
   mode: initialDirectorMode,
   hold: false,
   onApplyLook: (look) => {
-    const next = applyLookToPreset(state.preset, look);
-    state.replacePreset(next);
+    applyingDirectorLook = true;
+    try {
+      const next = applyLookToPreset(state.preset, look);
+      const res = state.replacePreset(next);
+      if (res.ok) {
+        host?.syncWithPreset(state.preset);
+      }
+    } finally {
+      applyingDirectorLook = false;
+    }
   },
   onStatusChange: (status) => {
     if (status.mode !== "manual") lastAutoVibe = status.mode;
     hud.setDirectorStatus(status);
   },
 });
+// ZUR v9.0.1: Unify ShowDirector activeLook and state.preset at boot before RenderHost initializes so
+// Canvas B looks (e.g. club-ribbon-crimson) never boot stuck on activeEngine="butterchurn" with milkdropPresetId="".
+if (initialDirectorMode !== "manual" && !hasExplicitUrlPreset) {
+  applyingDirectorLook = true;
+  try {
+    state.replacePreset(applyLookToPreset(state.preset, showDirector.activeLook));
+  } finally {
+    applyingDirectorLook = false;
+  }
+} else {
+  showDirector.syncFromPreset(state.preset);
+}
 hud.setDirectorStatus(showDirector.getStatus());
 const vjAutopilot = new VJAutopilot();
 setVideoSink(document.getElementById("capture-sink"));
@@ -298,7 +320,8 @@ function getGpuRenderer() {
 function buildQaJson() {
   return {
     timestamp: new Date().toISOString(),
-    version: "v9.0",
+    version: "v9.0.1",
+    alwaysLit: state.preset.visual?.alwaysLit !== false,
     gpuRenderer: getGpuRenderer(),
     dpr: window.devicePixelRatio || 1,
     canvas: { width: customCanvas.width, height: customCanvas.height },
@@ -375,6 +398,14 @@ host = new RenderHost({
       state.replacePreset(applyParticlePatch(state.preset, { particleCountTier: particleTier }));
     }
     host?.applySize();
+  },
+  onResolvedMilkdropPreset: (meta) => {
+    if (!meta?.id || state.preset.deck?.milkdropPresetId === meta.id) return;
+    state.updatePreset((draft) => {
+      draft.deck = { ...(draft.deck || {}), milkdropPresetId: meta.id };
+    });
+    hud.sync();
+    showDirector.syncFromPreset(state.preset);
   },
   onFrame: ({ frame, fps, deltaSeconds }) => {
     const nowMs = performance.now();
@@ -558,6 +589,10 @@ hud.setHandlers({
 state.subscribe((type) => {
   if (type === "preset") {
     applyExtractor(state.preset);
+    host?.syncWithPreset(state.preset);
+    if (!applyingDirectorLook) {
+      showDirector.syncFromPreset(state.preset);
+    }
     persist();
   }
 });
@@ -605,6 +640,7 @@ async function boot() {
       height: initialSize.height,
     });
     host.setButterchurnStage(butterchurnStage);
+    host.syncWithPreset(state.preset, { immediate: true });
   }
   let particleSystem = null;
   let diegeticKintsugiFluid = null;
@@ -765,6 +801,7 @@ bindStageGestures(stageElement || customCanvas);
 
 document.addEventListener("pointerdown", () => {
   void acquireWakeLock();
+  void resumeContext();
 }, { passive: true });
 
 void boot().catch((error) => {

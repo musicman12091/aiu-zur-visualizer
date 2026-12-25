@@ -45,6 +45,9 @@ export const AUTOPILOT_PALETTES = Object.freeze(COLOR_PALETTES.filter((id) => id
 
 export function autopilotPreset(preset, phaseIndex) {
   const next = JSON.parse(JSON.stringify(preset));
+  if (next.visual && typeof next.visual === "object") {
+    next.visual.alwaysLit = preset?.visual?.alwaysLit !== false;
+  }
   const particles = normalizeParticles(next.particles);
   particles.kaleidoSegments = KALEIDO_BY_PHASE[phaseIndex % KALEIDO_BY_PHASE.length];
   particles.colorPalette = AUTOPILOT_PALETTES[phaseIndex % AUTOPILOT_PALETTES.length];

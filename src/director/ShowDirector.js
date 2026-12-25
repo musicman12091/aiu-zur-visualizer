@@ -19,6 +19,7 @@
 import { COUNT_TIER_VALUES, normalizeParticles } from "../render/particleMath.js";
 import {
   BUTTERCHURN_SCENE_ID,
+  DEFAULT_MILKDROP_PRESET_ID,
   MILKDROP_PRESETS,
   MILKDROP_PRESET_IDS,
   formatMilkdropAuthorCredit,
@@ -549,7 +550,9 @@ export function applyVisitVariation(baseLook, visitIndex = 0, rng = Math.random,
  */
 export function applyLookToPreset(preset, nextLook) {
   if (!preset || !nextLook) return preset;
+  const preservedAlwaysLit = preset.visual?.alwaysLit !== false;
   const next = JSON.parse(JSON.stringify(preset));
+  delete next.engine;
   next.sceneId = nextLook.sceneId || next.sceneId;
   next.name = "Show · " + nextLook.name;
   const lv = nextLook.visual || {};
@@ -561,15 +564,31 @@ export function applyLookToPreset(preset, nextLook) {
     ...(lv.hueShift != null ? { hueShift: lv.hueShift } : {}),
     hueCycleSpeed: Number.isFinite(lv.hueCycleSpeed) ? Math.max(0, Math.min(1, lv.hueCycleSpeed)) : 0,
     bloom: nextBloom,
+    alwaysLit: preservedAlwaysLit,
   };
   delete next.visual.chromaticAberration;
   delete next.visual.godRays;
 
-  if (nextLook.milkdropPresetId && MILKDROP_PRESET_IDS.includes(nextLook.milkdropPresetId)) {
+  const prevDeck = next.deck && typeof next.deck === "object" && !Array.isArray(next.deck)
+    ? { ...next.deck }
+    : {};
+  if (next.sceneId === BUTTERCHURN_SCENE_ID) {
+    const validId = MILKDROP_PRESET_IDS.includes(nextLook.milkdropPresetId)
+      ? nextLook.milkdropPresetId
+      : (MILKDROP_PRESET_IDS.includes(prevDeck.milkdropPresetId) ? prevDeck.milkdropPresetId : DEFAULT_MILKDROP_PRESET_ID);
     next.deck = {
-      ...(next.deck && typeof next.deck === "object" && !Array.isArray(next.deck) ? next.deck : {}),
-      milkdropPresetId: nextLook.milkdropPresetId,
+      ...prevDeck,
+      quickPreset: "butterchurn",
+      milkdropPresetId: validId,
     };
+  } else {
+    if (prevDeck.quickPreset === "butterchurn") {
+      prevDeck.quickPreset = null;
+    }
+    if ("milkdropPresetId" in prevDeck && !MILKDROP_PRESET_IDS.includes(prevDeck.milkdropPresetId)) {
+      prevDeck.milkdropPresetId = DEFAULT_MILKDROP_PRESET_ID;
+    }
+    next.deck = prevDeck;
   }
 
   const lp = nextLook.particles || {};
@@ -713,6 +732,88 @@ export class ShowDirector {
     return this.activeLook;
   }
 
+  /** Directly activates a specific curated look (by ID or look object) and notifies `onApplyLook`. */
+  selectLook(lookIdOrEntry, { reason = "select" } = {}) {
+    const target = typeof lookIdOrEntry === "string"
+      ? CURATED_LOOKS.find((entry) => entry.id === lookIdOrEntry) || null
+      : (lookIdOrEntry && typeof lookIdOrEntry === "object" ? lookIdOrEntry : null);
+    if (!target) return this.activeLook;
+    this.activeLook = target;
+    this.lastIdByVibe[this.vibe] = target.id;
+    this.lastCategoryByVibe[this.vibe] = lookCategory(target);
+    if (target.sceneId === BUTTERCHURN_SCENE_ID && target.milkdropPresetId) {
+      this.lastMilkdropPresetId = target.milkdropPresetId;
+    }
+    this.elapsedSec = 0;
+    this.silenceSec = 0;
+    this.trackChangeArmed = false;
+    this.transitionCount += 1;
+    this.onApplyLook?.(this.activeLook, reason);
+    this.onStatusChange?.(this.getStatus());
+    return this.activeLook;
+  }
+
+  /**
+   * Aligns `activeLook` metadata with an externally selected `preset` (HUD engine/preset picker or URL preset)
+   * without re-triggering `onApplyLook`, keeping `director` status and `dualCanvas` 100% consistent.
+   */
+  syncFromPreset(preset) {
+    if (!preset || typeof preset !== "object") return this.getStatus();
+    if (preset.sceneId === BUTTERCHURN_SCENE_ID) {
+      const meta = getMilkdropPresetMeta(preset.deck?.milkdropPresetId);
+      if (this.activeLook?.sceneId === BUTTERCHURN_SCENE_ID && this.activeLook?.milkdropPresetId === meta.id) {
+        return this.getStatus();
+      }
+      const matched = CURATED_LOOKS.find((entry) => entry.milkdropPresetId === meta.id);
+      this.activeLook = matched || Object.freeze({
+        id: `milkdrop-${meta.id}`,
+        vibe: this.vibe,
+        name: `MilkDrop · ${meta.title}`,
+        sceneId: BUTTERCHURN_SCENE_ID,
+        category: "butterchurn",
+        milkdropPresetId: meta.id,
+        milkdropTitle: meta.title,
+        milkdropAuthor: formatMilkdropAuthorCredit(meta),
+        visual: Object.freeze({ ...(preset.visual || {}) }),
+        particles: Object.freeze({ ...(preset.particles || {}) }),
+      });
+      this.lastMilkdropPresetId = meta.id;
+      this.lastCategoryByVibe[this.vibe] = "butterchurn";
+      this.onStatusChange?.(this.getStatus());
+      return this.getStatus();
+    }
+
+    const form = preset.particles?.formationType;
+    const kaleido = (preset.particles?.kaleidoSegments ?? 0) > 0;
+    if (
+      this.activeLook
+      && this.activeLook.sceneId === preset.sceneId
+      && (preset.sceneId !== "particle-swarm-3d" || this.activeLook.particles?.formationType === form)
+      && (((this.activeLook.particles?.kaleidoSegments ?? 0) > 0) === kaleido)
+    ) {
+      return this.getStatus();
+    }
+    const matchFn = (entry) => entry.sceneId === preset.sceneId
+      && (preset.sceneId !== "particle-swarm-3d" || entry.particles?.formationType === form)
+      && (((entry.particles?.kaleidoSegments ?? 0) > 0) === kaleido);
+    const matched = CURATED_LOOKS.find((entry) => entry.vibe === this.vibe && matchFn(entry))
+      || CURATED_LOOKS.find(matchFn)
+      || CURATED_LOOKS.find((entry) => entry.sceneId === preset.sceneId);
+    const cat = lookCategory(preset);
+    this.activeLook = matched || Object.freeze({
+      id: `custom-${preset.sceneId}`,
+      vibe: this.vibe,
+      name: preset.name || preset.sceneId,
+      sceneId: preset.sceneId,
+      category: cat,
+      visual: Object.freeze({ ...(preset.visual || {}) }),
+      particles: Object.freeze({ ...(preset.particles || {}) }),
+    });
+    this.lastCategoryByVibe[this.vibe] = lookCategory(this.activeLook);
+    this.onStatusChange?.(this.getStatus());
+    return this.getStatus();
+  }
+
   /**
    * Audio-driven choreography tick with macro phrase-novelty cuts.
    * STRICT GUARDS: complete no-op when mode === "manual", hold === true, or hidden === true.
@@ -776,15 +877,18 @@ export class ShowDirector {
 
   getStatus() {
     const win = this._windowForVibe(this.vibe);
+    const isBc = this.activeLook?.sceneId === BUTTERCHURN_SCENE_ID;
+    const bcMeta = isBc ? getMilkdropPresetMeta(this.activeLook?.milkdropPresetId) : null;
     return {
       mode: this.mode,
       vibe: this.vibe,
       hold: this.hold,
       activeLookId: this.activeLook?.id || "",
       activeLookName: this.activeLook?.name || "",
+      activeLookSceneId: this.activeLook?.sceneId || "",
       activeLookCategory: lookCategory(this.activeLook),
-      activeMilkdropPresetId: this.activeLook?.milkdropPresetId || "",
-      activeMilkdropAuthor: this.activeLook?.milkdropAuthor || "",
+      activeMilkdropPresetId: isBc ? bcMeta.id : "",
+      activeMilkdropAuthor: isBc ? (this.activeLook?.milkdropAuthor || formatMilkdropAuthorCredit(bcMeta)) : "",
       elapsedSec: Number(this.elapsedSec.toFixed(2)),
       dwellSeconds: win.min,
       minimumDwellSeconds: this.minimumDwellSeconds,

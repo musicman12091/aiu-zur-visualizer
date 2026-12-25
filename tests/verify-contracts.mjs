@@ -1262,7 +1262,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26"/);
+  assert.match(sw, /const CACHE = "zur-shell-v27"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1816,7 +1816,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_9");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 14), ["zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -2670,7 +2670,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3337,9 +3337,8 @@ test("ZUR v6.2 (4) Stop -> Test Beat restart recreates/resumes AudioContext clea
   }
 });
 
-test("ZUR v6.2 (5) Tab capture stops video tracks immediately after attaching audio", async () => {
+test("ZUR v6.2 (5) Tab capture keeps loopback video track live until stopCapture()", async () => {
   const prevAudioCtx = globalThis.AudioContext;
-  const prevMedia = globalThis.navigator?.mediaDevices;
   const prevMediaStream = globalThis.MediaStream;
   let videoStopped = 0;
   let audioStopped = 0;
@@ -3367,12 +3366,15 @@ test("ZUR v6.2 (5) Tab capture stops video tracks immediately after attaching au
   try {
     const res = await v62Audio.startTabCapture({ fftSize: 2048 });
     assert.ok(res && res.analyser, "tab capture attached analyser");
-    assert.equal(videoStopped, 1, "video track stopped immediately");
+    assert.equal(videoStopped, 0, "video track stays live for DWM loopback");
+    assert.equal(v62Audio.getDiagnostics().videoTrackLive, true, "videoTrackLive === true while capturing");
     assert.equal(audioStopped, 0, "audio track stays live");
     assert.equal(v62Audio.getDiagnostics().destinationConnections, 0);
     await v62Audio.stopCapture();
-    assert.equal(audioStopped, 1, "audio track stopped on Stop");
+    assert.equal(videoStopped, 1, "video track stopped on stopCapture()");
+    assert.equal(audioStopped, 1, "audio track stopped on stopCapture()");
   } finally {
+    await v62Audio.stopCapture();
     globalThis.AudioContext = prevAudioCtx;
     globalThis.MediaStream = prevMediaStream;
     if (navDesc) Object.defineProperty(globalThis, "navigator", navDesc);
@@ -3613,7 +3615,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26"/);
+  assert.match(sw, /const CACHE = "zur-shell-v27"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3680,7 +3682,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27";/);
 });
 
 
@@ -3782,7 +3784,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v26";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27";/);
 });
 
 
@@ -3896,7 +3898,7 @@ test("ZUR v6.6 (3) Crisp 4-scene ShowDirector full arsenal (chaos >= 24, chill >
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.match(sw, /VelocityMedia\.js/);
 });
 
@@ -3973,7 +3975,7 @@ test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 z
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
@@ -4023,7 +4025,7 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4104,7 +4106,7 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 
 
   // PWA cache bump zur-shell-v26 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
 
@@ -4283,7 +4285,7 @@ test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out
   assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
   assert.doesNotMatch(sw, /"\/assets\//);
 });
@@ -4336,7 +4338,7 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
 
   // Zero-404 Service Worker precache check on zur-shell-v26
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
   assert.doesNotMatch(sw, /"\/assets\//, "zero leading-slash /assets/ paths");
   const assetsMatch = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
@@ -4599,7 +4601,7 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
     assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
   }
   assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
-  assert.match(swSrc, /const CACHE = "zur-shell-v26";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v27";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
   assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
@@ -5052,7 +5054,7 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
     assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
     assert.equal(sdMod.CURATED_LOOKS.some((l) => l.sceneId === dead), false, `${dead} absent from ShowDirector`);
   }
-  assert.match(swSrc, /const CACHE = "zur-shell-v26";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v27";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
 
@@ -5118,7 +5120,7 @@ test("ZUR v8.0/v9.0-D Square Calibration: WaveformRibbonTunnel rMax >= 1.54 > sq
 
 // ---------------------------------------------------------------- ZUR v9.0-A (Perceptual DSP Bus + Frame-0 Video Stop + Zero-CDN Butterchurn & Static ~50 Preset Staging)
 
-test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), Frame-0 getDisplayMedia videoTrack.stop() & removeTrack, fftSize=1024 smoothing=0.0 stereo ChannelSplitterNode(2) 1024-byte wave feeds & destinationConnections===0", async () => {
+test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), live DWM loopback getDisplayMedia videoTrack until stopCapture(), fftSize=1024 smoothing=0.0 stereo ChannelSplitterNode(2) 1024-byte wave feeds & destinationConnections===0", async () => {
   const ae = await import("../src/audio/AudioEngine.js");
   const pac = await import("../src/audio/PerceptualAudioChoreographer.js");
 
@@ -5137,6 +5139,8 @@ test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), Frame-0 getDis
   let splitterCreated = 0;
   const createdAnalysers = [];
 
+  let sourceMediaStreams = [];
+
   class MockBootAudioContext {
     constructor() {
       this.state = "suspended";
@@ -5150,7 +5154,8 @@ test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), Frame-0 getDis
     async close() {
       this.state = "closed";
     }
-    createMediaStreamSource() {
+    createMediaStreamSource(stream) {
+      sourceMediaStreams.push(stream);
       const ctx = this;
       return {
         connect(dest) {
@@ -5255,17 +5260,22 @@ test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), Frame-0 getDis
     assert.equal(bootCtx.state, "suspended", "boot AudioContext is valid even while suspended");
     assert.equal(ae.getDiagnostics().destinationConnections, 0);
 
-    // 2. Tab capture constraints + Frame-0 videoTrack.stop() & removeTrack + stereo 1024 perceptual bus
+    // 2. Tab capture constraints + live loopback videoTrack until stopCapture() + stereo 1024 perceptual bus
     const res = await ae.startTabCapture({ suppressLocalAudio: false, includeSystemAudio: false });
     assert.ok(res && res.perceptualAnalyser, "tab capture attaches dedicated perceptualAnalyser");
     assert.equal(lastDisplayConstraints.video, true);
     assert.equal(lastDisplayConstraints.audio.echoCancellation, false);
     assert.equal(lastDisplayConstraints.audio.noiseSuppression, false);
     assert.equal(lastDisplayConstraints.audio.autoGainControl, false);
-    assert.equal(videoStopped, 1, "Frame-0 videoTrack.stop() called exactly once");
-    assert.equal(videoRemoved, 1, "Frame-0 rawStream.removeTrack(videoTrack) detached video track");
-    assert.equal(rawTabStream.getVideoTracks().length, 0, "0 video tracks remain on stream");
+    assert.equal(videoStopped, 0, "videoTrack stays live during active loopback/tab capture");
+    assert.equal(videoRemoved, 0, "videoTrack is not detached on Frame 0");
+    assert.equal(vTrack.readyState, "live", "videoTrack.readyState remains live for DWM loopback");
+    assert.equal(rawTabStream.getVideoTracks().length, 1, "live videoTrack retained on capture stream");
     assert.equal(rawTabStream.getAudioTracks().length, 1, "stereo audio track remains live");
+    assert.equal(ae.getDiagnostics().videoTrackLive, true, "diagnostics reports videoTrackLive === true while capturing");
+    assert.equal(sourceMediaStreams.length, 1, "createMediaStreamSource called once");
+    assert.equal(sourceMediaStreams[0].getAudioTracks().length, 1, "MediaStreamSource receives audioTrack");
+    assert.equal(sourceMediaStreams[0].getVideoTracks().length, 0, "MediaStreamSource receives new MediaStream([audioTrack]) only");
     assert.equal(res.perceptualAnalyser.fftSize, 1024, "perceptual analyser locked to fftSize = 1024");
     assert.equal(res.perceptualAnalyser.smoothingTimeConstant, 0.0, "perceptual analyser locked to smoothingTimeConstant = 0.0");
     assert.ok(splitterCreated >= 1, "stereo ChannelSplitterNode(2) attached");
@@ -5293,21 +5303,22 @@ test("ZUR v9.0-A (1) Non-null boot AudioContext (even suspended), Frame-0 getDis
     assert.ok(tunnelBeforeStop > 0);
 
     await ae.stopCapture();
+    assert.equal(videoStopped, 1, "stopCapture() stops videoTrack cleanly");
+    assert.equal(vTrack.readyState, "ended", "videoTrack ended on stopCapture()");
+    assert.equal(ae.getDiagnostics().videoTrackLive, false, "videoTrackLive === false after stopCapture()");
     const postStopState = ae.stepPerceptualAudio(1 / 60);
     assert.ok(postStopState.phases.tunnel > tunnelBeforeStop, "phases.tunnel continues forward across stopCapture()");
     assert.ok(postStopState.phases.curl > curlBeforeStop, "phases.curl continues forward across stopCapture()");
     assert.ok(postStopState.phases.palette > paletteBeforeStop, "phases.palette continues forward across stopCapture()");
     assert.equal(postStopState.silenceGain, 0, "idle engine reports silenceGain 0");
 
-    // stopAndRemoveVideoTracks: no WeakSet guard; tolerant of streams lacking removeTrack/getVideoTracks
+    // stopAndRemoveVideoTracks utility helper contract remains tolerant
     const bareTrack = { kind: "video", readyState: "live", stop() { this.readyState = "ended"; } };
     const bareStream = { getVideoTracks: () => [bareTrack] };
     assert.equal(ae.stopAndRemoveVideoTracks(bareStream), 1);
     assert.equal(bareTrack.readyState, "ended", "video track stopped even when stream lacks removeTrack");
     assert.equal(ae.stopAndRemoveVideoTracks({}), 0, "stream without getVideoTracks does not throw");
     assert.equal(ae.stopAndRemoveVideoTracks(null), 0);
-    assert.equal(ae.stopAndRemoveVideoTracks(rawTabStream), 0, "repeat call on the detached tab stream finds 0 video tracks");
-    assert.equal(videoStopped, 1, "repeat call does not re-stop removed tracks");
     assert.doesNotMatch(read("src/audio/AudioEngine.js"), /holdVideoTrack|stoppedVideoStreams/, "dead video-hold path and WeakSet guard removed");
     assert.doesNotMatch(read("src/render/RenderHost.js"), /forceSilent:[^\n]*gate\s*<=/, "per-frame clean gate does not force the choreographer silent");
     // Even after stopCapture(), getAudioContext() never returns null
@@ -6427,7 +6438,7 @@ test("ZUR v9.0-D (2) Interleaved ShowDirector (38 Butterchurn Presets + Flagship
 
 test("ZUR v9.0-D (3) Manifest-locked sw.js (zur-shell-v26, skipWaiting+clients.claim, 38 relative ./presets/*.json, 100% fs.existsSync), retired corner pixel gates & 0 banned persona terms", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v26";/);
+  assert.match(sw, /const CACHE = "zur-shell-v27";/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 
@@ -6473,6 +6484,326 @@ test("ZUR v9.0-D (3) Manifest-locked sw.js (zur-shell-v26, skipWaiting+clients.c
     if (bannedRe.test(content)) matches.push(filePath);
   }
   assert.deepEqual(matches, [], `0 repo matches for banned persona terms (found: ${matches.join(", ")})`);
+});
+
+// ---------------------------------------------------------------- ZUR v9.0.1 (Loopback videoTrack Live + Always Lit Default ON + Dual-Canvas Sync + zur-shell-v27)
+
+test("ZUR v9.0.1 (1) Always Lit Default ON, one-time v9.0 localStorage migration, preset/ShowDirector lock, monotonic 1-smoothstep(0.02,0.22,liveRms) + 512x2 R8 floor & synthetic 128+-14 stereo Butterchurn audioLevels", async () => {
+  const appMod = await import("../src/app/AppState.js");
+  const pacMod = await import("../src/audio/PerceptualAudioChoreographer.js");
+  const bcMod = await import("../src/render/ButterchurnStage.js");
+  const sdMod = await import("../src/director/ShowDirector.js");
+  const vjMod = await import("../src/app/VJAutopilot.js");
+
+  // 1. Default Always Lit ON across all shipped presets
+  assert.equal(appMod.MODE_A_PRESET.visual.alwaysLit, true);
+  assert.equal(appMod.MODE_B_PRESET.visual.alwaysLit, true);
+  assert.equal(appMod.STAGE2_DEFAULT_PRESET.visual.alwaysLit, true);
+  assert.equal(appMod.isAlwaysLit(appMod.STAGE2_DEFAULT_PRESET), true);
+
+  // 2. One-time v9.0 localStorage migration -> Always Lit ON (preserving gain, preAmpGain & user toggles),
+  //    then subsequent explicit user Always Lit OFF persists without being re-forced.
+  const v90Saved = structuredClone(appMod.STAGE2_DEFAULT_PRESET);
+  v90Saved.visual.alwaysLit = false;
+  v90Saved.visual.gain = 2.4;
+  v90Saved.visual.fpsGovernor = false;
+  v90Saved.audio.preAmpGain = 7.5;
+  v90Saved.audio.includeSystemAudio = true;
+  v90Saved.particles.densityAutoScale = false;
+  const store = mockStorage({
+    [appMod.STORAGE_KEY]: JSON.stringify({ storageSchema: appMod.STORAGE_SCHEMA, preset: v90Saved }),
+  });
+
+  const firstLoad = appMod.loadStoredState(store);
+  assert.ok(firstLoad && firstLoad.migrated === true, "v9.0 storage migrated once to Always Lit ON");
+  assert.equal(firstLoad.preset.visual.alwaysLit, true, "Always Lit migrated to ON");
+  assert.equal(firstLoad.preset.visual.gain, 2.4, "visual.gain preserved");
+  assert.equal(firstLoad.preset.visual.fpsGovernor, false, "fpsGovernor toggle preserved");
+  assert.equal(firstLoad.preset.audio.preAmpGain, 7.5, "audio.preAmpGain preserved");
+  assert.equal(firstLoad.preset.audio.includeSystemAudio, true, "includeSystemAudio toggle preserved");
+  assert.equal(firstLoad.preset.particles.densityAutoScale, false, "densityAutoScale toggle preserved");
+  assert.equal(store.getItem(appMod.V901_ALWAYS_LIT_FLAG), "1", "one-time migration flag recorded");
+
+  // User later toggles Always Lit OFF -> reload respects OFF
+  const userTurnedOff = structuredClone(firstLoad.preset);
+  userTurnedOff.visual.alwaysLit = false;
+  store.setItem(appMod.STORAGE_KEY, appMod.serializeStoredState(userTurnedOff));
+  const secondLoad = appMod.loadStoredState(store);
+  assert.equal(secondLoad.preset.visual.alwaysLit, false, "subsequent user OFF toggle persists cleanly");
+
+  // 3. ShowDirector, Quick Presets, Engine, MilkDrop Preset, Mode A/B, Autopilot & JSON import never reset alwaysLit
+  for (const flag of [true, false]) {
+    let p = structuredClone(appMod.STAGE2_DEFAULT_PRESET);
+    p.visual.alwaysLit = flag;
+    for (const look of sdMod.CURATED_LOOKS.slice(0, 8)) {
+      assert.equal(sdMod.applyLookToPreset(p, look).visual.alwaysLit, flag, `ShowDirector preserves alwaysLit=${flag}`);
+    }
+    for (const qid of appMod.QUICK_PRESET_IDS) {
+      assert.equal(appMod.applyQuickPreset(p, qid).visual.alwaysLit, flag, `QuickPreset ${qid} preserves alwaysLit=${flag}`);
+    }
+    for (const eid of appMod.ENGINE_IDS) {
+      assert.equal(appMod.applyEngine(p, eid).visual.alwaysLit, flag, `Engine ${eid} preserves alwaysLit=${flag}`);
+    }
+    assert.equal(appMod.applyMilkdropPreset(p, "flexi-area-51").visual.alwaysLit, flag);
+    assert.equal(appMod.applyModeKeepingScene(appMod.MODE_A_PRESET, p).visual.alwaysLit, flag);
+    assert.equal(appMod.applyModeKeepingScene(appMod.MODE_B_PRESET, p).visual.alwaysLit, flag);
+    assert.equal(vjMod.autopilotPreset(p, 1).visual.alwaysLit, flag);
+
+    const st = new appMod.AppState(p);
+    const importedRaw = structuredClone(appMod.MODE_A_PRESET);
+    importedRaw.visual.alwaysLit = !flag;
+    assert.equal(st.importPreset(JSON.stringify(importedRaw)).ok, true);
+    assert.equal(st.preset.visual.alwaysLit, flag, `importPreset blocks resetting user alwaysLit=${flag}`);
+  }
+
+  // 4. Monotonic floor math: visualSilenceGain, Math.max(liveBand, idleBand * (1 - smoothstep(0.02, 0.22, liveRms))), onset=0, 512x2 R8 floor
+  assert.equal(pacMod.computeVisualSilenceGain(0, true), 1);
+  assert.equal(pacMod.computeVisualSilenceGain(0, false), 0);
+  assert.equal(pacMod.computeVisualSilenceGain(0.4, false), 0.4);
+  assert.equal(pacMod.alwaysLitIdleWeight(0.0, true), 1);
+  assert.equal(pacMod.alwaysLitIdleWeight(0.02, true), 1);
+  assert.ok(Math.abs(pacMod.alwaysLitIdleWeight(0.12, true) - 0.5) < 1e-9, "smoothstep midpoint at liveRms=0.12");
+  assert.equal(pacMod.alwaysLitIdleWeight(0.22, true), 0);
+  assert.equal(pacMod.alwaysLitIdleWeight(0.0, false), 0);
+
+  // Monotonic across rising liveRms / liveBand
+  assert.ok(Math.abs(pacMod.blendAlwaysLitBand(0.05, 0.30, 0.0, true) - 0.30) < 1e-12, "idle floor dominates at rms=0");
+  assert.ok(Math.abs(pacMod.blendAlwaysLitBand(0.05, 0.30, 0.12, true) - 0.15) < 1e-12, "half idle floor at rms=0.12");
+  assert.ok(Math.abs(pacMod.blendAlwaysLitBand(0.42, 0.30, 0.12, true) - 0.42) < 1e-12, "liveBand wins whenever above floor");
+  assert.ok(Math.abs(pacMod.blendAlwaysLitBand(0.18, 0.30, 0.25, true) - 0.18) < 1e-12, "pure liveBand above rms=0.22");
+  assert.equal(pacMod.blendAlwaysLitBand(0.0, 0.30, 0.0, false), 0, "strictly 0 when Always Lit OFF");
+
+  const idleSample = pacMod.computeIdleBreath(1.25);
+  assert.equal(idleSample.onset, 0, "onset === 0 strictly on idle breath");
+  assert.equal(idleSample.phraseNovelty, 0, "phraseNovelty === 0 strictly on idle breath");
+
+  // Raw PerceptualAudioChoreographer state stays truthful while visualState supplies the 512x2 R8 floor
+  const choreo = new pacMod.PerceptualAudioChoreographer({ sampleRate: 48000 });
+  const rawSilentState = choreo.sampleAnalysers({ analyser: null, dt: 1 / 60, forceSilent: true });
+  assert.equal(rawSilentState.isSilent, true, "raw choreographer.state.isSilent stays truthful");
+  assert.equal(rawSilentState.silenceGain, 0, "raw choreographer.state.silenceGain stays 0");
+  const visOn = choreo.getVisualState({ alwaysLit: true, liveRms: 0, phaseSeconds: 1.5 });
+  assert.equal(visOn.rawIsSilent, true);
+  assert.equal(visOn.isSilent, false);
+  assert.equal(visOn.silenceGain, 1);
+  let maxRow0On = 0;
+  let maxWaveDevOn = 0;
+  for (let i = 0; i < 512; i += 1) {
+    maxRow0On = Math.max(maxRow0On, visOn.audioTextureData[i]);
+    maxWaveDevOn = Math.max(maxWaveDevOn, Math.abs(visOn.audioTextureData[512 + i] - 128));
+  }
+  assert.ok(maxRow0On > 30, `512x2 R8 Row 0 FFT floor active (${maxRow0On})`);
+  assert.ok(maxWaveDevOn >= 10, `512x2 R8 Row 1 wave floor active (+-${maxWaveDevOn})`);
+
+  const visOff = choreo.getVisualState({ alwaysLit: false, liveRms: 0, phaseSeconds: 1.5 });
+  assert.equal(visOff.silenceGain, 0);
+  for (let i = 0; i < 512; i += 1) {
+    assert.equal(visOff.audioTextureData[i], 0, "Row 0 === 0 when Always Lit OFF");
+    assert.equal(visOff.audioTextureData[512 + i], 128, "Row 1 === 128 when Always Lit OFF");
+  }
+
+  // 5. ButterchurnStage synthetic stereo Uint8Array audioLevels (128 +- 14 multi-sine) when alwaysLit && rawSilent
+  const prevWin = globalThis.window;
+  if (typeof globalThis.window === "undefined") globalThis.window = globalThis;
+  try {
+    let lastRenderOpts = null;
+    let fillBlackCount = 0;
+    const mockCtx2d = {
+      fillStyle: "",
+      globalAlpha: 1,
+      fillRect() { if (this.fillStyle === "#000000") fillBlackCount += 1; },
+    };
+    const stage = new bcMod.ButterchurnStage({
+      canvas: { width: 1000, height: 1000, getContext: () => mockCtx2d },
+      audioContext: { state: "suspended", sampleRate: 48000 },
+      createVisualizer: () => ({
+        outputGl: mockCtx2d,
+        async loadPreset() {},
+        setRendererSize() {},
+        launchSongTitleAnim() {},
+        render(opts) { lastRenderOpts = opts; },
+      }),
+    });
+    await stage.loadPreset({ baseVals: {}, shapes: [], waves: [], warp: "", comp: "" }, { id: "flexi-area-51" });
+
+    // Always Lit ON + rawSilent (suspended boot): renders with synthetic stereo Uint8Array(1024) in [114..142]
+    const rLit = stage.render({ alwaysLit: true, rawSilent: true, silenceGain: 0, deltaSeconds: 1 / 60 });
+    assert.equal(rLit.rendered, true);
+    assert.equal(rLit.syntheticIdle, true);
+    assert.ok(lastRenderOpts && Number.isFinite(lastRenderOpts.elapsedTime));
+    const lv = lastRenderOpts.audioLevels;
+    assert.ok(lv.timeByteArray instanceof Uint8Array && lv.timeByteArray.length === 1024);
+    assert.ok(lv.timeByteArrayL instanceof Uint8Array && lv.timeByteArrayL.length === 1024);
+    assert.ok(lv.timeByteArrayR instanceof Uint8Array && lv.timeByteArrayR.length === 1024);
+    let minB = 255;
+    let maxB = 0;
+    let stereoDiff = 0;
+    for (let i = 0; i < 1024; i += 1) {
+      minB = Math.min(minB, lv.timeByteArrayL[i], lv.timeByteArrayR[i]);
+      maxB = Math.max(maxB, lv.timeByteArrayL[i], lv.timeByteArrayR[i]);
+      stereoDiff += Math.abs(lv.timeByteArrayL[i] - lv.timeByteArrayR[i]);
+    }
+    assert.ok(minB >= 114 && maxB <= 142, `synthetic wave strictly within 128 +- 14 ([${minB}, ${maxB}])`);
+    assert.ok(maxB - minB >= 16, `multi-sine excursion active (span=${maxB - minB})`);
+    assert.ok(stereoDiff > 200, "distinct stereo L/R multi-sine phase");
+
+    // Always Lit OFF + rawSilent: skips render() and clears to #000000 blackout
+    lastRenderOpts = null;
+    fillBlackCount = 0;
+    const rOff = stage.render({ alwaysLit: false, rawSilent: true, silenceGain: 0, deltaSeconds: 1 / 60 });
+    assert.equal(rOff.rendered, false);
+    assert.equal(rOff.isSilent, true);
+    assert.equal(lastRenderOpts, null, "visualizer.render() skipped when Always Lit OFF in silence");
+    assert.ok(fillBlackCount >= 1, "cleared to #000000 when Always Lit OFF");
+  } finally {
+    if (typeof prevWin === "undefined") delete globalThis.window;
+  }
+});
+
+test("ZUR v9.0.1 (2) Director <-> Dual-Canvas Sync: club-ribbon-crimson transitions dualCanvas to 'custom' in silence; empty/invalid butterchurn presetId auto-loads valid catalog preset & syncs HUD + v9.0.1/zur-shell-v27", async () => {
+  const appMod = await import("../src/app/AppState.js");
+  const sdMod = await import("../src/director/ShowDirector.js");
+  const rhMod = await import("../src/render/RenderHost.js");
+  const catMod = await import("../src/render/milkdropCatalog.js");
+  const feMod = await import("../src/audio/FeatureExtractor.js");
+
+  assert.match(read("src/app/main.js"), /version:\s*"v9\.0\.1"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27";/);
+
+  // 1. Live AppState + ShowDirector + RenderHost + ControlHUD integration in pure silence
+  const { doc, FakeNode } = makeFakeDom();
+  const hadDoc = "document" in globalThis;
+  const prevDoc = globalThis.document;
+  const origRaf = globalThis.requestAnimationFrame;
+  globalThis.document = doc;
+  globalThis.requestAnimationFrame = () => 1;
+
+  try {
+    const { ControlHUD } = await import("../src/controls/ControlHUD.js");
+    const st = new appMod.AppState(appMod.applyMilkdropPreset(appMod.STAGE2_DEFAULT_PRESET, "flexi-area-51"));
+    const hud = new ControlHUD(new FakeNode("div"), st);
+
+    // Verify HUD Always Lit top button & checkbox exist and toggle state
+    assert.equal(hud.btnAlwaysLit.id, "btn-always-lit");
+    assert.equal(hud.alwaysLit.input.id, "chk-always-lit");
+    assert.equal(st.preset.visual.alwaysLit, true);
+    assert.equal(hud.alwaysLit.input.checked, true);
+
+    const loadedUrls = [];
+    const canvasA = { id: "zur-canvas-butterchurn", width: 1000, height: 1000, clientWidth: 1000, clientHeight: 1000, style: {} };
+    const canvasB = { id: "zur-canvas-custom", width: 1000, height: 1000, clientWidth: 1000, clientHeight: 1000, style: {} };
+    const mockBcStage = {
+      canvas: canvasA,
+      width: 1000,
+      height: 1000,
+      hasPreset: false,
+      loadingPreset: false,
+      activePresetId: "",
+      resize(w, h) { this.width = w; this.height = h; },
+      async loadPresetUrl(url, opts = {}) {
+        loadedUrls.push({ url, id: opts.id });
+        this.hasPreset = true;
+        this.activePresetId = opts.id || "";
+        return true;
+      },
+      render() { return { rendered: true, opacity: 1, isSilent: false }; },
+    };
+    const mockShaderHost = {
+      width: 1000,
+      height: 1000,
+      softwareRenderer: false,
+      scenePrograms: new Map([["waveform-ribbon-tunnel", {}]]),
+      audioPacker: { data: new Uint8Array(1024) },
+      frame: {},
+      palette: new Float32Array(15),
+      resize(w, h) { this.width = w; this.height = h; },
+      setFrame(f) { Object.assign(this.frame, f); },
+      setActiveSceneId() {},
+      updateAudioTexture() {},
+      render() {},
+    };
+
+    let host = null;
+    let applyingLook = false;
+    const director = new sdMod.ShowDirector({
+      mode: "club",
+      onApplyLook: (look) => {
+        applyingLook = true;
+        try {
+          const next = sdMod.applyLookToPreset(st.preset, look);
+          const r = st.replacePreset(next);
+          assert.equal(r.ok, true, `applyLookToPreset valid for ${look.id}`);
+          host?.syncWithPreset(st.preset);
+        } finally {
+          applyingLook = false;
+        }
+      },
+      onStatusChange: (status) => hud.setDirectorStatus(status),
+    });
+
+    host = new rhMod.RenderHost({
+      customCanvas: canvasB,
+      butterchurnCanvas: canvasA,
+      butterchurnStage: mockBcStage,
+      shaderHost: mockShaderHost,
+      extractor: new feMod.FeatureExtractor(),
+      getPreset: () => st.preset,
+      readAudio: () => null, // pure digital silence
+      onResolvedMilkdropPreset: (meta) => {
+        if (st.preset.deck?.milkdropPresetId !== meta.id) {
+          st.updatePreset((d) => { d.deck = { ...(d.deck || {}), milkdropPresetId: meta.id }; });
+          hud.sync();
+          director.syncFromPreset(st.preset);
+        }
+      },
+    });
+    st.subscribe((type) => {
+      if (type === "preset") {
+        host.syncWithPreset(st.preset);
+        if (!applyingLook) director.syncFromPreset(st.preset);
+      }
+    });
+
+    host.running = true;
+    host._loop(1000);
+    assert.equal(host.activeEngine, "butterchurn");
+    assert.equal(mockBcStage.activePresetId, "flexi-area-51");
+
+    // A. Switch ShowDirector to club-ribbon-crimsoneven if _engineOverride had been set to "butterchurn":
+    //    must set sceneId="waveform-ribbon-tunnel" and finish 1.5s fade to activeEngine="custom" in silence!
+    host.setActiveEngine("butterchurn");
+    const crimsonLook = sdMod.CURATED_LOOKS.find((l) => l.id === "club-ribbon-crimson");
+    assert.ok(crimsonLook);
+    director.selectLook("club-ribbon-crimson");
+    assert.equal(st.preset.sceneId, "waveform-ribbon-tunnel");
+    assert.equal(director.getStatus().activeLookId, "club-ribbon-crimson");
+    assert.equal(director.getStatus().activeMilkdropPresetId, "");
+    assert.equal(host.targetEngine, "custom", "targetEngine immediately switches to custom");
+
+    // Advance 1.6s of silent rAF ticks -> fade finishes in silence!
+    for (let k = 1; k <= 98; k += 1) host._loop(1000 + k * (1000 / 60));
+    assert.equal(host.isCrossfading, false, "1.5s fade finishes cleanly in total silence");
+    assert.equal(host.activeEngine, "custom", "club-ribbon-crimson activeEngine === 'custom'");
+    assert.equal(canvasB.style.opacity, "1");
+    assert.equal(canvasA.style.visibility, "hidden");
+
+    // B. Switch to butterchurn-milkdrop with empty ("") or invalid presetId -> auto-resolves & auto-loads once + syncs HUD
+    loadedUrls.length = 0;
+    st.preset.sceneId = "butterchurn-milkdrop";
+    st.preset.deck = { ...(st.preset.deck || {}), milkdropPresetId: "" };
+    // Even if passed unvalidated straight to syncButterchurnPreset, it resolves once (0 60Hz reload spam) and notifies HUD
+    host.syncButterchurnPreset(st.preset);
+    host.syncButterchurnPreset(st.preset);
+    assert.equal(loadedUrls.length, 1, "auto-loads default catalog preset once without reload loop");
+    assert.equal(loadedUrls[0].id, catMod.DEFAULT_MILKDROP_PRESET_ID);
+    assert.equal(st.preset.deck.milkdropPresetId, catMod.DEFAULT_MILKDROP_PRESET_ID);
+    assert.equal(hud.milkdropPreset.select.value, catMod.DEFAULT_MILKDROP_PRESET_ID, "#sel-milkdrop-preset synced");
+    assert.match(hud.milkdropAuthor.textContent, /Active MilkDrop Author:/, "author credit synced");
+    assert.equal(director.getStatus().activeMilkdropPresetId, catMod.DEFAULT_MILKDROP_PRESET_ID);
+  } finally {
+    globalThis.requestAnimationFrame = origRaf;
+    if (hadDoc) globalThis.document = prevDoc; else delete globalThis.document;
+  }
 });
 
 

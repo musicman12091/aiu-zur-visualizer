@@ -1,4 +1,13 @@
-import { clamp01, frameCleanGate } from "../audio/FeatureExtractor.js";
+import { clamp01, cleanGate, frameCleanGate } from "../audio/FeatureExtractor.js";
+import {
+  PERCEPTUAL_TEX_HEIGHT,
+  PERCEPTUAL_TEX_WIDTH,
+  alwaysLitIdleWeight,
+  blendAlwaysLitBand,
+  computeIdleBreath,
+  computeVisualSilenceGain,
+  packAlwaysLitAudioTexture,
+} from "../audio/PerceptualAudioChoreographer.js";
 import { universalPalette } from "../controls/palettes.js";
 import {
   BUTTERCHURN_SCENE_ID,
@@ -7,6 +16,7 @@ import {
 } from "./particleMath.js";
 import {
   DEFAULT_MILKDROP_PRESET_ID,
+  MILKDROP_PRESET_IDS,
   formatMilkdropAuthorCredit,
   getMilkdropPresetMeta,
 } from "./milkdropCatalog.js";
@@ -325,6 +335,7 @@ export class RenderHost {
     isHudOpen,
     getRuntimeProfile,
     onGovernorStepDown,
+    onResolvedMilkdropPreset = null,
     fadeDurationSeconds = CROSS_ENGINE_FADE_SECONDS,
   }) {
     this.customCanvas = customCanvas || canvas || null;
@@ -369,9 +380,41 @@ export class RenderHost {
     this.fadeDurationSeconds = Number.isFinite(fadeDurationSeconds) && fadeDurationSeconds > 0
       ? fadeDurationSeconds
       : CROSS_ENGINE_FADE_SECONDS;
+    this.onResolvedMilkdropPreset = onResolvedMilkdropPreset;
     this._engineOverride = null;
     this._requestedMilkdropId = "";
+    this._idlePhase = 0;
+    this._idleBreath = computeIdleBreath(0);
+    this._visualBands = [0, 0, 0, 0, 0];
+    this._visualAudioTexScratch = new Uint8Array(PERCEPTUAL_TEX_WIDTH * PERCEPTUAL_TEX_HEIGHT);
+    this._visualPerceptualCarrier = {
+      isSilent: false,
+      rawIsSilent: true,
+      silenceGain: 1,
+      rawSilenceGain: 0,
+      rms: 0,
+      rmsL: 0,
+      rmsR: 0,
+      bass: 0,
+      mid: 0,
+      treb: 0,
+      bassAtt: 0,
+      midAtt: 0,
+      trebAtt: 0,
+      fluxLow: 0,
+      fluxMid: 0,
+      fluxHigh: 0,
+      fluxTotal: 0,
+      phraseNovelty: 0,
+      phases: { tunnel: 0, curl: 0, palette: 0 },
+      camRoll: 0,
+      fovPunch: 0,
+      kifsAngle: 0,
+      audioLevels: null,
+      audioTextureData: this._visualAudioTexScratch,
+    };
     const initialPreset = typeof this.getPreset === "function" ? this.getPreset() : null;
+    this._lastPresetSceneId = initialPreset?.sceneId || "";
     const bootEngine = isButterchurnPreset(initialPreset) ? ENGINE_BUTTERCHURN : ENGINE_CUSTOM;
     this.targetEngine = bootEngine;
     this.activeEngine = bootEngine;
@@ -446,20 +489,23 @@ export class RenderHost {
   }
 
   syncButterchurnPreset(preset = this.getPreset?.(), { blendTime = null } = {}) {
-    if (!this.butterchurnStage || !isButterchurnPreset(preset)) return;
-    const desiredId = preset?.deck?.milkdropPresetId || DEFAULT_MILKDROP_PRESET_ID;
-    if (!desiredId) return;
-    if (this._requestedMilkdropId === desiredId && (this.butterchurnStage.hasPreset || this.butterchurnStage.loadingPreset)) {
-      return;
+    if (!this.butterchurnStage || !isButterchurnPreset(preset)) return null;
+    const rawId = preset?.deck?.milkdropPresetId;
+    const hasValidId = typeof rawId === "string" && MILKDROP_PRESET_IDS.includes(rawId);
+    const meta = getMilkdropPresetMeta(hasValidId ? rawId : DEFAULT_MILKDROP_PRESET_ID);
+    if (!hasValidId) {
+      this.onResolvedMilkdropPreset?.(meta);
+    }
+    if (this._requestedMilkdropId === meta.id && (this.butterchurnStage.hasPreset || this.butterchurnStage.loadingPreset)) {
+      return meta;
     }
     if (typeof this.butterchurnStage.loadPresetUrl !== "function") {
       if (!this.butterchurnStage.hasPreset && !this.butterchurnStage.loadingPreset) {
         void this.butterchurnStage.ensureDefaultPreset?.().catch(() => {});
       }
-      return;
+      return meta;
     }
-    const meta = getMilkdropPresetMeta(desiredId);
-    if (!meta?.file) return;
+    if (!meta?.file) return null;
     this._requestedMilkdropId = meta.id;
     const autoBlend = (this.activeEngine === ENGINE_BUTTERCHURN && this.butterchurnStage.hasPreset && !this.isCrossfading)
       ? 2.7
@@ -474,6 +520,27 @@ export class RenderHost {
     }).catch(() => {
       if (this._requestedMilkdropId === meta.id) this._requestedMilkdropId = "";
     });
+    return meta;
+  }
+
+  /**
+   * Synchronizes dual-canvas target/active engine and MilkDrop preset immediately when `preset` changes
+   * (clearing any stale `_engineOverride` when `preset.sceneId` moves between Butterchurn and Canvas B).
+   */
+  syncWithPreset(preset = this.getPreset?.(), { immediate = false } = {}) {
+    if (!preset || typeof preset !== "object") return this.getDualCanvasState();
+    if (preset.sceneId && preset.sceneId !== this._lastPresetSceneId) {
+      this._lastPresetSceneId = preset.sceneId;
+      this._engineOverride = null;
+    }
+    if (isButterchurnPreset(preset)) {
+      this.syncButterchurnPreset(preset, { blendTime: immediate ? 0 : null });
+    }
+    const desired = this.resolveTargetEngine(preset);
+    if (desired !== this.targetEngine || immediate) {
+      return this._beginEngineTransition(desired, { immediate });
+    }
+    return this.getDualCanvasState();
   }
 
   _beginEngineTransition(nextEngine, { immediate = false } = {}) {
@@ -777,24 +844,100 @@ export class RenderHost {
     frame.frequencyDb = snapshot?.frequencyDb || null;
     const transition = this.transition?.update(deltaSeconds, frame.onset) ?? null;
     const visual = preset.visual;
-    const mid = clamp01((frame.lowMid + frame.highMid) * 0.5);
+    const alwaysLit = visual?.alwaysLit !== false;
+    this._idlePhase += deltaSeconds;
     // ZUR-GH-014 universal palette: particles.colorPalette + visual.hueShift drive aurora, canyon, megastructure, pulse
     // field and the particle engine (live hueCycleSpeed is evaluated inline inside each fragment shader).
     const palette = universalPalette(preset.particles?.colorPalette || "true-neon", visual.hueShift || 0);
-    // ZUR-GH-013 true silence-to-peak gate shared by every engine (aurora / canyon / megastructure / particles).
+    // Keep raw audio frame & raw PerceptualAudioChoreographer truthful for diagnostics, meters, and ShowDirector timers.
     const reactivityMode = preset.particles?.reactivityMode || "true-gate";
-    const gate = frameCleanGate(frame, preset.particles?.reactivityGain ?? 1);
-    const emission = reactivityEmission(reactivityMode, gate);
-    // Only the extractor's held/digital silence forces the choreographer shut. The per-frame clean gate must not:
-    // it drops to 0 on quiet-but-present frames and would wipe the MilkDrop avg/longAvg/flux state every time.
+    const rawSilent = Boolean(frame.isSilent);
+    const rawGate = frameCleanGate(frame, preset.particles?.reactivityGain ?? 1);
     const perceptual = this.stepPerceptual?.(deltaSeconds, {
       noiseGateThreshold: preset.audio?.noiseGateThreshold ?? 0.015,
-      forceSilent: Boolean(frame.isSilent),
+      forceSilent: rawSilent,
     }) ?? null;
     this.perceptual = perceptual;
     frame.perceptual = perceptual;
+
+    // ZUR v9.0.1 Always Lit monotonic floor: visualSilenceGain = alwaysLit ? 1 : rawSilenceGain,
+    // blendAlwaysLitBand = Math.max(liveBand, idleBand * (1 - smoothstep(0.02, 0.22, liveRms))), onset = 0 on idle, 512x2 R8 floor.
+    const liveRms = Number.isFinite(frame.rms) ? Math.max(0, frame.rms) : 0;
+    const rawSilenceGain = rawSilent ? 0 : (perceptual ? perceptual.silenceGain : rawGate);
+    const visualSilenceGain = computeVisualSilenceGain(rawSilenceGain, alwaysLit);
+    const idle = computeIdleBreath(this._idlePhase, this._idleBreath);
+    const idleWeight = alwaysLitIdleWeight(liveRms, alwaysLit);
+    const rawBands = [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble];
+    const vSub = blendAlwaysLitBand(rawBands[0], idle.sub, liveRms, alwaysLit);
+    const vBass = blendAlwaysLitBand(rawBands[1], idle.bass, liveRms, alwaysLit);
+    const vLowMid = blendAlwaysLitBand(rawBands[2], idle.lowMid, liveRms, alwaysLit);
+    const vHighMid = blendAlwaysLitBand(rawBands[3], idle.highMid, liveRms, alwaysLit);
+    const vTreble = blendAlwaysLitBand(rawBands[4], idle.treble, liveRms, alwaysLit);
+    const vRms = blendAlwaysLitBand(liveRms, idle.rms, liveRms, alwaysLit);
+    const vMid = clamp01((vLowMid + vHighMid) * 0.5);
+    const vOnset = rawSilent ? 0 : frame.onset;
+    const vBands = this._visualBands;
+    vBands[0] = vSub;
+    vBands[1] = vBass;
+    vBands[2] = vLowMid;
+    vBands[3] = vHighMid;
+    vBands[4] = vTreble;
+
+    const visualIsSilent = alwaysLit ? false : rawSilent;
+    const maxVisualBand = Math.max(vSub, vBass, vLowMid, vHighMid, vTreble);
+    const gate = visualIsSilent ? 0 : cleanGate(maxVisualBand, preset.particles?.reactivityGain ?? 1);
+    const emission = reactivityEmission(reactivityMode, gate);
     this.cleanGate = gate;
     this.emission = emission;
+    this.visualSilenceGain = visualSilenceGain;
+
+    packAlwaysLitAudioTexture(perceptual?.audioTextureData || null, this._visualAudioTexScratch, {
+      liveRms,
+      phaseSeconds: this._idlePhase,
+      alwaysLit,
+    });
+    let visualPerceptual = perceptual;
+    if (perceptual || alwaysLit) {
+      const vp = this._visualPerceptualCarrier;
+      if (perceptual?.phases) {
+        vp.phases = perceptual.phases;
+      } else {
+        vp.phases.tunnel += deltaSeconds * 0.65;
+        vp.phases.curl += deltaSeconds * 0.30;
+        vp.phases.palette += deltaSeconds * 0.08;
+      }
+      vp.rawIsSilent = rawSilent || Boolean(perceptual?.isSilent);
+      vp.rawSilenceGain = rawSilenceGain;
+      vp.isSilent = visualIsSilent;
+      vp.silenceGain = visualSilenceGain;
+      vp.rms = vRms;
+      vp.rmsL = perceptual?.rmsL ?? 0;
+      vp.rmsR = perceptual?.rmsR ?? 0;
+      vp.bass = blendAlwaysLitBand(perceptual?.bass ?? 0, idle.bassAtt, liveRms, alwaysLit);
+      vp.mid = blendAlwaysLitBand(perceptual?.mid ?? 0, idle.midAtt, liveRms, alwaysLit);
+      vp.treb = blendAlwaysLitBand(perceptual?.treb ?? 0, idle.trebAtt, liveRms, alwaysLit);
+      vp.bassAtt = blendAlwaysLitBand(perceptual?.bassAtt ?? 0, idle.bassAtt, liveRms, alwaysLit);
+      vp.midAtt = blendAlwaysLitBand(perceptual?.midAtt ?? 0, idle.midAtt, liveRms, alwaysLit);
+      vp.trebAtt = blendAlwaysLitBand(perceptual?.trebAtt ?? 0, idle.trebAtt, liveRms, alwaysLit);
+      vp.fluxLow = blendAlwaysLitBand(perceptual?.fluxLow ?? 0, idle.fluxLow, liveRms, alwaysLit);
+      vp.fluxMid = blendAlwaysLitBand(perceptual?.fluxMid ?? 0, idle.fluxMid, liveRms, alwaysLit);
+      vp.fluxHigh = blendAlwaysLitBand(perceptual?.fluxHigh ?? 0, idle.fluxHigh, liveRms, alwaysLit);
+      vp.fluxTotal = 0.50 * vp.fluxLow + 0.30 * vp.fluxMid + 0.20 * vp.fluxHigh;
+      vp.phraseNovelty = rawSilent ? 0 : (perceptual?.phraseNovelty || 0);
+      const liveRoll = perceptual?.camRoll ?? 0;
+      const idleRoll = alwaysLit ? idleWeight * 0.045 * Math.sin(this._idlePhase * 0.38) : 0;
+      vp.camRoll = Math.abs(liveRoll) >= Math.abs(idleRoll) ? liveRoll : idleRoll;
+      vp.fovPunch = rawSilent ? 0 : (perceptual?.fovPunch ?? 0);
+      vp.kifsAngle = Math.max(perceptual?.kifsAngle ?? 0, alwaysLit ? idleWeight * (0.14 + 0.05 * Math.sin(this._idlePhase * 0.31)) : 0);
+      vp.audioLevels = perceptual?.audioLevels || null;
+      vp.audioTextureData = this._visualAudioTexScratch;
+      visualPerceptual = vp;
+    }
+
+    if (preset?.sceneId && preset.sceneId !== this._lastPresetSceneId) {
+      this._lastPresetSceneId = preset.sceneId;
+      this._engineOverride = null;
+    }
     const desiredEngine = this.resolveTargetEngine(preset);
     if (desiredEngine !== this.targetEngine) {
       this._beginEngineTransition(desiredEngine, { immediate: false });
@@ -806,41 +949,45 @@ export class RenderHost {
 
     if (renderButterchurn && this.butterchurnStage) {
       this.syncButterchurnPreset(preset);
-      const bcSilenceGain = perceptual ? perceptual.silenceGain : gate;
+      const bcRawSilent = rawSilent || Boolean(perceptual?.isSilent);
       this.butterchurnStage.render({
         audioLevels: perceptual?.audioLevels || null,
-        silenceGain: bcSilenceGain,
+        silenceGain: visualSilenceGain,
+        alwaysLit,
+        rawSilent: bcRawSilent,
+        liveRms,
         deltaSeconds,
-        phraseNovelty: perceptual?.phraseNovelty || 0,
+        phraseNovelty: bcRawSilent ? 0 : (perceptual?.phraseNovelty || 0),
       });
     }
 
     if (renderCustom && this.shaderHost) {
-      const customSilenceGain = (Boolean(frame.isSilent) || emission <= 0.001)
+      const customSilenceGain = (visualIsSilent || emission <= 0.001)
         ? 0
-        : (perceptual ? perceptual.silenceGain : emission);
+        : visualSilenceGain;
       const curFrameIndex = this.frameIndex;
       this.frameIndex = (this.frameIndex + 1) & 0x3fffffff;
       this.shaderHost.setFrame({
         time: Math.max(0, (now - this.sceneStartedAt) / 1000),
         delta: deltaSeconds,
-        rms: frame.rms,
-        sub: frame.sub,
-        bass: frame.bass,
-        mid,
-        high: frame.treble,
-        onset: frame.onset,
-        beat: frame.beat,
+        rms: vRms,
+        sub: vSub,
+        bass: vBass,
+        mid: vMid,
+        high: vTreble,
+        onset: vOnset,
+        beat: rawSilent ? 0 : frame.beat,
         gain: visual.gain ?? 1,
         complexity: size.complexity,
         trailHalfLifeMs: visual.trailHalfLifeMs,
         cameraShake: visual.cameraShake,
         bloom: visual.bloom,
         palette,
-        isSilent: Boolean(frame.isSilent),
+        isSilent: visualIsSilent,
+        alwaysLit,
         cleanGate: gate,
         silenceGain: customSilenceGain,
-        perceptual,
+        perceptual: visualPerceptual,
         emission,
         kaleidoSegments: preset.particles?.kaleidoSegments ?? 0,
       });
@@ -865,13 +1012,13 @@ export class RenderHost {
         || (scene === "waveform-ribbon-tunnel" ? this.waveformTunnel : null);
       if (activePlugin || this.shaderHost?.scenePrograms?.has(scene)) {
         this.shaderHost.setActiveSceneId(scene);
-        const analyser = this.getAnalyser?.() ?? null;
+        const analyser = (!alwaysLit || !rawSilent) ? (this.getAnalyser?.() ?? null) : null;
         this.shaderHost.updateAudioTexture({
           analyser,
           frequencyDb: snapshot?.frequencyDb || null,
           waveform: snapshot?.waveform || null,
-          perceptualBytes: perceptual?.audioTextureData || null,
-          isSilent: Boolean(frame.isSilent) || gate <= 0.001,
+          perceptualBytes: alwaysLit ? this._visualAudioTexScratch : (perceptual?.audioTextureData || null),
+          isSilent: visualIsSilent || gate <= 0.001,
         });
       }
       if (activePlugin) {
@@ -881,9 +1028,9 @@ export class RenderHost {
           noiseTexture: this.shaderHost.noiseTexture,
           brandSdfTexture: this.shaderHost.brandSdfTexture,
           frame: this.shaderHost.frame,
-          perceptual,
+          perceptual: visualPerceptual,
           frameIndex: curFrameIndex,
-          bands: [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble],
+          bands: vBands,
           width: this.canvas.width,
           height: this.canvas.height,
           viewportXOffset: this.viewportXOffset,
@@ -910,14 +1057,15 @@ export class RenderHost {
           {
             pulse: scene === PULSE_SCENE_ID,
             megastructure: scene === "megastructure-3d",
-            bands: [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble],
+            bands: vBands,
             viewportXOffset: this.viewportXOffset,
             viewportYOffset: this.viewportYOffset,
-            spectralCentroid: spectralCentroidFromBands(frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble),
+            spectralCentroid: spectralCentroidFromBands(vSub, vBass, vLowMid, vHighMid, vTreble),
             trailKeepCap: this.trailTransition.keepCap(now),
             brandSdfTexture: this.shaderHost.brandSdfTexture,
-            perceptual,
+            perceptual: visualPerceptual,
             silenceGain: customSilenceGain,
+            alwaysLit,
             frameIndex: curFrameIndex,
           },
         );

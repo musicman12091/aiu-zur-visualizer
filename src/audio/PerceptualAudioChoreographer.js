@@ -46,10 +46,125 @@ export const SILENCE_RMS_HI = 0.004;
 export const SILENCE_ATTACK_TAU_SEC = 0.032; // ramps 0 -> ~0.92 over ~80 ms
 export const SILENCE_RELEASE_TAU_SEC = 0.055;
 
+export const ALWAYS_LIT_RMS_LO = 0.02;
+export const ALWAYS_LIT_RMS_HI = 0.22;
+
 function smoothstep(lo, hi, x) {
   if (!(hi > lo)) return x >= hi ? 1 : 0;
   const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
   return t * t * (3 - 2 * t);
+}
+
+/** ZUR v9.0.1: Visual silence gain floor (`alwaysLit ? 1 : rawSilenceGain`) keeping raw DSP silence truthful. */
+export function computeVisualSilenceGain(rawSilenceGain, alwaysLit = true) {
+  const raw = Number.isFinite(rawSilenceGain) ? Math.min(1, Math.max(0, rawSilenceGain)) : 0;
+  return alwaysLit ? 1 : raw;
+}
+
+/** ZUR v9.0.1: Smooth idle breath weight `1 - smoothstep(0.02, 0.22, liveRms)` (`0` when `alwaysLit === false`). */
+export function alwaysLitIdleWeight(liveRms, alwaysLit = true) {
+  if (!alwaysLit) return 0;
+  const r = Number.isFinite(liveRms) ? Math.max(0, liveRms) : 0;
+  return 1 - smoothstep(ALWAYS_LIT_RMS_LO, ALWAYS_LIT_RMS_HI, r);
+}
+
+/** ZUR v9.0.1: Monotonic idle breath band floor `Math.max(liveBand, idleBand * (1 - smoothstep(0.02, 0.22, liveRms)))`. */
+export function blendAlwaysLitBand(liveBand, idleBand, liveRms, alwaysLit = true) {
+  const live = Number.isFinite(liveBand) ? Math.max(0, liveBand) : 0;
+  if (!alwaysLit) return live;
+  const idle = Number.isFinite(idleBand) ? Math.max(0, idleBand) : 0;
+  return Math.max(live, idle * alwaysLitIdleWeight(liveRms, true));
+}
+
+/**
+ * ZUR v9.0.1: Smooth multi-sine idle breath profile (`onset === 0` and `phraseNovelty === 0` strictly on idle).
+ * Writes in-place into `out` when provided so per-frame rAF evaluation allocates zero objects.
+ */
+export function computeIdleBreath(phaseSeconds = 0, out = null) {
+  const t = Number.isFinite(phaseSeconds) ? phaseSeconds : 0;
+  const target = out || {
+    rms: 0,
+    sub: 0,
+    bass: 0,
+    lowMid: 0,
+    highMid: 0,
+    treble: 0,
+    onset: 0,
+    bassAtt: 0,
+    midAtt: 0,
+    trebAtt: 0,
+    fluxLow: 0,
+    fluxMid: 0,
+    fluxHigh: 0,
+    phraseNovelty: 0,
+  };
+  target.rms = 0.18 + 0.04 * Math.sin(t * 0.70 + 0.3);
+  target.sub = 0.26 + 0.06 * Math.sin(t * 0.62);
+  target.bass = 0.34 + 0.07 * Math.sin(t * 0.78 + 0.6);
+  target.lowMid = 0.24 + 0.06 * Math.sin(t * 0.94 + 1.5);
+  target.highMid = 0.20 + 0.05 * Math.sin(t * 1.13 + 2.4);
+  target.treble = 0.17 + 0.05 * Math.sin(t * 1.31 + 3.3);
+  target.onset = 0;
+  target.bassAtt = 0.94 + 0.14 * Math.sin(t * 0.74);
+  target.midAtt = 0.88 + 0.12 * Math.sin(t * 0.91 + 1.3);
+  target.trebAtt = 0.84 + 0.12 * Math.sin(t * 1.12 + 2.5);
+  target.fluxLow = 0.03 + 0.018 * Math.sin(t * 0.85 + 0.4);
+  target.fluxMid = 0.03 + 0.018 * Math.sin(t * 1.07 + 1.7);
+  target.fluxHigh = 0.04 + 0.022 * Math.sin(t * 1.29 + 2.8);
+  target.phraseNovelty = 0;
+  return target;
+}
+
+/**
+ * ZUR v9.0.1: Monotonic `512x2 R8` GPU audio texture floor (`Row 0` FFT + `Row 1` centered waveform).
+ * Strictly preserves `Row 0 === 0` and `Row 1 === 128` when `alwaysLit === false` in silence.
+ */
+export function packAlwaysLitAudioTexture(
+  rawTextureData,
+  outTextureData = new Uint8Array(PERCEPTUAL_TEX_WIDTH * PERCEPTUAL_TEX_HEIGHT),
+  { liveRms = 0, phaseSeconds = 0, alwaysLit = true } = {},
+) {
+  const hasRaw = rawTextureData && rawTextureData.length >= PERCEPTUAL_TEX_WIDTH * PERCEPTUAL_TEX_HEIGHT;
+  if (!alwaysLit) {
+    if (hasRaw) {
+      outTextureData.set(rawTextureData.subarray(0, PERCEPTUAL_TEX_WIDTH * PERCEPTUAL_TEX_HEIGHT));
+    } else {
+      outTextureData.fill(0, 0, PERCEPTUAL_TEX_WIDTH);
+      outTextureData.fill(128, PERCEPTUAL_TEX_WIDTH, PERCEPTUAL_TEX_WIDTH * 2);
+    }
+    return outTextureData;
+  }
+  const weight = alwaysLitIdleWeight(liveRms, true);
+  if (weight <= 1e-4 && hasRaw) {
+    outTextureData.set(rawTextureData.subarray(0, PERCEPTUAL_TEX_WIDTH * PERCEPTUAL_TEX_HEIGHT));
+    return outTextureData;
+  }
+  const t = Number.isFinite(phaseSeconds) ? phaseSeconds : 0;
+  const invLast = 1 / (PERCEPTUAL_TEX_WIDTH - 1);
+  const tau = Math.PI * 2;
+  const lowPulse = 0.86 + 0.14 * Math.sin(t * 0.78 + 0.6);
+  const midPulse = 0.86 + 0.14 * Math.sin(t * 0.94 + 1.5);
+  const highPulse = 0.86 + 0.14 * Math.sin(t * 1.29 + 2.6);
+  for (let i = 0; i < PERCEPTUAL_TEX_WIDTH; i += 1) {
+    const u = i * invLast;
+    const lowEnv = Math.exp(-u * 9.5) * lowPulse;
+    const midEnv = Math.exp(-((u - 0.30) * (u - 0.30)) * 30.0) * midPulse;
+    const highEnv = Math.exp(-((u - 0.64) * (u - 0.64)) * 26.0) * highPulse;
+    const idleFft = i === 0 ? 0 : Math.min(255, Math.round((lowEnv * 82 + midEnv * 60 + highEnv * 44) * weight));
+    const liveFft = hasRaw ? rawTextureData[i] : 0;
+    outTextureData[i] = Math.max(liveFft, idleFft);
+
+    const idleWave = (
+      0.52 * Math.sin(u * tau * 2.0 + t * 1.9)
+      + 0.32 * Math.sin(u * tau * 5.0 - t * 2.8)
+      + 0.16 * Math.sin(u * tau * 11.0 + t * 4.1)
+    ) * 22 * weight;
+    const liveWaveByte = hasRaw ? rawTextureData[PERCEPTUAL_TEX_WIDTH + i] : 128;
+    const liveDev = liveWaveByte - 128;
+    const chosenDev = Math.abs(liveDev) >= Math.abs(idleWave) ? liveDev : idleWave;
+    outTextureData[PERCEPTUAL_TEX_WIDTH + i] = Math.max(1, Math.min(254, Math.round(128 + chosenDev)));
+  }
+  return outTextureData;
 }
 
 /**
@@ -204,6 +319,11 @@ export class PerceptualAudioChoreographer {
     this.audioTextureData.fill(0, 0, PERCEPTUAL_TEX_WIDTH);
     this.audioTextureData.fill(128, PERCEPTUAL_TEX_WIDTH, PERCEPTUAL_TEX_WIDTH * 2);
 
+    this.visualAudioTextureData = new Uint8Array(PERCEPTUAL_TEX_WIDTH * PERCEPTUAL_TEX_HEIGHT);
+    this.visualAudioTextureData.fill(0, 0, PERCEPTUAL_TEX_WIDTH);
+    this.visualAudioTextureData.fill(128, PERCEPTUAL_TEX_WIDTH, PERCEPTUAL_TEX_WIDTH * 2);
+    this._idleBreath = computeIdleBreath(0);
+
     this.prevLogMag = new Float32Array(PERCEPTUAL_BIN_COUNT);
     this.imm = new Float32Array(3);
     this.avg = new Float32Array(3);
@@ -290,6 +410,16 @@ export class PerceptualAudioChoreographer {
       audioLevels: this.audioLevels,
       audioTextureData: this.audioTextureData,
       zeroCrossingOffset: 0,
+    };
+
+    this.visualState = {
+      ...this.state,
+      rawIsSilent: true,
+      rawSilenceGain: 0,
+      alwaysLit: true,
+      phases: this.phases,
+      audioLevels: this.audioLevels,
+      audioTextureData: this.visualAudioTextureData,
     };
 
     this.configure({ sampleRate });
@@ -678,5 +808,53 @@ export class PerceptualAudioChoreographer {
     s.kifsAngle = this.kifsAngle;
     s.zeroCrossingOffset = zcOffset;
     return s;
+  }
+
+  /**
+   * ZUR v9.0.1: Builds the zero-GC visual perceptual carrier applying `visualSilenceGain = alwaysLit ? 1 : rawSilenceGain`,
+   * monotonic idle breath band blending (`1 - smoothstep(0.02, 0.22, liveRms)`), `phraseNovelty = 0` on raw silence,
+   * and the `512x2 R8` GPU audio texture floor while keeping `this.state` 100% raw & truthful.
+   */
+  getVisualState({ alwaysLit = true, liveRms = this.rms, phaseSeconds = this._elapsed } = {}) {
+    const lit = Boolean(alwaysLit);
+    const rmsVal = Number.isFinite(liveRms) ? Math.max(0, liveRms) : this.rms;
+    const idle = computeIdleBreath(phaseSeconds, this._idleBreath);
+    const weight = alwaysLitIdleWeight(rmsVal, lit);
+    const visualSg = computeVisualSilenceGain(this.silenceGain, lit);
+    packAlwaysLitAudioTexture(this.audioTextureData, this.visualAudioTextureData, {
+      liveRms: rmsVal,
+      phaseSeconds,
+      alwaysLit: lit,
+    });
+
+    const vs = this.visualState;
+    vs.fftSize = this.fftSize;
+    vs.sampleRate = this.sampleRate;
+    vs.alwaysLit = lit;
+    vs.rawIsSilent = this.isSilent;
+    vs.rawSilenceGain = this.silenceGain;
+    vs.isSilent = lit ? false : this.isSilent;
+    vs.silenceGain = visualSg;
+    vs.rms = blendAlwaysLitBand(rmsVal, idle.rms, rmsVal, lit);
+    vs.rmsL = this.rmsL;
+    vs.rmsR = this.rmsR;
+    vs.bass = blendAlwaysLitBand(this.bass, idle.bassAtt, rmsVal, lit);
+    vs.mid = blendAlwaysLitBand(this.mid, idle.midAtt, rmsVal, lit);
+    vs.treb = blendAlwaysLitBand(this.treb, idle.trebAtt, rmsVal, lit);
+    vs.bassAtt = blendAlwaysLitBand(this.bassAtt, idle.bassAtt, rmsVal, lit);
+    vs.midAtt = blendAlwaysLitBand(this.midAtt, idle.midAtt, rmsVal, lit);
+    vs.trebAtt = blendAlwaysLitBand(this.trebAtt, idle.trebAtt, rmsVal, lit);
+    vs.fluxLow = blendAlwaysLitBand(this.fluxLow, idle.fluxLow, rmsVal, lit);
+    vs.fluxMid = blendAlwaysLitBand(this.fluxMid, idle.fluxMid, rmsVal, lit);
+    vs.fluxHigh = blendAlwaysLitBand(this.fluxHigh, idle.fluxHigh, rmsVal, lit);
+    vs.fluxTotal = 0.50 * vs.fluxLow + 0.30 * vs.fluxMid + 0.20 * vs.fluxHigh;
+    vs.phraseNovelty = this.isSilent ? 0 : this.phraseNovelty;
+    const idleCamRoll = lit ? weight * 0.045 * Math.sin(phaseSeconds * 0.38) : 0;
+    const idleKifsAngle = lit ? weight * (0.14 + 0.05 * Math.sin(phaseSeconds * 0.31)) : 0;
+    vs.camRoll = Math.abs(this.camRoll) >= Math.abs(idleCamRoll) ? this.camRoll : idleCamRoll;
+    vs.fovPunch = this.fovPunch;
+    vs.kifsAngle = Math.max(this.kifsAngle, idleKifsAngle);
+    vs.zeroCrossingOffset = this.state.zeroCrossingOffset;
+    return vs;
   }
 }
