@@ -45,6 +45,9 @@ uniform float u_activeCount;    // live agent count
 uniform int u_kineticMode;      // 0 off, 1 synapse-cascade, 2 accretion-warp, 3 ribbon-curtain, 4 shock-shatter
 uniform int u_reactivityMode;   // ZUR-GH-013: 0 true-gate (silence = black), 1 ember-floor (0.06), 2 ambient-vj
 uniform float u_neuralPhase;    // ZUR v7.2: audio-accelerated monotonic action-potential clock
+uniform float u_silenceGain;    // ZUR v9.0-C: smooth perceptual silence gate [0..1] (0 in digital silence)
+uniform float u_fluxMid;        // ZUR v9.0-C: log half-wave mid-band spectral flux
+uniform float u_fluxHigh;       // ZUR v9.0-C: log half-wave high-band spectral flux
 
 out vec2 v_local;               // style quad coords (px along / across the screen direction)
 out vec2 v_uv;                  // normalized capsule trail UV (v_uv.y = 0 at head, 1 at tail tip)
@@ -62,6 +65,7 @@ flat out float v_region;        // 3D Brain region: 0 cerebrum, 1 cerebellum, 2 
 flat out float v_spark;         // synapse-node: 1 = axon tracer spark (15%), 0 = soma
 flat out vec4 v_style;          // style extents: x head radius px, y tail px, z stretch, w quad half width px
 flat out float v_band;          // pulse-field band 0..4 (-1 = swarm)
+flat out float v_gyriShell;     // ZUR v9.0-C: 1 = translucent 3D folded cortical gyri shell, 0 = soma/axon
 
 const float LOGO_MIN_RADIUS_PX = 2.6;
 const float SPHERE_DOT_RADIANCE_BOOST = 1.6;
@@ -244,12 +248,13 @@ void main() {
   v_region = 0.0;
   v_spark = 0.0;
   v_band = -1.0;
+  v_gyriShell = 0.0;
   v_bh = vec3(0.0);
   v_style = vec4(1.0, 0.0, 1.0, 1.0);
 
   float cleanGate = cleanGateFromBands();
   float emission = emissionFor(cleanGate);
-  if (emission <= 0.0 || (u_visibleThreshold != 0xffffffffu && hash32(iid) >= u_visibleThreshold)) {
+  if (emission <= 0.0 || (~u_visibleThreshold != 0u && hash32(iid) >= u_visibleThreshold)) {
     offscreen();
     return;
   }
@@ -288,16 +293,18 @@ void main() {
   float wave = sin(length(center) * 14.0 - u_time * 9.0 - u_onset * 5.0);
   v_neuralPulse = smoothstep(0.72, 0.98, wave) * audioDrive;
   if (u_formationType == 6) {
-    // ZUR v7.2 O(1) 64-Soma / 256-Bezier-Axon Neural Network:
-    // ~18% soma hub clusters + ~82% curved Bezier axon filaments (s in [0.0, 1.0]).
-    // Action-potential packets exp(-pow((s - pulsePos) * 14.0, 2.0)) originate at source neuron A (s = 0),
-    // race visibly along the dim-cyan axon filament, and ignite destination neuron B (s = 1) on arrival.
-    bool isBrainSoma = (iid % 100u) < 18u;
-    v_axon = isBrainSoma ? 0.0 : 1.0;
+    // ZUR v9.0-C Translucent 3D Folded Cortical Gyri Shell + Subcortical Bezier Axons + Asynchronous Random Firing:
+    // ~18% soma hubs (< 18u) + ~26% curved Bezier white-matter axons (18u..43u) + ~56% translucent 3D folded gyri shell (>= 44u).
+    uint bucket = iid % 100u;
+    bool isBrainSoma = bucket < 18u;
+    bool isBrainAxon = !isBrainSoma && bucket < 44u;
+    bool isGyriShell = bucket >= 44u;
+    v_axon = isBrainAxon ? 1.0 : 0.0;
+    v_gyriShell = isGyriShell ? 1.0 : 0.0;
     float region = hashf(iid ^ 0x68e31da4u);
     v_region = region < BRAIN_CEREBRUM_FRAC ? 0.0 : (region < BRAIN_CEREBRUM_FRAC + BRAIN_CEREBELLUM_FRAC ? 1.0 : 2.0);
     if (isBrainSoma) {
-      uint somaRank = (iid / 100u) * 18u + (iid % 18u);
+      uint somaRank = (iid / 100u) * 18u + bucket;
       int hubId = int(somaRank & 63u);
       int hemi = hubId / 32;
       int local = hubId - hemi * 32;
@@ -311,17 +318,37 @@ void main() {
       float arr2 = exp(-pow((1.0 - axonPulsePosition(inSrc2, 2)) * 10.5, 2.0));
       float arr3 = exp(-pow((1.0 - axonPulsePosition(inSrc3, 3)) * 10.5, 2.0));
       actionPacket = max(out0 * 0.85, max(max(arr0, arr1), max(arr2, arr3))) * cleanGate;
-    } else {
-      uint axonRank = (iid / 100u) * 82u + ((iid % 100u) - 18u);
+    } else if (isBrainAxon) {
+      uint axonRank = (iid / 100u) * 26u + (bucket - 18u);
       int axonId = int(axonRank & 255u);
       int srcHub = axonId / 4;
       int slot = axonId - srcHub * 4;
       uint slotOnAxon = axonRank >> 8u;
-      float perAxon = max(u_activeCount * 0.82 / 256.0, 1.0);
+      float perAxon = max(u_activeCount * 0.26 / 256.0, 1.0);
       float s = clamp((float(slotOnAxon) + 0.5 + (seed - 0.5) * 0.35) / perAxon, 0.0, 1.0);
       float pulsePos = axonPulsePosition(srcHub, slot);
       actionPacket = exp(-pow((s - pulsePos) * 14.0, 2.0)) * cleanGate;
     }
+
+    // Asynchronous randomized cortical gyri & pathway firing pulses triggered by fluxMid/fluxHigh/onset * u_silenceGain
+    float sg = u_reactivityMode == 2 ? 1.0 : clamp(u_silenceGain, 0.0, 1.0);
+    vec3 normBrain = clamp(center / max(BRAIN_SCALE, 1.0) * 0.5 + 0.5, vec3(0.0), vec3(0.999));
+    uint gx = uint(floor(normBrain.x * 4.0));
+    uint gy = uint(floor(normBrain.y * 3.0));
+    uint gz = uint(floor(normBrain.z * 4.0));
+    uint gyriDomain = (gx + gy * 4u + gz * 12u) ^ (isBrainAxon ? (iid & 15u) : 0u);
+    float domainOff = hashf(gyriDomain ^ 0x9e3779b9u);
+    float slotClock = u_neuralPhase * 1.45 + u_time * 2.2 + domainOff * 7.0;
+    uint fireEpoch = uint(max(floor(slotClock), 0.0));
+    float fireFrac = fract(slotClock);
+    float randRoll = hashf(hash32(gyriDomain * 747796405u ^ fireEpoch * 740019309u));
+    float fluxDrive = clamp(0.32 + 1.45 * u_fluxMid + 1.65 * u_fluxHigh + 0.85 * u_onset + 0.35 * u_treble, 0.0, 1.8);
+    float activeProb = clamp(0.14 + 0.34 * fluxDrive, 0.0, 0.62);
+    float fireGate = step(1.0 - activeProb, randRoll);
+    float fireEnv = exp(-fireFrac * 5.2) * smoothstep(0.0, 0.08, fireFrac);
+    float randomFiring = fireGate * fireEnv * clamp(0.55 + 0.65 * fluxDrive, 0.0, 1.35) * sg * cleanGate;
+    actionPacket = max(actionPacket * sg, randomFiring);
+
     // brainstem -> cortex conduction wave, launched from the base of the brainstem
     float c = cos(2.1293017);   // brain view yaw (32 degrees + 90 degrees), sim.vert.glsl brainView()
     float sYaw = sin(2.1293017);
@@ -330,7 +357,7 @@ void main() {
     v_neuralPulse = actionPacket > 0.08 ? (0.56 + 0.44 * actionPacket) : (actionPacket * 0.5);
     if (u_kineticMode == 1) {
       // ZUR-GH-014 polish: kineticMode synapse-cascade render-only front composited cleanly over O(1) axon packets.
-      float hit = cleanGate * clamp(CASCADE_HIT_FLOOR + CASCADE_ONSET_GAIN * u_onset, 0.0, 1.0);
+      float hit = cleanGate * sg * clamp(CASCADE_HIT_FLOOR + CASCADE_ONSET_GAIN * u_onset, 0.0, 1.0);
       float front = fract(u_time * CASCADE_SPEED) * CASCADE_TRAVEL;
       float fd = (travel - front) / CASCADE_WIDTH;
       float folds = 0.75 + 0.25 * sin(travel * 23.0 + seed * 6.2831853);
@@ -388,9 +415,10 @@ void main() {
   }
   tint *= 1.0 + (CASCADE_PULSE_GAIN - 1.0) * cascadePulse;   // ZUR-GH-014 polish: 2.4x crisp cascade brightness
   if (u_formationType == 6) {
-    // O(1) Neural Network: ~0.22 dim-cyan structural axon web baseline + blazing action-potential packets & soma ignitions
-    float webBase = v_axon > 0.5 ? 0.52 : 1.15;
-    tint *= webBase + 2.35 * actionPacket;
+    // Translucent 3D folded gyri shell (~0.36x semi-transparent resting membrane) + ~0.52x axon web + ~1.12x soma nodes + blazing random firing
+    float webBase = v_gyriShell > 0.5 ? 0.36 : (v_axon > 0.5 ? 0.52 : 1.12);
+    float sgScale = u_reactivityMode == 2 ? 1.0 : clamp(u_silenceGain, 0.0, 1.0);
+    tint *= (webBase + 2.45 * actionPacket) * sgScale;
   } else if (u_formationType == 1) {
     // Neon Vortex luminous spiral boost (inner ring & spiral arms stay bright & legible)
     tint *= 1.45;
@@ -454,9 +482,11 @@ void main() {
     if (u_formationType == 5) headR = max(headR, LOGO_MIN_RADIUS_PX * 1.5);
     if (u_formationType == 6) {
       float ns = 0.55 + u_size;
-      headR = v_axon > 0.5
-        ? clamp((0.72 + 0.65 * actionPacket) * ns, 0.65, CRISP_DOT_MAX_PX)
-        : clamp((1.25 + 0.75 * actionPacket) * ns, 0.85, CRISP_DOT_MAX_PX);
+      headR = v_gyriShell > 0.5
+        ? clamp((0.68 + 0.55 * actionPacket) * ns, 0.65, CRISP_DOT_MAX_PX)
+        : (v_axon > 0.5
+          ? clamp((0.72 + 0.65 * actionPacket) * ns, 0.65, CRISP_DOT_MAX_PX)
+          : clamp((1.22 + 0.75 * actionPacket) * ns, 0.85, CRISP_DOT_MAX_PX));
     }
     bool spark = u_particleStyle == 2 && u_formationType != 6 && sparkHash < SYNAPSE_SPARK_FRACTION;
     v_spark = spark ? 1.0 : 0.0;

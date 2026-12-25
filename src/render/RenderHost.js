@@ -1,9 +1,15 @@
 import { clamp01, frameCleanGate } from "../audio/FeatureExtractor.js";
 import { universalPalette } from "../controls/palettes.js";
 import {
+  BUTTERCHURN_SCENE_ID,
   COUNT_TIERS, HUD_DESKTOP_X_OFFSET, PARTICLE_SCENE_IDS, PULSE_SCENE_ID, maxDprForProfile, normalizeParticles,
   reactivityEmission, resolveFboSize, spectralCentroidFromBands,
 } from "./particleMath.js";
+import {
+  DEFAULT_MILKDROP_PRESET_ID,
+  formatMilkdropAuthorCredit,
+  getMilkdropPresetMeta,
+} from "./milkdropCatalog.js";
 import { TrailTransitionGuard, transitionSignature } from "./PostProcessPass.js";
 
 /** Four hardware tiers. Tier 1 matches Mode A; Tier 2 matches Mode B. */
@@ -61,6 +67,42 @@ export const GOVERNOR_P95_THRESHOLD_MS = 22;
 export const GOVERNOR_WINDOW_MS = 2000;
 export const GOVERNOR_MAX_DT_MS = 100;
 export const GOVERNOR_COOLDOWN_MS = 5000;
+
+export const STAGE_PIXEL_RATIO = 1;
+export const MAX_STAGE_PIXELS = 1_000_000;
+export const CROSS_ENGINE_FADE_SECONDS = 1.5;
+export const ENGINE_BUTTERCHURN = "butterchurn";
+export const ENGINE_CUSTOM = "custom";
+
+/**
+ * Enforces the ZUR v9.0-B <= 1,000,000 pixel budget (`pixelRatio = 1`, even integer dimensions)
+ * uniformly across both stacked canvases (`#zur-canvas-butterchurn` and `#zur-canvas-custom`).
+ */
+export function capStageDimensions(width, height, maxPixels = MAX_STAGE_PIXELS) {
+  const w = Math.max(2, Math.round(Number.isFinite(width) ? width : 2));
+  const h = Math.max(2, Math.round(Number.isFinite(height) ? height : 2));
+  if (!(maxPixels > 0) || w * h <= maxPixels) {
+    return { width: w, height: h, capped: false };
+  }
+  const scale = Math.sqrt(maxPixels / (w * h));
+  let cw = Math.max(2, Math.floor((w * scale) / 2) * 2);
+  let ch = Math.max(2, Math.floor((h * scale) / 2) * 2);
+  while (cw * ch > maxPixels && (cw > 2 || ch > 2)) {
+    if (cw >= ch && cw > 2) cw -= 2;
+    else if (ch > 2) ch -= 2;
+    else break;
+  }
+  return { width: cw, height: ch, capped: true };
+}
+
+export function isButterchurnPreset(preset) {
+  if (!preset || typeof preset !== "object") return false;
+  if (preset.engine === ENGINE_BUTTERCHURN) return true;
+  const sid = preset.sceneId;
+  return sid === ENGINE_BUTTERCHURN
+    || sid === BUTTERCHURN_SCENE_ID
+    || (typeof sid === "string" && sid.startsWith("butterchurn:"));
+}
 
 /**
  * Adaptive FPS Governor (ZUR v7.0):
@@ -153,15 +195,14 @@ export class AdaptiveFpsGovernor {
 
 /**
  * Portrait canvases (clientHeight > clientWidth) get a W/H-swapped, aspect-matched Pass 1 target.
- * Caps internal DPR <= 1.0 on Desktop/Safe (<= 1.25 on Mobile), enforces max 720p when Mode A/B is active,
- * and applies Adaptive FPS Governor renderScale.
+ * ZUR v9.0-B locks `pixelRatio = 1` (`effectiveDpr = 1.0`), caps total stage pixels `<= 1,000,000` (`MAX_STAGE_PIXELS`),
+ * preserves conservative software WebGL 720p/540p ceilings, and applies Adaptive FPS Governor renderScale.
  */
-export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "desktop", renderScale = 1.0, devicePixelRatio = null, isSoftware = false } = {}) {
+export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "desktop", renderScale = 1.0, devicePixelRatio = null, isSoftware = false, maxPixels = MAX_STAGE_PIXELS } = {}) {
   const visual = preset?.visual || {};
   const tier = QUALITY_TIERS.find((item) => item.id === visual.qualityTier) || QUALITY_TIERS[0];
   let targetW = tier.id === "auto" ? 1920 : (visual.width || tier.width);
   let targetH = tier.id === "auto" ? 1080 : (visual.height || tier.height);
-  // ZUR v7.0: Hardware WebGL renders native CSS 1:1 (dpr = 1.0, up to 1920x1080); conservative 720p/540p cap is ONLY for software WebGL.
   if (isSoftware) {
     if (runtimeProfile === "safe") {
       targetW = Math.min(targetW, 960);
@@ -174,9 +215,8 @@ export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "des
     targetW = Math.min(targetW, 1920);
     targetH = Math.min(targetH, 1080);
   }
-  const dprCap = isSoftware ? maxDprForProfile(runtimeProfile) : 1.0;
-  const rawDpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : (globalThis.devicePixelRatio || 1);
-  const effectiveDpr = isSoftware ? Math.min(Math.max(1, rawDpr), dprCap) : 1.0;
+  void devicePixelRatio;
+  const effectiveDpr = STAGE_PIXEL_RATIO;
   if (canvas?.clientWidth > 0 && canvas?.clientHeight > 0) {
     const cssLong = Math.max(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
     const cssShort = Math.min(canvas.clientWidth, canvas.clientHeight) * effectiveDpr;
@@ -192,15 +232,18 @@ export function resolveRenderSize(preset, canvas = null, { runtimeProfile = "des
   const scale = Number.isFinite(renderScale) ? Math.max(0.5, Math.min(1.0, renderScale)) : 1.0;
   const scaledW = Math.max(320, Math.round((fbo.width * scale) / 2) * 2);
   const scaledH = Math.max(180, Math.round((fbo.height * scale) / 2) * 2);
+  const capped = capStageDimensions(scaledW, scaledH, maxPixels);
   return {
-    width: scaledW,
-    height: scaledH,
+    width: capped.width,
+    height: capped.height,
     portrait: fbo.portrait,
     fps: visual.fps || tier.fps,
     complexity: visual.complexity ?? tier.complexity,
     tier,
     renderScale: scale,
+    pixelRatio: STAGE_PIXEL_RATIO,
     effectiveDpr,
+    cappedAt1MPx: capped.capped,
     isSoftware: Boolean(isSoftware),
   };
 }
@@ -267,14 +310,36 @@ export function ensureTargetDepthAttachment(gl, target, width, height) {
 }
 
 export class RenderHost {
-  constructor({ canvas, shaderHost, extractor, getPreset, transition, onFrame, readAudio, isHudOpen, getRuntimeProfile, onGovernorStepDown }) {
-    this.canvas = canvas;
+  constructor({
+    canvas,
+    customCanvas,
+    butterchurnCanvas = null,
+    butterchurnStage = null,
+    shaderHost,
+    extractor,
+    getPreset,
+    transition,
+    onFrame,
+    readAudio,
+    stepPerceptual,
+    isHudOpen,
+    getRuntimeProfile,
+    onGovernorStepDown,
+    fadeDurationSeconds = CROSS_ENGINE_FADE_SECONDS,
+  }) {
+    this.customCanvas = customCanvas || canvas || null;
+    this.canvas = this.customCanvas;
+    this.butterchurnCanvas = butterchurnCanvas || butterchurnStage?.canvas || null;
+    this.butterchurnStage = butterchurnStage || null;
     this.shaderHost = shaderHost;
     this.extractor = extractor;
     this.getPreset = getPreset;
     this.transition = transition;
     this.onFrame = onFrame;
+    this.onInRafCapture = null;
     this.readAudio = readAudio;
+    this.stepPerceptual = stepPerceptual || null;
+    this.perceptual = null;
     this.getAnalyser = null;
     this.isHudOpen = isHudOpen;
     this.getRuntimeProfile = getRuntimeProfile || (() => "desktop");
@@ -291,43 +356,250 @@ export class RenderHost {
     this._frameTimesMs = [];
     this.p95FrameMs = 0;
     this._raf = 0;
+    this.frameIndex = 0;
     this.particleSystem = null;
     this.waveformTunnel = null;
     this.scenePlugins = new Map();
     this.particleError = "";
     this.activeScene = "";
+
+    // ZUR v9.0-B Dual-Canvas Zero-Dip Cross-Engine Fade state:
+    // Canvas A (#zur-canvas-butterchurn, z:1) stays at opacity: 1 whenever active/fading.
+    // Canvas B (#zur-canvas-custom, z:2) drives 1.5s cross-engine fades solely via opacity (0 <-> 1).
+    this.fadeDurationSeconds = Number.isFinite(fadeDurationSeconds) && fadeDurationSeconds > 0
+      ? fadeDurationSeconds
+      : CROSS_ENGINE_FADE_SECONDS;
+    this._engineOverride = null;
+    this._requestedMilkdropId = "";
+    const initialPreset = typeof this.getPreset === "function" ? this.getPreset() : null;
+    const bootEngine = isButterchurnPreset(initialPreset) ? ENGINE_BUTTERCHURN : ENGINE_CUSTOM;
+    this.targetEngine = bootEngine;
+    this.activeEngine = bootEngine;
+    this.customOpacity = bootEngine === ENGINE_CUSTOM ? 1.0 : 0.0;
+    this.isCrossfading = false;
+    this.lastRenderedEngines = {
+      butterchurn: bootEngine === ENGINE_BUTTERCHURN,
+      custom: bootEngine === ENGINE_CUSTOM,
+    };
+    this._onWindowResize = () => {
+      this.applySize();
+    };
+
     // ZUR-GH-008: sceneId / formationType / flowMode changes open a 250 ms trail decay window (keep <= 0.45).
     this.trailTransition = new TrailTransitionGuard();
-    shaderHost.onContextLost = () => {
-      this.pausedForContextLoss = true;
+    this._syncDualCanvasStyles();
+    if (shaderHost) {
+      shaderHost.onContextLost = () => {
+        this.pausedForContextLoss = true;
+      };
+      shaderHost.onContextRestored = () => {
+        this.pausedForContextLoss = false;
+        if (this.particleSystem) {
+          try {
+            this.particleSystem.gl = this.shaderHost.gl;
+            this.particleSystem.init();
+          } catch (error) {
+            this.particleError = error?.message || String(error);
+          }
+        }
+        for (const plugin of this.scenePlugins.values()) {
+          try {
+            plugin.gl = this.shaderHost.gl;
+            if ("brandSdfTexture" in plugin) {
+              plugin.brandSdfTexture = this.shaderHost.brandSdfTexture;
+            }
+            plugin.init();
+          } catch {
+            plugin.ready = false;
+          }
+        }
+        if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
+          try {
+            this.waveformTunnel.gl = this.shaderHost.gl;
+            this.waveformTunnel.init();
+          } catch {
+            this.waveformTunnel.ready = false;
+          }
+        }
+        this.applySize();
+      };
+    }
+  }
+
+  /** ZUR v9.0-B: attach the Silence-Safe ButterchurnStage wrapping Canvas A (#zur-canvas-butterchurn). */
+  setButterchurnStage(butterchurnStage) {
+    this.butterchurnStage = butterchurnStage || null;
+    if (butterchurnStage?.canvas && !this.butterchurnCanvas) {
+      this.butterchurnCanvas = butterchurnStage.canvas;
+    }
+    if (butterchurnStage && this.shaderHost?.width > 0 && this.shaderHost?.height > 0) {
+      butterchurnStage.resize(this.shaderHost.width, this.shaderHost.height);
+    }
+    this._syncDualCanvasStyles();
+  }
+
+  resolveTargetEngine(preset = this.getPreset?.()) {
+    if (this._engineOverride === ENGINE_BUTTERCHURN || this._engineOverride === ENGINE_CUSTOM) {
+      return this._engineOverride;
+    }
+    return isButterchurnPreset(preset) ? ENGINE_BUTTERCHURN : ENGINE_CUSTOM;
+  }
+
+  syncButterchurnPreset(preset = this.getPreset?.(), { blendTime = null } = {}) {
+    if (!this.butterchurnStage || !isButterchurnPreset(preset)) return;
+    const desiredId = preset?.deck?.milkdropPresetId || DEFAULT_MILKDROP_PRESET_ID;
+    if (!desiredId) return;
+    if (this._requestedMilkdropId === desiredId && (this.butterchurnStage.hasPreset || this.butterchurnStage.loadingPreset)) {
+      return;
+    }
+    if (typeof this.butterchurnStage.loadPresetUrl !== "function") {
+      if (!this.butterchurnStage.hasPreset && !this.butterchurnStage.loadingPreset) {
+        void this.butterchurnStage.ensureDefaultPreset?.().catch(() => {});
+      }
+      return;
+    }
+    const meta = getMilkdropPresetMeta(desiredId);
+    if (!meta?.file) return;
+    this._requestedMilkdropId = meta.id;
+    const autoBlend = (this.activeEngine === ENGINE_BUTTERCHURN && this.butterchurnStage.hasPreset && !this.isCrossfading)
+      ? 2.7
+      : 0;
+    const effectiveBlend = Number.isFinite(blendTime) ? Math.max(0, blendTime) : autoBlend;
+    void this.butterchurnStage.loadPresetUrl(meta.file, {
+      blendTime: effectiveBlend,
+      id: meta.id,
+      title: meta.title,
+      author: formatMilkdropAuthorCredit(meta),
+      launchTitle: true,
+    }).catch(() => {
+      if (this._requestedMilkdropId === meta.id) this._requestedMilkdropId = "";
+    });
+  }
+
+  _beginEngineTransition(nextEngine, { immediate = false } = {}) {
+    const next = nextEngine === ENGINE_BUTTERCHURN ? ENGINE_BUTTERCHURN : ENGINE_CUSTOM;
+    this.targetEngine = next;
+    if (next === ENGINE_BUTTERCHURN && this.butterchurnStage) {
+      const curPreset = this.getPreset?.();
+      if (isButterchurnPreset(curPreset)) {
+        this.syncButterchurnPreset(curPreset, { blendTime: 0 });
+      } else if (!this.butterchurnStage.hasPreset && !this.butterchurnStage.loadingPreset) {
+        void this.butterchurnStage.ensureDefaultPreset?.().catch(() => {});
+      }
+    }
+    if (immediate) {
+      this.customOpacity = next === ENGINE_CUSTOM ? 1.0 : 0.0;
+      this.activeEngine = next;
+      this.isCrossfading = false;
+    } else {
+      this.isCrossfading = (next === ENGINE_CUSTOM && this.customOpacity < 1.0)
+        || (next === ENGINE_BUTTERCHURN && this.customOpacity > 0.0);
+      if (!this.isCrossfading) {
+        this.activeEngine = next;
+      }
+    }
+    this._syncDualCanvasStyles();
+    return this.getDualCanvasState();
+  }
+
+  /**
+   * Switches active rendering engine (`"butterchurn"` on Canvas A or `"custom"` on Canvas B).
+   * Default `{ immediate: false }` runs the 1.5s zero-dip fade via top Canvas B opacity (`0 <-> 1`).
+   */
+  setActiveEngine(engine, { immediate = false } = {}) {
+    const next = engine === ENGINE_BUTTERCHURN ? ENGINE_BUTTERCHURN : ENGINE_CUSTOM;
+    this._engineOverride = next;
+    return this._beginEngineTransition(next, { immediate });
+  }
+
+  clearEngineOverride({ immediate = false } = {}) {
+    this._engineOverride = null;
+    return this._beginEngineTransition(this.resolveTargetEngine(this.getPreset?.()), { immediate });
+  }
+
+  /**
+   * Advances the 1.5s cross-engine fade by `deltaSeconds`, driving top Canvas B opacity (`0 <-> 1`)
+   * while keeping bottom Canvas A at `opacity: 1` and deferring `visibility: hidden` until fade completion.
+   */
+  stepCrossEngineFade(deltaSeconds) {
+    const dt = Number.isFinite(deltaSeconds) && deltaSeconds > 0 ? deltaSeconds : 0;
+    const step = this.fadeDurationSeconds > 0 ? dt / this.fadeDurationSeconds : 1;
+    if (this.targetEngine === ENGINE_CUSTOM && this.customOpacity < 1.0) {
+      this.customOpacity = Math.min(1.0, this.customOpacity + step);
+      if (1.0 - this.customOpacity <= 1e-6) this.customOpacity = 1.0;
+    } else if (this.targetEngine === ENGINE_BUTTERCHURN && this.customOpacity > 0.0) {
+      this.customOpacity = Math.max(0.0, this.customOpacity - step);
+      if (this.customOpacity <= 1e-6) this.customOpacity = 0.0;
+    }
+    this.isCrossfading = (this.targetEngine === ENGINE_CUSTOM && this.customOpacity < 1.0)
+      || (this.targetEngine === ENGINE_BUTTERCHURN && this.customOpacity > 0.0);
+    if (!this.isCrossfading) {
+      this.activeEngine = this.targetEngine;
+    }
+    this._syncDualCanvasStyles();
+    return this.getDualCanvasState();
+  }
+
+  _syncDualCanvasStyles() {
+    const fading = this.isCrossfading;
+    const customOp = Math.min(1, Math.max(0, this.customOpacity));
+    const butterchurnActiveOrFading = fading || this.targetEngine === ENGINE_BUTTERCHURN || customOp < 1;
+    const customActiveOrFading = fading || this.targetEngine === ENGINE_CUSTOM || customOp > 0;
+
+    if (this.butterchurnCanvas?.style) {
+      const stA = this.butterchurnCanvas.style;
+      stA.zIndex = "1";
+      stA.pointerEvents = "none";
+      stA.opacity = "1";
+      stA.visibility = butterchurnActiveOrFading ? "visible" : "hidden";
+    }
+    if (this.customCanvas?.style) {
+      const stB = this.customCanvas.style;
+      stB.zIndex = "2";
+      stB.pointerEvents = "none";
+      stB.opacity = customOp >= 1 ? "1" : customOp <= 0 ? "0" : customOp.toFixed(4);
+      stB.visibility = customActiveOrFading ? "visible" : "hidden";
+    }
+  }
+
+  /** Computes which engines must render on the current rAF tick (strictly active canvas, or both during 1.5s fade). */
+  computeRenderGates() {
+    const fading = this.isCrossfading;
+    const customOp = Math.min(1, Math.max(0, this.customOpacity));
+    return {
+      renderButterchurn: Boolean(this.butterchurnStage) && (fading || this.targetEngine === ENGINE_BUTTERCHURN || customOp < 1),
+      renderCustom: fading || this.targetEngine === ENGINE_CUSTOM || customOp > 0,
     };
-    shaderHost.onContextRestored = () => {
-      this.pausedForContextLoss = false;
-      if (this.particleSystem) {
-        try {
-          this.particleSystem.gl = this.shaderHost.gl;
-          this.particleSystem.init();
-        } catch (error) {
-          this.particleError = error?.message || String(error);
-        }
-      }
-      for (const plugin of this.scenePlugins.values()) {
-        try {
-          plugin.gl = this.shaderHost.gl;
-          plugin.init();
-        } catch {
-          plugin.ready = false;
-        }
-      }
-      if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
-        try {
-          this.waveformTunnel.gl = this.shaderHost.gl;
-          this.waveformTunnel.init();
-        } catch {
-          this.waveformTunnel.ready = false;
-        }
-      }
-      this.applySize();
+  }
+
+  getDualCanvasState() {
+    const gates = this.computeRenderGates();
+    return {
+      activeEngine: this.activeEngine,
+      targetEngine: this.targetEngine,
+      isCrossfading: this.isCrossfading,
+      fadeDurationSeconds: this.fadeDurationSeconds,
+      customOpacity: Number(this.customOpacity.toFixed(4)),
+      renderButterchurn: gates.renderButterchurn,
+      renderCustom: gates.renderCustom,
+      canvasA: this.butterchurnCanvas ? {
+        id: this.butterchurnCanvas.id || "",
+        width: this.butterchurnCanvas.width,
+        height: this.butterchurnCanvas.height,
+        opacity: this.butterchurnCanvas.style?.opacity ?? "1",
+        visibility: this.butterchurnCanvas.style?.visibility ?? "visible",
+        zIndex: this.butterchurnCanvas.style?.zIndex ?? "1",
+        pointerEvents: this.butterchurnCanvas.style?.pointerEvents ?? "none",
+      } : null,
+      canvasB: this.customCanvas ? {
+        id: this.customCanvas.id || "",
+        width: this.customCanvas.width,
+        height: this.customCanvas.height,
+        opacity: this.customCanvas.style?.opacity ?? "1",
+        visibility: this.customCanvas.style?.visibility ?? "visible",
+        zIndex: this.customCanvas.style?.zIndex ?? "2",
+        pointerEvents: this.customCanvas.style?.pointerEvents ?? "none",
+      } : null,
     };
   }
 
@@ -361,6 +633,14 @@ export class RenderHost {
     }
   }
 
+  setDiegeticKintsugiFluid(scenePlugin) {
+    this.registerScenePlugin("diegetic-kintsugi-fluid", scenePlugin);
+  }
+
+  setDemosceneKifsLaser(scenePlugin) {
+    this.registerScenePlugin("demoscene-kifs-laser", scenePlugin);
+  }
+
   /** Scene actually drawn this frame: requested ready scene, falling back cleanly to waveform-ribbon-tunnel. */
   resolveScene(preset) {
     if (PARTICLE_SCENE_IDS.includes(preset?.sceneId) && this.particleSystem?.ready) return preset.sceneId;
@@ -372,12 +652,13 @@ export class RenderHost {
   }
 
   applySize() {
-    const size = resolveRenderSize(this.getPreset(), this.canvas, {
+    const sizeCanvas = this.customCanvas || this.butterchurnCanvas;
+    const size = resolveRenderSize(this.getPreset(), sizeCanvas, {
       runtimeProfile: this.getRuntimeProfile(),
       renderScale: this.fpsGovernor.renderScale,
       isSoftware: Boolean(this.shaderHost?.softwareRenderer),
     });
-    this.shaderHost.resize(size.width, size.height);
+    this.shaderHost?.resize(size.width, size.height);
     this.particleSystem?.resize(size.width, size.height);
     for (const plugin of this.scenePlugins.values()) {
       plugin.resize?.(size.width, size.height);
@@ -385,6 +666,13 @@ export class RenderHost {
     if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
       this.waveformTunnel.resize?.(size.width, size.height);
     }
+    if (this.butterchurnStage) {
+      this.butterchurnStage.resize(size.width, size.height);
+    } else if (this.butterchurnCanvas) {
+      this.butterchurnCanvas.width = size.width;
+      this.butterchurnCanvas.height = size.height;
+    }
+    this._syncDualCanvasStyles();
     return size;
   }
 
@@ -393,11 +681,13 @@ export class RenderHost {
     this.running = true;
     this.lastStamp = 0;
     this.sceneStartedAt = 0;
+    globalThis.addEventListener?.("resize", this._onWindowResize);
     this._raf = requestAnimationFrame(this._loop);
   }
 
   stop() {
     this.running = false;
+    globalThis.removeEventListener?.("resize", this._onWindowResize);
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = 0;
   }
@@ -408,19 +698,32 @@ export class RenderHost {
     if (this.pausedForContextLoss) return;
     const preset = this.getPreset();
     const runtimeProfile = this.getRuntimeProfile();
-    const size = resolveRenderSize(preset, this.canvas, {
+    const sizeCanvas = this.customCanvas || this.butterchurnCanvas;
+    const size = resolveRenderSize(preset, sizeCanvas, {
       runtimeProfile,
       renderScale: this.fpsGovernor.renderScale,
       isSoftware: Boolean(this.shaderHost?.softwareRenderer),
     });
-    if (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height) {
-      this.shaderHost.resize(size.width, size.height);
-      this.particleSystem?.resize(size.width, size.height);
-      for (const plugin of this.scenePlugins.values()) {
-        plugin.resize?.(size.width, size.height);
+    const customSizeMismatch = this.shaderHost && (this.shaderHost.width !== size.width || this.shaderHost.height !== size.height);
+    const bcSizeMismatch = this.butterchurnStage
+      ? (this.butterchurnStage.width !== size.width || this.butterchurnStage.height !== size.height)
+      : Boolean(this.butterchurnCanvas && (this.butterchurnCanvas.width !== size.width || this.butterchurnCanvas.height !== size.height));
+    if (customSizeMismatch || bcSizeMismatch) {
+      if (customSizeMismatch) {
+        this.shaderHost.resize(size.width, size.height);
+        this.particleSystem?.resize(size.width, size.height);
+        for (const plugin of this.scenePlugins.values()) {
+          plugin.resize?.(size.width, size.height);
+        }
+        if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
+          this.waveformTunnel.resize?.(size.width, size.height);
+        }
       }
-      if (this.waveformTunnel && !this.scenePlugins.has("waveform-ribbon-tunnel")) {
-        this.waveformTunnel.resize?.(size.width, size.height);
+      if (this.butterchurnStage) {
+        this.butterchurnStage.resize(size.width, size.height);
+      } else if (this.butterchurnCanvas) {
+        this.butterchurnCanvas.width = size.width;
+        this.butterchurnCanvas.height = size.height;
       }
     }
     let deltaSeconds;
@@ -482,80 +785,120 @@ export class RenderHost {
     const reactivityMode = preset.particles?.reactivityMode || "true-gate";
     const gate = frameCleanGate(frame, preset.particles?.reactivityGain ?? 1);
     const emission = reactivityEmission(reactivityMode, gate);
+    // Only the extractor's held/digital silence forces the choreographer shut. The per-frame clean gate must not:
+    // it drops to 0 on quiet-but-present frames and would wipe the MilkDrop avg/longAvg/flux state every time.
+    const perceptual = this.stepPerceptual?.(deltaSeconds, {
+      noiseGateThreshold: preset.audio?.noiseGateThreshold ?? 0.015,
+      forceSilent: Boolean(frame.isSilent),
+    }) ?? null;
+    this.perceptual = perceptual;
+    frame.perceptual = perceptual;
     this.cleanGate = gate;
     this.emission = emission;
-    this.shaderHost.setFrame({
-      time: Math.max(0, (now - this.sceneStartedAt) / 1000),
-      delta: deltaSeconds,
-      rms: frame.rms,
-      sub: frame.sub,
-      bass: frame.bass,
-      mid,
-      high: frame.treble,
-      onset: frame.onset,
-      beat: frame.beat,
-      gain: visual.gain ?? 1,
-      complexity: size.complexity,
-      trailHalfLifeMs: visual.trailHalfLifeMs,
-      cameraShake: visual.cameraShake,
-      bloom: visual.bloom,
-      palette,
-      isSilent: Boolean(frame.isSilent),
-      cleanGate: gate,
-      emission,
-      kaleidoSegments: preset.particles?.kaleidoSegments ?? 0,
-    });
-    const hudOpen = Boolean(this.isHudOpen?.());
-    const targetOffset = viewportOffsetTarget(hudOpen, this.canvas.clientWidth, this.canvas.clientHeight, runtimeProfile);
-    this.viewportXOffset = stepViewportYOffset(this.viewportXOffset, targetOffset.x, deltaSeconds);
-    this.viewportYOffset = stepViewportYOffset(this.viewportYOffset, targetOffset.y, deltaSeconds);
-    this.shaderHost.frame.viewportXOffset = this.viewportXOffset;
-    this.shaderHost.frame.viewportYOffset = this.viewportYOffset;
+    const desiredEngine = this.resolveTargetEngine(preset);
+    if (desiredEngine !== this.targetEngine) {
+      this._beginEngineTransition(desiredEngine, { immediate: false });
+    }
+    this.stepCrossEngineFade(deltaSeconds);
+    const { renderButterchurn, renderCustom } = this.computeRenderGates();
+    this.lastRenderedEngines.butterchurn = renderButterchurn;
+    this.lastRenderedEngines.custom = renderCustom;
 
-    const scene = this.resolveScene(preset);
-    this.trailTransition.observe(
-      transitionSignature(preset?.sceneId, preset?.particles?.formationType, preset?.particles?.flowMode),
-      now,
-    );
-    if (scene !== this.activeScene) {
-      if (PARTICLE_SCENE_IDS.includes(scene) && this.particleSystem) this.particleSystem.resetAuto();
-      this.activeScene = scene;
-    }
-    if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
-    const activePlugin = this.scenePlugins.get(scene)
-      || (scene === "waveform-ribbon-tunnel" ? this.waveformTunnel : null);
-    if (activePlugin || this.shaderHost?.scenePrograms?.has(scene)) {
-      this.shaderHost.setActiveSceneId(scene);
-      const analyser = this.getAnalyser?.() ?? null;
-      this.shaderHost.updateAudioTexture({
-        analyser,
-        frequencyDb: snapshot?.frequencyDb || null,
-        waveform: snapshot?.waveform || null,
-        isSilent: Boolean(frame.isSilent) || gate <= 0.001,
+    if (renderButterchurn && this.butterchurnStage) {
+      this.syncButterchurnPreset(preset);
+      const bcSilenceGain = perceptual ? perceptual.silenceGain : gate;
+      this.butterchurnStage.render({
+        audioLevels: perceptual?.audioLevels || null,
+        silenceGain: bcSilenceGain,
+        deltaSeconds,
+        phraseNovelty: perceptual?.phraseNovelty || 0,
       });
     }
-    if (activePlugin) {
-      activePlugin.render({
-        audioData: this.shaderHost.audioPacker.data,
-        audioTexture: this.shaderHost.audioTexture,
-        noiseTexture: this.shaderHost.noiseTexture,
-        frame: this.shaderHost.frame,
-        bands: [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble],
-        width: this.canvas.width,
-        height: this.canvas.height,
-        viewportXOffset: this.viewportXOffset,
-        viewportYOffset: this.viewportYOffset,
-        emission,
-        cleanGate: gate,
-        hueShift: visual.hueShift || 0,
-        hueCycleSpeed: visual.hueCycleSpeed || 0,
+
+    if (renderCustom && this.shaderHost) {
+      const customSilenceGain = (Boolean(frame.isSilent) || emission <= 0.001)
+        ? 0
+        : (perceptual ? perceptual.silenceGain : emission);
+      const curFrameIndex = this.frameIndex;
+      this.frameIndex = (this.frameIndex + 1) & 0x3fffffff;
+      this.shaderHost.setFrame({
+        time: Math.max(0, (now - this.sceneStartedAt) / 1000),
+        delta: deltaSeconds,
+        rms: frame.rms,
+        sub: frame.sub,
+        bass: frame.bass,
+        mid,
+        high: frame.treble,
+        onset: frame.onset,
+        beat: frame.beat,
         gain: visual.gain ?? 1,
-        palette: preset.particles?.colorPalette || "true-neon",
-        cameraMode: visual.cameraMode || "tunnel-fly",
-        cameraZoom: preset.particles?.cameraZoom ?? 1.0,
+        complexity: size.complexity,
+        trailHalfLifeMs: visual.trailHalfLifeMs,
+        cameraShake: visual.cameraShake,
+        bloom: visual.bloom,
+        palette,
+        isSilent: Boolean(frame.isSilent),
+        cleanGate: gate,
+        silenceGain: customSilenceGain,
+        perceptual,
+        emission,
+        kaleidoSegments: preset.particles?.kaleidoSegments ?? 0,
       });
-    } else if (PARTICLE_SCENE_IDS.includes(scene)) {
-      {
+      const hudOpen = Boolean(this.isHudOpen?.());
+      const targetOffset = viewportOffsetTarget(hudOpen, this.canvas.clientWidth, this.canvas.clientHeight, runtimeProfile);
+      this.viewportXOffset = stepViewportYOffset(this.viewportXOffset, targetOffset.x, deltaSeconds);
+      this.viewportYOffset = stepViewportYOffset(this.viewportYOffset, targetOffset.y, deltaSeconds);
+      this.shaderHost.frame.viewportXOffset = this.viewportXOffset;
+      this.shaderHost.frame.viewportYOffset = this.viewportYOffset;
+
+      const scene = this.resolveScene(preset);
+      this.trailTransition.observe(
+        transitionSignature(preset?.sceneId, preset?.particles?.formationType, preset?.particles?.flowMode),
+        now,
+      );
+      if (scene !== this.activeScene) {
+        if (PARTICLE_SCENE_IDS.includes(scene) && this.particleSystem) this.particleSystem.resetAuto();
+        this.activeScene = scene;
+      }
+      if (!PARTICLE_SCENE_IDS.includes(scene)) this.particleSystem?.pause?.();
+      const activePlugin = this.scenePlugins.get(scene)
+        || (scene === "waveform-ribbon-tunnel" ? this.waveformTunnel : null);
+      if (activePlugin || this.shaderHost?.scenePrograms?.has(scene)) {
+        this.shaderHost.setActiveSceneId(scene);
+        const analyser = this.getAnalyser?.() ?? null;
+        this.shaderHost.updateAudioTexture({
+          analyser,
+          frequencyDb: snapshot?.frequencyDb || null,
+          waveform: snapshot?.waveform || null,
+          perceptualBytes: perceptual?.audioTextureData || null,
+          isSilent: Boolean(frame.isSilent) || gate <= 0.001,
+        });
+      }
+      if (activePlugin) {
+        activePlugin.render({
+          audioData: this.shaderHost.audioPacker.data,
+          audioTexture: this.shaderHost.audioTexture,
+          noiseTexture: this.shaderHost.noiseTexture,
+          brandSdfTexture: this.shaderHost.brandSdfTexture,
+          frame: this.shaderHost.frame,
+          perceptual,
+          frameIndex: curFrameIndex,
+          bands: [frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble],
+          width: this.canvas.width,
+          height: this.canvas.height,
+          viewportXOffset: this.viewportXOffset,
+          viewportYOffset: this.viewportYOffset,
+          emission,
+          cleanGate: gate,
+          silenceGain: customSilenceGain,
+          hueShift: visual.hueShift || 0,
+          hueCycleSpeed: visual.hueCycleSpeed || 0,
+          gain: visual.gain ?? 1,
+          palette: preset.particles?.colorPalette || "true-neon",
+          cameraMode: visual.cameraMode || "tunnel-fly",
+          cameraZoom: preset.particles?.cameraZoom ?? 1.0,
+        });
+      } else if (PARTICLE_SCENE_IDS.includes(scene)) {
         const particles = preset.particles || this._defaultParticles || (this._defaultParticles = normalizeParticles(null));
         this.particleSystem.render(
           this.shaderHost.frame,
@@ -572,12 +915,30 @@ export class RenderHost {
             viewportYOffset: this.viewportYOffset,
             spectralCentroid: spectralCentroidFromBands(frame.sub, frame.bass, frame.lowMid, frame.highMid, frame.treble),
             trailKeepCap: this.trailTransition.keepCap(now),
+            brandSdfTexture: this.shaderHost.brandSdfTexture,
+            perceptual,
+            silenceGain: customSilenceGain,
+            frameIndex: curFrameIndex,
           },
         );
+      } else {
+        this.shaderHost.render();
       }
     } else {
-      this.shaderHost.render();
+      this.particleSystem?.pause?.();
     }
+    this.onInRafCapture?.({
+      now,
+      deltaSeconds,
+      frame,
+      perceptual,
+      renderButterchurn,
+      renderCustom,
+      customOpacity: this.customOpacity,
+      isCrossfading: this.isCrossfading,
+      activeEngine: this.activeEngine,
+      targetEngine: this.targetEngine,
+    });
     this.onFrame?.({ frame, deltaSeconds, fps: this.displayedFps, transition, size });
   };
 }

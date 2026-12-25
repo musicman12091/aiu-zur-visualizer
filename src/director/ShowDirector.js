@@ -1,35 +1,36 @@
 /**
- * ZUR v8.0 — Full-Square-Field (1:1) Broadcast Stage Show Director
- * (56 Standout Corner-to-Corner Spectacle Looks + 6-Class Interleaving Shuffle-Bag).
+ * ZUR v9.0-D — Dual-Engine Broadcast Stage Show Director
+ * (94 Standout Spectacle Looks + 6-Class Interleaving Shuffle-Bag + Phrase-Novelty Cuts).
  *
- * Cycles through ZUR's 7-scene broadcast roster (`aiu-kintsugi-spire`, `cybergarden-canopy`,
- * `aiu-cyber-cathedral`, `waveform-ribbon-tunnel`, `particle-swarm-3d`, `megastructure-3d`,
- * `pulse-field-3d`) using a 6-category interleaving Fisher-Yates shuffle bag that guarantees
- * NO TWO CONSECUTIVE LOOKS share a scene class (`kintsugi-spire`, `cybergarden`, `cyber-cathedral`,
- * `ribbon-tunnel`, `kaleido`, `orbit-3d`), with zero repeats per cycle and zero seam duplicates.
+ * Interleaves across ZUR v9.0's active broadcast roster:
+ *   - `butterchurn-milkdrop` (all 38 D3D11-sieved MilkDrop2 presets on Canvas A)
+ *   - `diegetic-kintsugi-fluid` (Canvas B 2D EDT Brand SDF vortex fluid + 24k gold meniscus Voronoi)
+ *   - `demoscene-kifs-laser` (Canvas B 40-step Dual-Distance KIFS obsidian reactor + Cauchy lasers)
+ *   - `waveform-ribbon-tunnel` (Canvas B oblique 36-deg 3D cliffs + trebAtt/fluxHigh crest shimmer)
+ *   - `orbit-3d` keepers (`particle-swarm-3d`, `megastructure-3d`, `pulse-field-3d` with `kaleidoSegments: 0`,
+ *     covering <=0.55px Physarum darts, Physarum+AIU additive emblem, translucent 3D folded gyri Synapse Cortex,
+ *     Neon Vortex, Gargantua, Mandelbulb, Ferrofluid, Living Galaxy, and 3D Chladni Wave Grid)
+ *   - `kaleido` keepers (`kaleidoSegments` across 4, 6, 8, 12, 16)
  *
- * PURGED GENERIC TEXTBOOK SHAPES (ZUR v8.0):
- * - Zero `geodesic-sphere`, zero `supernova-shell`, zero `wormhole` (plain torus/donut + dot shell),
- *   and zero `band-clouds` (plain dot balls) in `CURATED_LOOKS` (while keeping enum migration safe).
- *
- * WMP / MILKDROP PACING:
- * - Chaos = 45s, Club = 60s, Chill = 90s, with hard floor MINIMUM_DWELL_SECONDS = 45.
- *
- * STRICT GUARDS:
- * - tick() is a complete no-op when mode === "manual", hold === true, or document.hidden === true.
- * - Look transitions NEVER overwrite audio capture source, suppressLocalAudio, System audio,
- *   Pre-Amp Gain, Noise Gate, Visual Gain, or sub-32k Particle Tier (caps 64k+ down to 16k).
- * - NEVER pairs gas/fluid flow with neural-brain, wormhole, or supermassive-blackhole.
- * - Keeps particleSize delicate (0.35..0.55), bloom <= 0.14, and ribbon trailLength <= 0.40 (<= 0.55).
+ * Guarantees NO TWO CONSECUTIVE LOOKS share a scene class (`butterchurn`, `kintsugi-fluid`, `kifs-laser`,
+ * `ribbon-tunnel`, `kaleido`, `orbit-3d`), with zero repeats per cycle, zero seam duplicates, and
+ * macro musical phrase-novelty cuts after the 45s hard dwell floor.
  */
 import { COUNT_TIER_VALUES, normalizeParticles } from "../render/particleMath.js";
+import {
+  BUTTERCHURN_SCENE_ID,
+  MILKDROP_PRESETS,
+  MILKDROP_PRESET_IDS,
+  formatMilkdropAuthorCredit,
+  getMilkdropPresetMeta,
+} from "../render/milkdropCatalog.js";
 
 export const DIRECTOR_MODES = Object.freeze(["chill", "club", "chaos", "manual"]);
 export const DIRECTOR_VIBES = Object.freeze(["chill", "club", "chaos"]);
 export const LOOK_CATEGORIES = Object.freeze([
-  "kintsugi-spire",
-  "cybergarden",
-  "cyber-cathedral",
+  "butterchurn",
+  "kintsugi-fluid",
+  "kifs-laser",
   "ribbon-tunnel",
   "kaleido",
   "orbit-3d",
@@ -41,6 +42,7 @@ export const DIRECTOR_MAX_BLOOM = 0.14;
 export const DIRECTOR_SAFE_TIERS = Object.freeze(["8k", "16k", "32k"]);
 
 export const MINIMUM_DWELL_SECONDS = 45;
+export const PHRASE_CUT_NOVELTY_THRESHOLD = 0.11;
 
 export const VIBE_DWELL_SECONDS = Object.freeze({
   chaos: 45,
@@ -75,14 +77,14 @@ const SIGNATURE_HUE_STEPS = Object.freeze([0.0, 0.02, -0.02, 0.03, -0.03]);
 /** Classifies a look into one of the 6 interleaved broadcast stage scene classes. */
 export function lookCategory(entry) {
   if (!entry) return "ribbon-tunnel";
-  if (entry.sceneId === "aiu-kintsugi-spire") return "kintsugi-spire";
-  if (entry.sceneId === "cybergarden-canopy") return "cybergarden";
-  if (entry.sceneId === "aiu-cyber-cathedral") return "cyber-cathedral";
+  if (entry.sceneId === BUTTERCHURN_SCENE_ID) return "butterchurn";
+  if (entry.sceneId === "diegetic-kintsugi-fluid") return "kintsugi-fluid";
+  if (entry.sceneId === "demoscene-kifs-laser") return "kifs-laser";
   if (entry.sceneId === "waveform-ribbon-tunnel") return "ribbon-tunnel";
   return (entry.particles?.kaleidoSegments ?? 0) > 0 ? "kaleido" : "orbit-3d";
 }
 
-function look(id, vibe, name, sceneId, visual, particles) {
+function look(id, vibe, name, sceneId, visual, particles, extra = {}) {
   const normVisual = {
     hueShift: 0.0,
     hueCycleSpeed: 0.0,
@@ -101,44 +103,63 @@ function look(id, vibe, name, sceneId, visual, particles) {
     sceneId,
     visual: Object.freeze(normVisual),
     particles: Object.freeze(normParticles),
+    ...(extra.milkdropPresetId ? {
+      milkdropPresetId: extra.milkdropPresetId,
+      milkdropTitle: extra.milkdropTitle || name,
+      milkdropAuthor: extra.milkdropAuthor || "MilkDrop",
+    } : {}),
   };
   built.category = lookCategory(built);
   return Object.freeze(built);
 }
 
-/**
- * ZUR v8.0 Full-Square-Field (1:1) Broadcast Stage Curated Look Deck (56 looks: 14 chill, 18 club, 24 chaos):
- * - 8 `aiu-kintsugi-spire` looks (AIU 24k Gold/Crimson, Blood-Crimson/Gold, High-Voltage Cyan/Orchid, Active Hue-Shift, Silver-Ice)
- * - 8 `cybergarden-canopy` looks (Bioluminescent Cyan/Ultraviolet/White-Gold, AIU Gold/Crimson Mycelium, Crimson Surge, Active Hue-Shift)
- * - 8 `aiu-cyber-cathedral` looks (AIU Brutalist 24k Gold/Crimson Nave, High-Voltage Cyan/Orchid Nave, Crimson Lasers, Active Hue-Shift, Platinum)
- * - 8 Full-Corner `waveform-ribbon-tunnel` looks (rMax >= 1.54 > sqrt(2): Aloboi Electric, AIU Kintsugi, Crimson, Silver Scope, Prismatic Hue-Shift)
- * - 12 Standout Non-Kaleidoscope 3D Orbit spectacles (`kaleidoSegments: 0`: Neon Vortex, Synapse Cortex, Gargantua, Macro Mandelbulb, Macro Ferrofluid,
- *   Full-Bleed Physarum Weaves, Living Spiral Galaxy, 3D Chladni Wave Grid, AI: UNDERGROUND / ZUR / TENTH GATE Emblems)
- * - 12 Standout Kaleidoscope Weaves (`kaleidoSegments` across 4, 6, 8, 12, 16)
- * - ZERO generic textbook centered shapes (`geodesic-sphere`, `supernova-shell`, `wormhole`, `band-clouds` completely purged from looks).
- * - 24 Active Live Hue-Shifting looks (`hueCycleSpeed` in 0.05..0.14, 42.9% of deck; signature `golden-cortex` palettes locked at 0.0).
- * - Every look keeps delicate `particleSize` in 0.38..0.48 (<= 0.55), `16k` tier (0 looks at 64k), and `bloom <= 0.14`.
- */
+function milkdropLook(vibe, indexInVibe, presetEntry, hueCycleSpeed = 0.0) {
+  const credit = formatMilkdropAuthorCredit(presetEntry);
+  const idxTag = String(indexInVibe + 1).padStart(2, "0");
+  return look(
+    `${vibe}-milkdrop-${idxTag}-${presetEntry.id.slice(0, 24)}`,
+    vibe,
+    `MilkDrop · ${presetEntry.title}`,
+    BUTTERCHURN_SCENE_ID,
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed, bloom: 0.11 },
+    {
+      colorPalette: hueCycleSpeed > 0 ? "full-spectrum" : "true-neon",
+      kaleidoSegments: 0,
+      particleSize: 0.42,
+    },
+    {
+      milkdropPresetId: presetEntry.id,
+      milkdropTitle: presetEntry.title,
+      milkdropAuthor: credit,
+    },
+  );
+}
+
+const CHILL_MILKDROP_LOOKS = MILKDROP_PRESETS.slice(0, 10).map((entry, idx) =>
+  milkdropLook("chill", idx, entry, idx % 3 === 1 ? 0.06 : 0.0),
+);
+const CLUB_MILKDROP_LOOKS = MILKDROP_PRESETS.slice(10, 23).map((entry, idx) =>
+  milkdropLook("club", idx, entry, idx % 2 === 1 ? 0.08 : 0.0),
+);
+const CHAOS_MILKDROP_LOOKS = MILKDROP_PRESETS.slice(23, 38).map((entry, idx) =>
+  milkdropLook("chaos", idx, entry, idx % 2 === 1 ? 0.11 : 0.0),
+);
+
 export const CURATED_LOOKS = Object.freeze([
-  // ==================== CHILL (14 looks: 90s dwell | 2 spire, 2 canopy, 2 cathedral, 2 ribbon, 3 orbit-3d, 3 kaleido) ====================
-  look("chill-spire-kintsugi", "chill", "AIU Kintsugi Broadcast Spire", "aiu-kintsugi-spire",
+  // ==================== CHILL (24 looks: 90s dwell | 10 butterchurn, 2 kintsugi-fluid, 2 kifs-laser, 2 ribbon, 4 orbit-3d, 4 kaleido) ====================
+  ...CHILL_MILKDROP_LOOKS,
+  look("chill-kintsugi-fluid-gold", "chill", "Diegetic 24k Kintsugi Magma", "diegetic-kintsugi-fluid",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.40 }),
-  look("chill-spire-cyan-orchid", "chill", "High-Voltage Pirate Broadcast Spire", "aiu-kintsugi-spire",
+  look("chill-kintsugi-fluid-neon", "chill", "Bioluminescent Kintsugi Plume", "diegetic-kintsugi-fluid",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
     { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.40 }),
-  look("chill-canopy-biolum", "chill", "Cybergarden Bioluminescent Canopy", "cybergarden-canopy",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
+  look("chill-kifs-laser-cyan", "chill", "Obsidian KIFS Laser Sanctuary", "demoscene-kifs-laser",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
     { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.40 }),
-  look("chill-canopy-kintsugi", "chill", "24k Mycelium Neural Vault", "cybergarden-canopy",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
-    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.40 }),
-  look("chill-cathedral-gold", "chill", "AIU Subterranean Gold Sanctuary", "aiu-cyber-cathedral",
+  look("chill-kifs-laser-gold", "chill", "AIU Subterranean Gold KIFS Vault", "demoscene-kifs-laser",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.40 }),
-  look("chill-cathedral-prismatic", "chill", "Chladni Cyber-Cathedral Drift", "aiu-cyber-cathedral",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.05, bloom: 0.10 },
-    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.40 }),
   look("chill-ribbon-aloboi", "chill", "Aloboi Electric Cliff Tunnel", "waveform-ribbon-tunnel",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.10 },
     { colorPalette: "true-neon", shape: "capsule", trailType: "comet", trailLength: 0.12, kaleidoSegments: 0, particleSize: 0.40 }),
@@ -186,32 +207,24 @@ export const CURATED_LOOKS = Object.freeze([
       kineticMode: "off", trailType: "comet", trailLength: 0.12, kaleidoSegments: 12, kaleidoSpin: false,
       oscillationType: "off", particleSize: 0.38, cameraZoom: 1.0 }),
 
-  // ==================== CLUB (18 looks: 60s dwell | 3 spire, 3 canopy, 3 cathedral, 3 ribbon, 3 orbit-3d, 3 kaleido) ====================
-  look("club-spire-kintsugi", "club", "AI: UNDERGROUND Kintsugi Fault Spire", "aiu-kintsugi-spire",
+  // ==================== CLUB (32 looks: 60s dwell | 13 butterchurn, 3 kintsugi-fluid, 3 kifs-laser, 3 ribbon, 6 orbit-3d, 4 kaleido) ====================
+  ...CLUB_MILKDROP_LOOKS,
+  look("club-kintsugi-fluid-monolith", "club", "AIU Diegetic Kintsugi Fluid", "diegetic-kintsugi-fluid",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-spire-highvolt", "club", "Cyan-Orchid Carrier Wave Spire", "aiu-kintsugi-spire",
+  look("club-kintsugi-fluid-neon", "club", "Cyan-Violet Vortex Monolith", "diegetic-kintsugi-fluid",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-spire-hueshift", "club", "Prismatic Pirate Radio Spire", "aiu-kintsugi-spire",
+  look("club-kintsugi-fluid-hueshift", "club", "Prismatic Kintsugi Fault Plume", "diegetic-kintsugi-fluid",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
     { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-canopy-cyan-uv", "club", "Cybergarden Cyan-Ultraviolet Canopy", "cybergarden-canopy",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
-    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-canopy-gold-crimson", "club", "AIU Molten Gold Mycelium Canopy", "cybergarden-canopy",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
-    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-canopy-hueshift", "club", "Active Hue-Shift Neural Canopy", "cybergarden-canopy",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.09, bloom: 0.12 },
-    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-cathedral-brutalist", "club", "AIU Brutalist 24k Cyber-Cathedral", "aiu-cyber-cathedral",
-    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
-    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-cathedral-cyan-orchid", "club", "High-Voltage Cyan-Orchid Megastructure", "aiu-cyber-cathedral",
+  look("club-kifs-laser-reactor", "club", "Demoscene KIFS Laser Reactor", "demoscene-kifs-laser",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("club-cathedral-hueshift", "club", "Prismatic Chladni Cathedral Flythrough", "aiu-cyber-cathedral",
+  look("club-kifs-laser-gold", "club", "AIU Brutalist 24k KIFS Nave", "demoscene-kifs-laser",
+    { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
+    { colorPalette: "golden-cortex", kaleidoSegments: 0, particleSize: 0.42 }),
+  look("club-kifs-laser-hueshift", "club", "Prismatic Cauchy Laser Cathedral", "demoscene-kifs-laser",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.08, bloom: 0.12 },
     { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.42 }),
   look("club-ribbon-prismatic", "club", "Prismatic Hue-Shift Cliff Tunnel", "waveform-ribbon-tunnel",
@@ -228,6 +241,11 @@ export const CURATED_LOOKS = Object.freeze([
     { formationType: "neon-tunnel", flowMode: "physarum", shape: "capsule", particleStyle: "crisp-dot", colorPalette: "true-neon",
       kineticMode: "off", trailType: "comet", trailLength: 0.16, kaleidoSegments: 0, kaleidoSpin: false,
       oscillationType: "off", oscillationAmount: 0.5, oscillationSpeed: 1.1, particleSize: 0.42, cameraZoom: 1.05 }),
+  look("club-physarum-slime", "club", "Physarum Neural Dart Swarm", "particle-swarm-3d",
+    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.07, bloom: 0.11 },
+    { formationType: "free-3d", flowMode: "physarum", shape: "dart", particleStyle: "dart3d", colorPalette: "true-neon",
+      kineticMode: "off", trailType: "comet", trailLength: 0.24, kaleidoSegments: 0, kaleidoSpin: false,
+      oscillationType: "wave", oscillationAmount: 0.45, oscillationSpeed: 1.0, particleSize: 0.44, cameraZoom: 1.0 }),
   look("club-brain-orbit", "club", "Synapse Cortex Orbit", "particle-swarm-3d",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { formationType: "neural-brain", flowMode: "physarum", shape: "capsule", particleStyle: "synapse-node", colorPalette: "golden-cortex",
@@ -270,33 +288,25 @@ export const CURATED_LOOKS = Object.freeze([
       trailType: "electric", trailLength: 0.14, kaleidoSegments: 4, kaleidoSpin: true, oscillationType: "pulse",
       particleSize: 0.44, cameraZoom: 1.0 }),
 
-  // ==================== CHAOS (24 looks: 45s dwell | 3 spire, 3 canopy, 3 cathedral, 3 ribbon, 6 orbit-3d, 6 kaleido) ====================
-  look("chaos-spire-crimson-gold", "chaos", "Blood-Crimson Kintsugi Lightning Spire", "aiu-kintsugi-spire",
+  // ==================== CHAOS (38 looks: 45s dwell | 15 butterchurn, 3 kintsugi-fluid, 3 kifs-laser, 3 ribbon, 8 orbit-3d, 6 kaleido) ====================
+  ...CHAOS_MILKDROP_LOOKS,
+  look("chaos-kintsugi-fluid-crimson", "chaos", "Crimson Magma Kintsugi Vortex", "diegetic-kintsugi-fluid",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
     { colorPalette: "crimson-pulse", kaleidoSegments: 0, particleSize: 0.44 }),
-  look("chaos-spire-platinum", "chaos", "High-Voltage Platinum Broadcast Spire", "aiu-kintsugi-spire",
+  look("chaos-kintsugi-fluid-platinum", "chaos", "Platinum Monolith Fault Storm", "diegetic-kintsugi-fluid",
     { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { colorPalette: "white-static", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("chaos-spire-hyper-hue", "chaos", "Hyper-Spectrum Fault-Line Spire", "aiu-kintsugi-spire",
+  look("chaos-kintsugi-fluid-hyper", "chaos", "Hyper-Spectrum Kintsugi Spire Surge", "diegetic-kintsugi-fluid",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.13, bloom: 0.12 },
     { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.44 }),
-  look("chaos-canopy-crimson", "chaos", "Crimson Vascular Lightning Canopy", "cybergarden-canopy",
+  look("chaos-kifs-laser-crimson", "chaos", "Crimson Laser Reactor Nave", "demoscene-kifs-laser",
     { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
     { colorPalette: "crimson-pulse", kaleidoSegments: 0, particleSize: 0.44 }),
-  look("chaos-canopy-highvolt", "chaos", "Overclocked Cyan-Orchid Spore Canopy", "cybergarden-canopy",
-    { cameraMode: "orbit-3d", hueShift: 0.0, hueCycleSpeed: 0.11, bloom: 0.12 },
-    { colorPalette: "true-neon", kaleidoSegments: 0, particleSize: 0.44 }),
-  look("chaos-canopy-hyper-hue", "chaos", "Prismatic Mycelium Synapse Storm", "cybergarden-canopy",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.14, bloom: 0.12 },
-    { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.44 }),
-  look("chaos-cathedral-crimson", "chaos", "Crimson Laser Subterranean Cathedral", "aiu-cyber-cathedral",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
-    { colorPalette: "crimson-pulse", kaleidoSegments: 0, particleSize: 0.44 }),
-  look("chaos-cathedral-platinum", "chaos", "Platinum Brutalist Megastructure", "aiu-cyber-cathedral",
+  look("chaos-kifs-laser-platinum", "chaos", "Platinum KIFS Obsidian Megastructure", "demoscene-kifs-laser",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.11 },
     { colorPalette: "white-static", kaleidoSegments: 0, particleSize: 0.42 }),
-  look("chaos-cathedral-hyper-hue", "chaos", "Hyper-Spectrum AIU Cyber-Cathedral", "aiu-cyber-cathedral",
-    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.13, bloom: 0.12 },
+  look("chaos-kifs-laser-overdrive", "chaos", "Hyper-Spectrum KIFS Laser Cathedral", "demoscene-kifs-laser",
+    { cameraMode: "beat-bank", hueShift: 0.0, hueCycleSpeed: 0.12, bloom: 0.12 },
     { colorPalette: "full-spectrum", kaleidoSegments: 0, particleSize: 0.44 }),
   look("chaos-ribbon-aloboi", "chaos", "Aloboi Electric Topographic Cliffs", "waveform-ribbon-tunnel",
     { cameraMode: "tunnel-fly", hueShift: 0.0, hueCycleSpeed: 0.0, bloom: 0.12 },
@@ -400,8 +410,8 @@ export function fisherYatesShuffle(items, rng = Math.random) {
 /**
  * Builds a no-repeat, 6-category-interleaving Fisher-Yates shuffle bag for a deck:
  * - Every look in `items` is dealt exactly once per cycle (0 repeats).
- * - Guarantees NO TWO CONSECUTIVE LOOKS share a scene class (`kintsugi-spire`, `cybergarden`,
- *   `cyber-cathedral`, `ribbon-tunnel`, `kaleido`, `orbit-3d`), both inside the cycle and across
+ * - Guarantees NO TWO CONSECUTIVE LOOKS share a scene class (`butterchurn`, `kintsugi-fluid`,
+ *   `kifs-laser`, `ribbon-tunnel`, `kaleido`, `orbit-3d`), both inside the cycle and across
  *   bag reshuffle seams.
  * - Explicitly prevents `bag[0].id === lastId` across bag boundaries.
  */
@@ -416,7 +426,6 @@ export function createShuffleBag(items, { lastId = null, lastCategory = null, rn
     queues.get(cat).push(entry);
   }
 
-  // Fallback for single-category caller arrays
   if (queues.size <= 1) {
     const bag = Array.from(queues.values())[0] || [];
     if (lastId != null && bag.length > 1 && bag[0]?.id === lastId) {
@@ -494,29 +503,39 @@ export function createShuffleBag(items, { lastId = null, lastCategory = null, rn
  * or kaleidoSpin toggle from safe allowlists) without mutating the base look or violating
  * safety invariants (particleSize, trailLength, signature palette fidelity, audio/gain/tier).
  */
-export function applyVisitVariation(baseLook, visitIndex = 0, rng = Math.random) {
-  if (!baseLook || visitIndex <= 0) return baseLook;
+export function applyVisitVariation(baseLook, visitIndex = 0, rng = Math.random, overrideMilkdropMeta = null) {
+  if (!baseLook) return baseLook;
+  if (visitIndex <= 0 && !overrideMilkdropMeta) return baseLook;
+
   const pal = baseLook.particles?.colorPalette;
   const isSignaturePalette = pal === "golden-cortex" || pal === "crimson-pulse" || pal === "white-static";
   const steps = isSignaturePalette ? SIGNATURE_HUE_STEPS : HUE_VARIATION_STEPS;
-  const hueOffset = steps[(visitIndex + Math.floor(rng() * steps.length)) % steps.length];
+  const hueOffset = visitIndex > 0 ? steps[(visitIndex + Math.floor(rng() * steps.length)) % steps.length] : 0;
   const baseHue = Number(baseLook.visual?.hueShift ?? 0);
   const nextHue = Number(Math.max(-0.5, Math.min(0.5, baseHue + hueOffset)).toFixed(2));
 
   const nextVisual = { ...(baseLook.visual || {}), hueShift: nextHue };
-  {
+  if (visitIndex > 0) {
     const curCamIdx = SAFE_CAMERA_VARIATIONS.indexOf(nextVisual.cameraMode || "orbit-3d");
     const camOffset = 1 + (visitIndex % (SAFE_CAMERA_VARIATIONS.length - 1));
     nextVisual.cameraMode = SAFE_CAMERA_VARIATIONS[(Math.max(0, curCamIdx) + camOffset) % SAFE_CAMERA_VARIATIONS.length];
   }
 
   const nextParticles = { ...(baseLook.particles || {}) };
-  if ((nextParticles.kaleidoSegments ?? 0) > 0 && visitIndex % 2 === 1) {
+  if (visitIndex > 0 && (nextParticles.kaleidoSegments ?? 0) > 0 && visitIndex % 2 === 1) {
     nextParticles.kaleidoSpin = !Boolean(nextParticles.kaleidoSpin);
   }
 
+  const milkdropPatch = overrideMilkdropMeta ? {
+    name: `MilkDrop · ${overrideMilkdropMeta.title}`,
+    milkdropPresetId: overrideMilkdropMeta.id,
+    milkdropTitle: overrideMilkdropMeta.title,
+    milkdropAuthor: formatMilkdropAuthorCredit(overrideMilkdropMeta),
+  } : {};
+
   return Object.freeze({
     ...baseLook,
+    ...milkdropPatch,
     visual: Object.freeze(nextVisual),
     particles: Object.freeze(nextParticles),
     visitIndex,
@@ -545,6 +564,13 @@ export function applyLookToPreset(preset, nextLook) {
   };
   delete next.visual.chromaticAberration;
   delete next.visual.godRays;
+
+  if (nextLook.milkdropPresetId && MILKDROP_PRESET_IDS.includes(nextLook.milkdropPresetId)) {
+    next.deck = {
+      ...(next.deck && typeof next.deck === "object" && !Array.isArray(next.deck) ? next.deck : {}),
+      milkdropPresetId: nextLook.milkdropPresetId,
+    };
+  }
 
   const lp = nextLook.particles || {};
   const {
@@ -593,12 +619,30 @@ export class ShowDirector {
     this.bags = { chill: [], club: [], chaos: [] };
     this.lastIdByVibe = { chill: null, club: null, chaos: null };
     this.lastCategoryByVibe = { chill: null, club: null, chaos: null };
+    this.milkdropBag = [];
+    this.lastMilkdropPresetId = null;
     this.visitCounts = new Map();
     this.activeLook = this._drawFromBag(this.vibe);
     this.elapsedSec = 0;
     this.silenceSec = 0;
     this.trackChangeArmed = false;
     this.transitionCount = 0;
+  }
+
+  _drawNextMilkdropMeta() {
+    if (this.milkdropBag.length === 0) {
+      const shuffled = fisherYatesShuffle(MILKDROP_PRESETS, this.rng);
+      if (this.lastMilkdropPresetId && shuffled.length > 1 && shuffled[0]?.id === this.lastMilkdropPresetId) {
+        const swapIdx = 1 + Math.floor(this.rng() * (shuffled.length - 1));
+        const tmp = shuffled[0];
+        shuffled[0] = shuffled[swapIdx];
+        shuffled[swapIdx] = tmp;
+      }
+      this.milkdropBag = shuffled;
+    }
+    const picked = this.milkdropBag.shift() || MILKDROP_PRESETS[0];
+    this.lastMilkdropPresetId = picked.id;
+    return picked;
   }
 
   _drawFromBag(vibe) {
@@ -615,7 +659,16 @@ export class ShowDirector {
     this.visitCounts.set(base.id, visits + 1);
     this.lastIdByVibe[v] = base.id;
     this.lastCategoryByVibe[v] = lookCategory(base);
-    return applyVisitVariation(base, visits, this.rng);
+
+    let overrideMilkdropMeta = null;
+    if (base.sceneId === BUTTERCHURN_SCENE_ID) {
+      if (visits === 0 && base.milkdropPresetId) {
+        this.lastMilkdropPresetId = base.milkdropPresetId;
+      } else {
+        overrideMilkdropMeta = this._drawNextMilkdropMeta();
+      }
+    }
+    return applyVisitVariation(base, visits, this.rng, overrideMilkdropMeta);
   }
 
   _windowForVibe(vibe = this.vibe) {
@@ -661,10 +714,19 @@ export class ShowDirector {
   }
 
   /**
-   * Audio-driven choreography tick.
+   * Audio-driven choreography tick with macro phrase-novelty cuts.
    * STRICT GUARDS: complete no-op when mode === "manual", hold === true, or hidden === true.
    */
-  tick({ deltaSeconds = 0, rms = 0, onset = 0, beat = 0, noiseGateThreshold = 0.015, hidden = false } = {}) {
+  tick({
+    deltaSeconds = 0,
+    rms = 0,
+    onset = 0,
+    beat = 0,
+    phraseNovelty = 0,
+    isPhrase = false,
+    noiseGateThreshold = 0.015,
+    hidden = false,
+  } = {}) {
     const isHidden = hidden === true || (typeof document !== "undefined" && document.hidden === true);
     if (this.mode === "manual" || this.hold || isHidden) {
       return { transitioned: false, reason: "guarded", look: this.activeLook };
@@ -675,6 +737,8 @@ export class ShowDirector {
     const gate = Number.isFinite(noiseGateThreshold) ? Math.max(0.005, noiseGateThreshold) : 0.015;
     const isSilent = !(rms >= gate);
     const strongBeat = onset >= STRONG_ONSET_THRESHOLD || beat === true || beat >= 0.5;
+    const novelty = Number.isFinite(phraseNovelty) ? phraseNovelty : 0;
+    const phrasePeak = isPhrase === true || novelty >= PHRASE_CUT_NOVELTY_THRESHOLD;
 
     if (isSilent) {
       this.silenceSec += dt;
@@ -687,9 +751,15 @@ export class ShowDirector {
     this.silenceSec = 0;
     this.elapsedSec += dt;
 
-    if (this.trackChangeArmed && strongBeat) {
+    if (this.trackChangeArmed && (strongBeat || phrasePeak)) {
       const next = this.nextLook({ reason: "track-change" });
       return { transitioned: true, reason: "track-change", look: next };
+    }
+
+    const hardFloor = Math.max(MINIMUM_DWELL_SECONDS, this.minimumDwellSeconds);
+    if (this.elapsedSec >= hardFloor && phrasePeak) {
+      const next = this.nextLook({ reason: "phrase-cut" });
+      return { transitioned: true, reason: "phrase-cut", look: next };
     }
 
     const win = this._windowForVibe(this.vibe);
@@ -713,6 +783,8 @@ export class ShowDirector {
       activeLookId: this.activeLook?.id || "",
       activeLookName: this.activeLook?.name || "",
       activeLookCategory: lookCategory(this.activeLook),
+      activeMilkdropPresetId: this.activeLook?.milkdropPresetId || "",
+      activeMilkdropAuthor: this.activeLook?.milkdropAuthor || "",
       elapsedSec: Number(this.elapsedSec.toFixed(2)),
       dwellSeconds: win.min,
       minimumDwellSeconds: this.minimumDwellSeconds,
@@ -748,10 +820,75 @@ export function isAllowedBridgeOrigin(origin) {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
 }
 
-const BRIDGE_ACTIONS = Object.freeze(["setMode", "nextLook", "hold", "stop"]);
+export const BRIDGE_ACTIONS = Object.freeze([
+  "setMode",
+  "nextLook",
+  "hold",
+  "stop",
+  "setMilkdropPreset",
+]);
+export const BRIDGE_COOLDOWN_MS = 250;
+export const BRIDGE_MAX_NONCES = 128;
 
 export function parseBridgeCommand(data) {
   if (!data || typeof data !== "object" || data.type !== "zur:command") return null;
   if (!BRIDGE_ACTIONS.includes(data.action)) return null;
   return { action: data.action, value: data.value };
+}
+
+/**
+ * Stateful `#embed=stage` postMessage nonce/requestId deduplicator & transition cooldown guard.
+ * - Rejects replayed non-empty `requestId` / `nonce` tokens (bounded ring buffer of 128 entries).
+ * - Enforces `cooldownMs` (default 250 ms) between mutating look/preset commands (`setMode`, `nextLook`, `setMilkdropPreset`)
+ *   while allowing immediate `stop` and `hold` safety commands.
+ */
+export class BridgeCommandGuard {
+  constructor({ cooldownMs = BRIDGE_COOLDOWN_MS, maxNonces = BRIDGE_MAX_NONCES } = {}) {
+    this.cooldownMs = Number.isFinite(cooldownMs) && cooldownMs >= 0 ? cooldownMs : BRIDGE_COOLDOWN_MS;
+    this.maxNonces = Math.max(16, Math.floor(Number.isFinite(maxNonces) ? maxNonces : BRIDGE_MAX_NONCES));
+    this.seenNonces = new Set();
+    this.nonceOrder = [];
+    this.lastCommandAtMs = -Infinity;
+  }
+
+  accept(data, nowMs = performance.now()) {
+    const cmd = parseBridgeCommand(data);
+    if (!cmd) return null;
+
+    const rawNonce = data.requestId ?? data.nonce;
+    let nonce = null;
+    if (rawNonce != null) {
+      if ((typeof rawNonce !== "string" && typeof rawNonce !== "number") || String(rawNonce).trim() === "") {
+        return null;
+      }
+      nonce = String(rawNonce).trim();
+      if (this.seenNonces.has(nonce)) {
+        return null;
+      }
+    }
+
+    const isCooldownGated = cmd.action === "nextLook"
+      || cmd.action === "setMode"
+      || cmd.action === "setMilkdropPreset";
+    const ts = Number.isFinite(nowMs) ? nowMs : 0;
+    if (isCooldownGated && ts - this.lastCommandAtMs < this.cooldownMs) {
+      return null;
+    }
+
+    if (nonce !== null) {
+      this.seenNonces.add(nonce);
+      this.nonceOrder.push(nonce);
+      while (this.nonceOrder.length > this.maxNonces) {
+        const oldest = this.nonceOrder.shift();
+        this.seenNonces.delete(oldest);
+      }
+    }
+    if (isCooldownGated) {
+      this.lastCommandAtMs = ts;
+    }
+    if (cmd.action === "setMilkdropPreset" && !MILKDROP_PRESET_IDS.includes(cmd.value)) {
+      return { action: cmd.action, value: getMilkdropPresetMeta(cmd.value).id, requestId: nonce };
+    }
+    return nonce !== null ? { ...cmd, requestId: nonce } : cmd;
+  }
 }

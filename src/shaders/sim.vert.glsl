@@ -460,8 +460,10 @@ vec3 cerebrumSurface(vec3 d, float s) {
   vec3 p = vec3(x, y, z);
   // surface-locked +/-0.03 gyri / sulci ridges (driven by the parametric direction, so they ride with the surface)
   float ridge = sin(d.x * 21.0 + 2.2 * sin(d.z * 15.0 + d.y * 4.0)) * cos(d.y * 19.0 + 1.6 * sin(d.z * 11.0));
+  float fineSulci = sin(d.z * 28.0 - 1.9 * cos(d.x * 17.0 + d.y * 13.0)) * sin(d.y * 23.0 + d.x * 9.0);
   vec3 n = normalize(vec3((x - cx) / 0.36, y / 0.36, z / 0.70) + vec3(1e-4));
   p += n * 0.03 * ridge;
+  p += n * (0.022 * fineSulci - 0.026 * (1.0 - abs(ridge)));
   p.x = s * max(s * p.x, BRAIN_GAP * 0.5);                  // the 0.045 longitudinal gap stays empty
   return p;
 }
@@ -563,21 +565,43 @@ vec3 neuralAxonBezierLocal(int axonId, float s) {
 vec3 neuralBrainTarget(float seed, uint uid) {
   vec3 h = hash3(uid ^ 0x1b873593u);
   vec3 localPos = vec3(0.0);
+  uint bucket = uid % 100u;
   if (isCorticalSoma(uid)) {
-    uint somaRank = (uid / 100u) * NEURAL_SOMA_PCT + (uid % NEURAL_SOMA_PCT);
+    uint somaRank = (uid / 100u) * NEURAL_SOMA_PCT + bucket;
     int hubId = int(somaRank & 63u);
     float side = hubId < 32 ? -1.0 : 1.0;
     vec3 jitter = unitSphere(h.xy) * (0.014 * sqrt(h.z));
     localPos = corticalHubLocal(hubId) + jitter;
     localPos.x = side * max(side * localPos.x, BRAIN_GAP * 0.5);
-  } else {
-    uint axonRank = (uid / 100u) * 82u + ((uid % 100u) - NEURAL_SOMA_PCT);
+  } else if (bucket < 44u) {
+    // 26% subcortical 3D Bezier white-matter axon tracts visible inside the translucent folded gyri shell
+    uint axonRank = (uid / 100u) * 26u + (bucket - NEURAL_SOMA_PCT);
     int axonId = int(axonRank & 255u);
     uint slotOnAxon = axonRank >> 8u;
-    float totalAxonAgents = max(float(max(u_count, 1)) * 0.82, 256.0);
+    float totalAxonAgents = max(float(max(u_count, 1)) * 0.26, 256.0);
     float perAxon = max(totalAxonAgents / 256.0, 1.0);
     float s = clamp((float(slotOnAxon) + 0.5 + (seed - 0.5) * 0.35) / perAxon, 0.0, 1.0);
     localPos = neuralAxonBezierLocal(axonId, s);
+  } else {
+    // ZUR v9.0-C: 56% translucent 3D bi-hemispheric folded cortical gyri/sulci shell (82% cerebrum, 11% cerebellum, 7% stem)
+    float region = brainRegion(uid);
+    float side = (uid & 1u) == 0u ? -1.0 : 1.0;
+    vec3 d = unitSphere(h.xy);
+    // Concentrate shell agents along elevated gyri folds so recessed sulci valleys stay dark & carved in 3D
+    float gyriGradX = cos(d.x * 21.0 + 2.2 * sin(d.z * 15.0 + d.y * 4.0));
+    float gyriGradY = -sin(d.y * 19.0 + 1.6 * sin(d.z * 11.0));
+    d = normalize(d + vec3(gyriGradX, gyriGradY, 0.35 * (gyriGradX - gyriGradY)) * 0.055);
+    if (region < BRAIN_CEREBRUM_FRAC) {
+      d.x = side * (0.14 + 0.86 * abs(d.x));
+      d = normalize(d);
+      localPos = cerebrumSurface(d, side) * (0.985 + 0.015 * h.z);
+      localPos.x = side * max(side * localPos.x, BRAIN_GAP * 0.5);
+    } else if (region < BRAIN_CEREBRUM_FRAC + BRAIN_CEREBELLUM_FRAC) {
+      localPos = cerebellumSurface(d);
+      localPos.x = side * max(abs(localPos.x), BRAIN_GAP * 0.35);
+    } else {
+      localPos = brainstemPoint(h);
+    }
   }
   return brainView(localPos) * BRAIN_SCALE;
 }
@@ -1265,12 +1289,14 @@ void main() {
   // ZUR-GH-014 smooth spherical containment (r <= CONTAIN_R_MAX); there is no cubic box clamp anywhere.
   if (u_pulseLayout < 0 && u_formationType != 1) pos = containRadial(pos);
 
-  // NaN / runaway guard (spherical reseed).
-  if (any(isnan(pos)) || any(isinf(pos)) || length(pos) > 40.0) {
+  // NaN / Inf / runaway guard (IEEE-754 exponent-mask check avoids FXC X3577 fast-math isnan warning).
+  uvec3 posExp = floatBitsToUint(pos) & uvec3(0x7f800000u);
+  if (any(equal(posExp, uvec3(0x7f800000u))) || dot(pos, pos) > 1600.0) {
     pos = ballPoint(uid + 17u, 2.0);
     vel = vec3(0.0);
   }
-  if (any(isnan(vel)) || any(isinf(vel))) vel = vec3(0.0);
+  uvec3 velExp = floatBitsToUint(vel) & uvec3(0x7f800000u);
+  if (any(equal(velExp, uvec3(0x7f800000u)))) vel = vec3(0.0);
 
   v_pos = vec4(pos, seed);
   v_vel = vec4(vel, phase);

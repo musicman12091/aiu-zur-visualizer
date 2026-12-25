@@ -13,5 +13,10 @@
     "smoke:gh008": "node tests/smoke-zur-gh-008.mjs",
     "smoke:gh009": "node tests/smoke-zur-gh-009.mjs",
     "smoke:gh010": "node tests/smoke-zur-gh-010.mjs"
+  },
+  "devDependencies": {
+    "butterchurn": "^3.0.0-beta.5",
+    "butterchurn-presets": "^3.0.0-beta.4",
+    "flash-guard": "^0.2.0"
   }
 }

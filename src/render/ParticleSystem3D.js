@@ -204,11 +204,109 @@ const RENDER_UNIFORMS = [
   "u_cameraZoom", "u_particleStyle", "u_colorPalette", "u_formationType", "u_reactivityGain",
   "u_bass", "u_onset", "u_treble", "u_spectralCentroid", "u_kineticMode", "u_megastructure",
   "u_reactivityMode", "u_highMid", "u_hueShift", "u_hueCycleSpeed", "u_neuralPhase",
+  "u_silenceGain", "u_fluxMid", "u_fluxHigh",
 ];
 const POST_UNIFORMS = [
   "u_scene", "u_resolution", "u_kaleidoSegments", "u_kaleidoAngle", "u_kaleidoZoom",
   "u_exposure", "u_blackFloor", "u_viewportXOffset", "u_viewportYOffset", "u_paletteHue", "u_coreSpecular", "u_colorPalette",
 ];
+
+// ZUR v9.0-C: Live full-screen Physarum slime-mold chemotaxis trail background rendered FIRST behind
+// additive "AI: UNDERGROUND" logo particles SECOND (with gl.DEPTH_TEST strictly disabled).
+const LOGO_PHYSARUM_UPDATE_FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+uniform vec4 u_texSize;
+uniform sampler2D u_prevTrail;
+uniform float u_time;
+uniform float u_decay;
+uniform float u_silenceGain;
+uniform float u_bass;
+uniform float u_mid;
+uniform float u_onset;
+uniform int u_frame;
+uniform int u_colorPalette;
+
+out vec4 fragColor;
+
+const float TAU = 6.28318530718;
+
+float physarumField2D(vec2 p, float t) {
+  vec2 q1 = p * 2.35 + vec2(sin(p.y * 1.8 + t * 0.34), cos(p.x * 1.8 - t * 0.29)) * 0.52;
+  float r1 = 1.0 - abs(sin(q1.x) * cos(q1.y) + sin(q1.y * 1.3 - q1.x * 0.7) * 0.5) * 0.72;
+  vec2 q2 = p * 4.70 + vec2(cos(q1.y * 1.6 - t * 0.22), sin(q1.x * 1.6 + t * 0.26)) * 0.38;
+  float r2 = 1.0 - abs(sin(q2.x + q2.y) * cos(q2.x - q2.y));
+  return clamp(r1 * r1 * 0.62 + r2 * r2 * 0.38, 0.0, 1.0);
+}
+
+float ditherIgnTpdf(vec2 fragPx, int frame) {
+  uint uf = uint(max(frame, 0)) & 1023u;
+  float f = float(uf);
+  vec2 p1 = fragPx + f * vec2(5.588238, 3.141592);
+  vec2 p2 = fragPx + (f + 13.0) * vec2(2.718281, 7.389056);
+  float u1 = fract(52.9829189 * fract(dot(p1, vec2(0.06711056, 0.00583715))));
+  float u2 = fract(52.9829189 * fract(dot(p2, vec2(0.06711056, 0.00583715))));
+  return (u1 + u2 - 1.0) * (1.0 / 255.0);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy * u_texSize.zw;
+  vec2 iso = (2.0 * gl_FragCoord.xy - u_texSize.xy) / min(u_texSize.x, u_texSize.y);
+
+  // 3-sensor Physarum chemotaxis gradient steering across the full 1000x1000 / 1332x750 field
+  float eps = 0.035;
+  float fC = physarumField2D(iso, u_time);
+  float fX = physarumField2D(iso + vec2(eps, 0.0), u_time);
+  float fY = physarumField2D(iso + vec2(0.0, eps), u_time);
+  vec2 grad = vec2(fX - fC, fY - fC) / eps;
+  vec2 curl = vec2(grad.y, -grad.x);
+  vec2 flow = (grad * 0.55 + curl * 0.85) * (0.0042 + 0.0034 * clamp(u_bass * 0.6 + u_onset * 0.9, 0.0, 1.5));
+
+  vec2 uvAdv = clamp(uv - flow, u_texSize.zw * 0.5, vec2(1.0) - u_texSize.zw * 0.5);
+  vec3 prev = textureLod(u_prevTrail, uvAdv, 0.0).rgb;
+
+  // Crisp slime-mold filament ridge emission across ~24% of the field (preserving 65%-75% deep obsidian voids)
+  float filament = smoothstep(0.54, 0.72, fC);
+  vec3 baseCol = vec3(0.02, 0.66, 0.96);
+  if (u_colorPalette == 4) {
+    baseCol = mix(vec3(0.88, 0.48, 0.04), vec3(0.04, 0.76, 0.96), clamp(filament, 0.0, 1.0));
+  } else if (u_colorPalette == 3) {
+    baseCol = vec3(0.92, 0.03, 0.06);
+  } else if (u_colorPalette == 2) {
+    baseCol = vec3(0.62, 0.76, 0.92);
+  } else if (u_colorPalette == 1) {
+    float h = fract(length(iso) * 0.35 + u_time * 0.06);
+    baseCol = 0.5 + 0.5 * cos(TAU * (h + vec3(0.0, 0.33, 0.67)));
+  }
+
+  float deposit = filament * (0.085 + 0.115 * clamp(u_mid * 0.6 + u_bass * 0.5 + u_onset * 0.8, 0.0, 1.6));
+  vec3 decayed = max(prev * u_decay - vec3(0.5 / 255.0), vec3(0.0));
+  float dither = ditherIgnTpdf(floor(gl_FragCoord.xy), u_frame) * u_silenceGain;
+  vec3 nextCol = clamp(decayed + baseCol * deposit * u_silenceGain + vec3(dither), vec3(0.0), vec3(1.0));
+  fragColor = vec4(nextCol * step(1e-5, u_silenceGain), 1.0);
+}
+`;
+
+const LOGO_PHYSARUM_BLIT_FRAG = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+
+uniform vec4 u_texSize;
+uniform sampler2D u_physarumTex;
+uniform float u_silenceGain;
+
+out vec4 fragColor;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy * u_texSize.zw;
+  vec3 raw = textureLod(u_physarumTex, uv, 0.0).rgb;
+  float peak = max(raw.r, max(raw.g, raw.b));
+  vec3 trail = min(raw * smoothstep(0.07, 0.24, peak) * 0.052, vec3(0.022)) * u_silenceGain;
+  fragColor = vec4(trail * step(1e-5, u_silenceGain), 1.0);
+}
+`;
 
 /**
  * WebGL2 transform-feedback particle scene. Shares the Stage 1 ShaderHost
@@ -245,6 +343,10 @@ export class ParticleSystem3D {
     this.shock = createShockBuffer(); // every slot starts empty (w < 0), see sim.vert.glsl
     this.logoText = DEFAULT_PARTICLES.attractorText;
     this.logoTargets = sampleLogoTargets(this.logoText, MAX_PARTICLES);
+    this.logoPhysarumTargets = [];
+    this.logoPhysarumRead = 0;
+    this._logoPhysarumWasLit = false;
+    this.lastLogoLayerOrder = [];
     this.viewProj = new Float32Array(16);
     this.view = new Float32Array(16);
     this.proj = new Float32Array(16);
@@ -272,10 +374,19 @@ export class ParticleSystem3D {
       this.trailProgram = link(gl, s.postVert, s.trailFrag, "trail");
       this.postProgram = link(gl, s.postVert, s.kaleidoFrag, "kaleido");
       this.coreProgram = link(gl, s.postVert, s.coreFrag, "fractal-core");
+      this.physarumBgUpdateProgram = link(gl, s.postVert, LOGO_PHYSARUM_UPDATE_FRAG, "logo-physarum-update");
+      this.physarumBgBlitProgram = link(gl, s.postVert, LOGO_PHYSARUM_BLIT_FRAG, "logo-physarum-blit");
       this.simLoc = locations(gl, this.simProgram, SIM_UNIFORMS);
       this.renderLoc = locations(gl, this.renderProgram, RENDER_UNIFORMS);
       this.trailLoc = locations(gl, this.trailProgram, ["u_fade", "u_trailType", "u_trailLength", "u_time"]);
       this.postLoc = locations(gl, this.postProgram, POST_UNIFORMS);
+      this.physarumBgUpdateLoc = locations(gl, this.physarumBgUpdateProgram, [
+        "u_texSize", "u_prevTrail", "u_time", "u_decay", "u_silenceGain",
+        "u_bass", "u_mid", "u_onset", "u_frame", "u_colorPalette",
+      ]);
+      this.physarumBgBlitLoc = locations(gl, this.physarumBgBlitProgram, [
+        "u_texSize", "u_physarumTex", "u_silenceGain",
+      ]);
       this.coreLoc = locations(gl, this.coreProgram, [
         "u_resolution", "u_eye", "u_forward", "u_right", "u_up", "u_palette", "u_time", "u_bass", "u_lowMid", "u_onset", "u_steps",
         "u_cameraZoom", "u_colorPalette", "u_spectralCentroid", "u_hueCycleSpeed", "u_viewportXOffset", "u_viewportYOffset", "u_emission", "u_hueShift",
@@ -383,6 +494,13 @@ export class ParticleSystem3D {
       gl.deleteTexture(this.scene.texture);
       this.scene = null;
     }
+    if (this.logoPhysarumTargets?.length) {
+      for (const tgt of this.logoPhysarumTargets) {
+        if (tgt?.framebuffer) gl.deleteFramebuffer(tgt.framebuffer);
+        if (tgt?.texture) gl.deleteTexture(tgt.texture);
+      }
+      this.logoPhysarumTargets = [];
+    }
     // ZUR v7.1 / v7.4 FirePro V3900 DDR3 bandwidth fast path: RGBA8 color-only offscreen FBO (zero depth buffer).
     this.scene = this._makeSceneTarget(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     this.sceneFormat = "RGBA8";
@@ -390,6 +508,18 @@ export class ParticleSystem3D {
     gl.viewport(0, 0, this.width, this.height);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    const physA = this._makeSceneTarget(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    const physB = this._makeSceneTarget(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    if (physA && physB) {
+      for (const tgt of [physA, physB]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.framebuffer);
+        gl.viewport(0, 0, this.width, this.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      this.logoPhysarumTargets = [physA, physB];
+      this.logoPhysarumRead = 0;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -477,8 +607,18 @@ export class ParticleSystem3D {
     const reactivityIndex = REACTIVITY_MODES.indexOf(reactivityMode);
     const gate = frame.isSilent ? 0 : cleanGate(maxBandEnergy(this.bands), particles.reactivityGain);
     const emission = reactivityEmission(reactivityMode, gate);
+    const perceptual = extras.perceptual || frame.perceptual || null;
+    const rawSilenceGain = Number.isFinite(extras.silenceGain)
+      ? extras.silenceGain
+      : Number.isFinite(frame.silenceGain)
+        ? frame.silenceGain
+        : emission;
+    const silenceGain = (frame.isSilent || emission <= 0.001) ? 0 : Math.min(1, Math.max(0, rawSilenceGain));
+    const fluxMid = perceptual ? Math.max(0, perceptual.fluxMid || 0) : Math.max(0, (frame.onset || 0) * 0.45 * silenceGain);
+    const fluxHigh = perceptual ? Math.max(0, perceptual.fluxHigh || 0) : Math.max(0, (frame.onset || 0) * 0.50 * silenceGain);
     this.cleanGate = gate;
     this.emission = emission;
+    this.silenceGain = silenceGain;
     this.reactivityMode = reactivityMode;
 
     // Predator shockwave ring buffer: audio onset rising edge, or an ambient pulse in silence.
@@ -677,6 +817,74 @@ export class ParticleSystem3D {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
+    // ZUR v9.0-C Keeper 2 Upgrade: For logo-attractor ("AI: UNDERGROUND"), draw the full-screen Physarum
+    // chemotaxis trail background FIRST (with DEPTH_TEST off) before drawing additive logo particles SECOND.
+    this.lastLogoLayerOrder.length = 0;
+    const isLogoScene = !pulse && !extras.megastructure && particles.formationType === "logo-attractor";
+    if (isLogoScene && this.logoPhysarumTargets.length === 2) {
+      if (silenceGain <= 1e-5) {
+        if (this._logoPhysarumWasLit) {
+          for (const tgt of this.logoPhysarumTargets) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.framebuffer);
+            gl.viewport(0, 0, this.width, this.height);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer);
+          gl.viewport(0, 0, this.width, this.height);
+          this._logoPhysarumWasLit = false;
+        }
+      } else {
+        this._logoPhysarumWasLit = true;
+        const readPhys = this.logoPhysarumTargets[this.logoPhysarumRead];
+        const writePhys = this.logoPhysarumTargets[1 - this.logoPhysarumRead];
+        const physDecay = Math.pow(0.88, Math.max(dt * 60, 0.25));
+
+        // Step A: Advance full-screen Physarum slime-mold trail ping-pong buffer (DEPTH_TEST off)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, writePhys.framebuffer);
+        gl.viewport(0, 0, this.width, this.height);
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.disable(gl.BLEND);
+        gl.useProgram(this.physarumBgUpdateProgram);
+        const UL = this.physarumBgUpdateLoc;
+        gl.uniform4f(UL.u_texSize, this.width, this.height, 1 / this.width, 1 / this.height);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, readPhys.texture);
+        gl.uniform1i(UL.u_prevTrail, 0);
+        gl.uniform1f(UL.u_time, t);
+        gl.uniform1f(UL.u_decay, physDecay);
+        gl.uniform1f(UL.u_silenceGain, silenceGain);
+        gl.uniform1f(UL.u_bass, frame.bass || 0);
+        gl.uniform1f(UL.u_mid, frame.mid || 0);
+        gl.uniform1f(UL.u_onset, onset);
+        gl.uniform1i(UL.u_frame, Number.isInteger(extras.frameIndex) ? extras.frameIndex : this.framesRendered);
+        gl.uniform1i(UL.u_colorPalette, paletteIndex);
+        gl.bindVertexArray(this.emptyVao);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        this.logoPhysarumRead = 1 - this.logoPhysarumRead;
+
+        // Step B (FIRST): Draw Physarum trail background into scene FBO (DEPTH_TEST off)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer);
+        gl.viewport(0, 0, this.width, this.height);
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(this.physarumBgBlitProgram);
+        const BL = this.physarumBgBlitLoc;
+        gl.uniform4f(BL.u_texSize, this.width, this.height, 1 / this.width, 1 / this.height);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, writePhys.texture);
+        gl.uniform1i(BL.u_physarumTex, 0);
+        gl.uniform1f(BL.u_silenceGain, silenceGain);
+        gl.bindVertexArray(this.emptyVao);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this.lastLogoLayerOrder.push("physarum-trail");
+      }
+    }
+
     // ZUR-GH-013: only dart3d (PARTICLE_STYLES index 1) draws the 12-vertex cone (TRIANGLES); crisp-dot / synapse-node /
     // star-streak bind the 4-vertex billboard quad (TRIANGLE_STRIP).
     const dart = styleIndex === 1;
@@ -687,6 +895,7 @@ export class ParticleSystem3D {
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     // ZUR-GH-013: every style is additive; crisp pinpoints are bounded by crispDotExposure(), darts by crowdNorm.
+    gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(this.renderProgram);
     const R = this.renderLoc;
@@ -711,6 +920,9 @@ export class ParticleSystem3D {
     gl.uniform1f(R.u_hueShift, visual?.hueShift || 0);
     if (R.u_hueCycleSpeed) gl.uniform1f(R.u_hueCycleSpeed, visual?.hueCycleSpeed || 0);
     if (R.u_neuralPhase) gl.uniform1f(R.u_neuralPhase, this.neuralPhase);
+    if (R.u_silenceGain) gl.uniform1f(R.u_silenceGain, silenceGain);
+    if (R.u_fluxMid) gl.uniform1f(R.u_fluxMid, fluxMid);
+    if (R.u_fluxHigh) gl.uniform1f(R.u_fluxHigh, fluxHigh);
     gl.uniform1f(R.u_size, particles.particleSize);
     gl.uniform1f(R.u_particleSize, particles.particleSize);
     gl.uniform1f(R.u_activeCount, count);
@@ -739,6 +951,9 @@ export class ParticleSystem3D {
     gl.bindVertexArray(this.renderVaos[this.read]);
     if (dart && dartVerts === 12) gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, count);
     else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    if (isLogoScene && silenceGain > 1e-5) {
+      this.lastLogoLayerOrder.push("logo-additive");
+    }
     gl.bindVertexArray(null);
     gl.depthMask(true);
 
@@ -788,6 +1003,8 @@ export class ParticleSystem3D {
       dartVerts: this.dartVerts,
       cleanGate: this.cleanGate ?? 0,
       emission: this.emission ?? 0,
+      silenceGain: this.silenceGain ?? 0,
+      lastLogoLayerOrder: [...this.lastLogoLayerOrder],
       reactivityMode: this.reactivityMode || "true-gate",
       trailKeep: this.lastKeep ?? 0,
       coreEye: this.coreEye,

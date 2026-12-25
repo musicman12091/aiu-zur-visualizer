@@ -28,6 +28,7 @@ flat in float v_region;
 flat in float v_spark;
 flat in vec4 v_style;
 flat in float v_band;
+flat in float v_gyriShell;
 
 uniform int u_formationType;     // 5 logo-attractor, 6 neural-brain
 uniform int u_pulseLayout;       // -1 = swarm scene, 0 band-clouds, 1 geodesic-sphere, 2 wave-grid
@@ -224,7 +225,7 @@ void shade() {
       if (sPeak > 1e-4 && sPeak < 0.92) base *= 0.92 / sPeak;
     }
     float lum = v_tint * u_radianceScale * exposure * energyNorm * paletteBoost * logoBoost * CRISP_DOT_GAIN;
-    if (cortexSoma) lum *= CORTEX_SOMA_ALPHA * 1.6;
+    if (cortexSoma) lum *= CORTEX_SOMA_ALPHA * (v_gyriShell > 0.5 ? 0.92 : 1.6);
     if (u_formationType == 6 && v_axon > 0.5 && !cortexFiring) lum *= CORTEX_AXON_BASELINE * 2.2;
     vec3 outC = base * shape * lum;
     if (v_spark > 0.5) {

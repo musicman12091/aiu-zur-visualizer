@@ -299,6 +299,31 @@ export function sampleCanyonColor({
 export const sampleSkirtColor = sampleCanyonColor;
 
 /**
+ * ZUR v9.0-C: Deterministic JS mirror of RIBBON_FRAG's high-frequency `trebAtt` + `fluxHigh`
+ * traveling crest shimmer along the ~36-deg 3D WaveformRibbonTunnel ridges (strictly 0 on silence).
+ */
+export function computeCrestShimmer({
+  theta = 0,
+  age = 0.25,
+  peak = 0.8,
+  trebAtt = 1.0,
+  fluxHigh = 0.4,
+  shimmerPhase = 1.2,
+  emission = 1,
+  energy = 1,
+} = {}) {
+  const activeGate = emission > 0.001 && energy > 0.001 ? 1 : 0;
+  if (!activeGate) return 0;
+  const pk = clamp01(peak);
+  const ag = clamp01(age);
+  const drive = Math.min(1.6, Math.max(0, 0.42 * Math.max(0, trebAtt) + 1.35 * Math.max(0, fluxHigh))) * activeGate;
+  if (drive <= 0) return 0;
+  const waveA = 0.5 + 0.5 * Math.sin(theta * 14.0 - shimmerPhase * 1.55 + ag * 18.0);
+  const waveB = 0.5 + 0.5 * Math.cos(theta * 22.0 + shimmerPhase * 1.15 - ag * 26.0);
+  return Math.pow(Math.max(waveA * waveB, 1e-8), 2.2) * drive * (0.45 + 0.55 * pk);
+}
+
+/**
  * Deterministic JS mirror of the GLSL (t, peakHeight, palette) contour color ramp.
  * Active inner core strictly satisfies max(R, G, B) >= 0.90 (never uniform Rec. 709 luma).
  */
@@ -483,6 +508,7 @@ out float v_across;
 out float v_peak;
 out float v_age;
 out float v_energy;
+out vec2 v_worldXY;
 
 void main() {
   vec3 viewPos = worldToView(a_worldPos);
@@ -491,6 +517,7 @@ void main() {
   v_peak = a_ribbonMeta.y;
   v_age = a_ribbonMeta.z;
   v_energy = a_ribbonMeta.w;
+  v_worldXY = a_worldPos.xy;
 }
 `;
 
@@ -504,6 +531,9 @@ uniform float u_time;
 uniform float u_onset;
 uniform float u_bass;
 uniform float u_gain;
+uniform float u_trebAtt;
+uniform float u_fluxHigh;
+uniform float u_shimmerPhase;
 uniform int u_paletteMode;
 uniform sampler2D u_audioTex;
 
@@ -511,6 +541,7 @@ in float v_across;
 in float v_peak;
 in float v_age;
 in float v_energy;
+in vec2 v_worldXY;
 out vec4 fragColor;
 
 const float TAU = 6.28318530718;
@@ -628,6 +659,17 @@ void main() {
   vec3 hotRim = (u_paletteMode == 1 || u_paletteMode == 2) ? vec3(1.0, 0.965, 0.86) : vec3(1.0);
   vec3 col = mix(tinted, hotRim, 0.62 * innerWeight + 0.30 * pk * smoothstep(0.85, 0.0, age));
 
+  // ZUR v9.0-C: High-frequency trebAtt + fluxHigh incandescent gold/cyan shimmer ripples traveling along 3D crests
+  float theta = atan(v_worldXY.y, v_worldXY.x);
+  float shimmerDrive = clamp(0.42 * u_trebAtt + 1.35 * u_fluxHigh, 0.0, 1.6) * activeGate;
+  float waveA = 0.5 + 0.5 * sin(theta * 14.0 - u_shimmerPhase * 1.55 + age * 18.0);
+  float waveB = 0.5 + 0.5 * cos(theta * 22.0 + u_shimmerPhase * 1.15 - age * 26.0);
+  float crestShimmer = pow(max(waveA * waveB, 1e-8), 2.2) * shimmerDrive * (0.45 + 0.55 * pk);
+  vec3 shimmerTint = (u_paletteMode == 1 || u_paletteMode == 2)
+    ? vec3(1.0, 0.94, 0.72)
+    : vec3(0.80, 0.98, 1.0);
+  col = mix(col, shimmerTint, clamp(crestShimmer * 0.58, 0.0, 0.75));
+
   float maxRad = max(col.r, max(col.g, col.b));
   float portalFloor = mix(0.0, 0.94, smoothstep(0.20, 0.0, age));
   float radScale = maxRad > 1e-4 ? max(1.0, portalFloor / maxRad) : 1.0;
@@ -635,7 +677,7 @@ void main() {
 
   float outerFade = 1.0 - smoothstep(0.94, 1.0, age) * 0.16;
   float ringVis = clamp(v_energy * 1.38, 0.0, 1.0) * outerFade * activeGate;
-  float intensity = clamp((1.08 + 0.18 * u_gain + 0.12 * sparkle + 0.20 * pk) * activeGate, 0.0, 1.48);
+  float intensity = clamp((1.08 + 0.18 * u_gain + 0.12 * sparkle + 0.20 * pk + 0.24 * crestShimmer) * activeGate, 0.0, 1.55);
   fragColor = vec4(min(col * intensity, vec3(1.0)), edgeAA * ringVis);
 }
 `;
@@ -983,6 +1025,7 @@ export class WaveformRibbonTunnel {
     this.canyonVerts = new Float32Array(CANYON_STRIP_COUNT * VERTS_PER_STRIP * CANYON_FLOATS_PER_VERT);
     this.ribbonVerts = new Float32Array(RING_COUNT * VERTS_PER_STRIP * RIBBON_STRIDE_FLOATS);
     this.time = 0;
+    this.shimmerPhase = 0;
     this.init();
   }
 
@@ -1034,6 +1077,9 @@ export class WaveformRibbonTunnel {
       onset: gl.getUniformLocation(this.ribbonProg, "u_onset"),
       bass: gl.getUniformLocation(this.ribbonProg, "u_bass"),
       gain: gl.getUniformLocation(this.ribbonProg, "u_gain"),
+      trebAtt: gl.getUniformLocation(this.ribbonProg, "u_trebAtt"),
+      fluxHigh: gl.getUniformLocation(this.ribbonProg, "u_fluxHigh"),
+      shimmerPhase: gl.getUniformLocation(this.ribbonProg, "u_shimmerPhase"),
       paletteMode: gl.getUniformLocation(this.ribbonProg, "u_paletteMode"),
       audioTex: gl.getUniformLocation(this.ribbonProg, "u_audioTex"),
     };
@@ -1048,6 +1094,7 @@ export class WaveformRibbonTunnel {
     audioData,
     audioTexture,
     frame,
+    perceptual = null,
     width,
     height,
     viewportXOffset = 0,
@@ -1063,7 +1110,13 @@ export class WaveformRibbonTunnel {
   }) {
     if (!this.ready || !this.gl) return;
     const gl = this.gl;
-    this.time += Math.min(frame?.delta ?? 0.016, 0.05);
+    const dt = Math.min(Math.max(frame?.delta ?? 0.016, 0), 0.05);
+    this.time += dt;
+
+    const p = perceptual || frame?.perceptual || null;
+    const trebAtt = p ? Math.max(0, p.trebAtt || 0) : Math.max(0, (frame?.high ?? 0) * 1.25);
+    const fluxHigh = p ? Math.max(0, p.fluxHigh || 0) : Math.max(0, (frame?.onset ?? 0) * 0.45);
+    this.shimmerPhase = (this.shimmerPhase + dt * (2.6 + 7.5 * Math.min(fluxHigh, 1.5) + 2.4 * Math.min(trebAtt, 2.0))) % 4096;
 
     const onset = frame?.onset ?? 0;
     this.buffer.pushFrame(audioData, {
@@ -1313,6 +1366,9 @@ export class WaveformRibbonTunnel {
       if (this.ribbonLoc.onset) gl.uniform1f(this.ribbonLoc.onset, onset);
       if (this.ribbonLoc.bass) gl.uniform1f(this.ribbonLoc.bass, frame?.bass ?? 0);
       gl.uniform1f(this.ribbonLoc.gain, gain);
+      if (this.ribbonLoc.trebAtt) gl.uniform1f(this.ribbonLoc.trebAtt, trebAtt);
+      if (this.ribbonLoc.fluxHigh) gl.uniform1f(this.ribbonLoc.fluxHigh, fluxHigh);
+      if (this.ribbonLoc.shimmerPhase) gl.uniform1f(this.ribbonLoc.shimmerPhase, this.shimmerPhase);
       gl.uniform1i(this.ribbonLoc.paletteMode, paletteMode);
       if (this.ribbonLoc.audioTex) gl.uniform1i(this.ribbonLoc.audioTex, AUDIO_TEX_UNIT);
 
