@@ -27,7 +27,7 @@ uniform float u_waveSpeed;
 uniform vec4 u_shock[4];     // xyz origin, w birth time (< 0 = empty)
 uniform sampler2D u_neighbors; // RGBA32F, 2 texels per agent, 256 agents per row
 uniform int u_useNeighbors;
-uniform int u_formationType;     // 0 free-3d, 1 neon-tunnel, 2 polygon-rings, 3 supernova-shell, 4 fractal-core, 5 logo-attractor, 6 neural-brain, 7 living-galaxy, 8 supermassive-blackhole, 9 wormhole, 10 harmonic-ferrofluid
+uniform int u_formationType;     // 0 free-3d, 1 neon-tunnel, 2 polygon-rings, 3 supernova-shell, 4 fractal-core, 5 logo-attractor, 6 neural-brain, 7 living-galaxy, 8 supermassive-blackhole, 9 wormhole, 10 harmonic-ferrofluid, 11..20 ZUR v9.1 (see "ZUR v9.1 formations")
 uniform int u_oscillationType;   // 0 off, 1 wave, 2 helix, 3 bounce, 4 pulse
 uniform float u_oscillationAmount;
 uniform float u_oscillationSpeed;
@@ -815,6 +815,370 @@ vec3 wormholeTarget(float seed, uint uid) {
   return p * WORMHOLE_SCALE;
 }
 
+// ---- ZUR v9.1 formations (ids 11..20). New ids only: every branch above is unchanged. ---------------------------
+// ids 11..16 are the L2-optimized [8k] line formations: 8,192 agents x 32 B = 256 KB of transform-feedback state.
+// Each agent is a bead on a 1-D track: track = id % K and u = fract(float(id) * 0.61803398875) is its arc-length
+// parameter, so a crisp-dot line stays evenly beaded. Bead jitter <= L2_JITTER, tether >= L2_TETHER_MIN,
+// flow curl <= L2_CURL_CAP x radius. ids 17..20 are multi-tier (any count) and use hashed surface / volume targets.
+// FXC rules used throughout: no isnan / isinf, no normalize() or atan() of a possibly-zero vector, clamped pow()
+// bases, uint casts before % and >>, constant loop bounds, one return per function.
+const float GOLDEN_U = 0.61803398875;
+const float L2_JITTER = 0.012;
+const float L2_TETHER_MIN = 5.2;
+const float L2_PULL = 49.0;                 // omega0 = 7 rad/s: a bead is back on its track ~0.3 s after a formation change
+const float L2_CURL_CAP = 0.10;
+const float L2_FLOW_SCALE = 0.35;
+// Spring damping 2.6 + 7.4 = 10, plus the flow-mode drag (0.9 .. 3.7) and the true-gate quiet drag (0 .. 5): total
+// 10.9 .. 18.7 against a critical 2 * sqrt(49) = 14, so beads neither ring along the track nor creep back to it.
+const float L2_EXTRA_DAMP = 7.4;
+const float L2_IMPULSE = 0.05;              // share of the generic onset / bass impulses a line bead receives
+const float V91_IMPULSE = 0.30;             // same for the multi-tier ids 17..20 (structured shapes take 0.35)
+const float V91_MULTI_PULL = 20.0;          // ids 18..20: tether for crisp nodal lines / rings / funnel wall
+const float V91_MULTI_DAMP = 3.0;
+const float V91_BOUND = 4.0;                // ids >= 11 are held inside clamp(pos, vec3(-4.0), vec3(4.0))
+
+bool l2Formation() {
+  return u_formationType >= 11 && u_formationType <= 16;
+}
+
+// u = fract(float(id) * 0.61803398875), summed in two 12-bit halves so it stays exact above 4,096 agents.
+float goldenU(uint id) {
+  float lowPart = float(id & 4095u) * GOLDEN_U;
+  float highPart = float(id >> 12u) * 0.46721792;   // fract(4096 * 0.61803398875)
+  return fract(lowPart + highPart);
+}
+
+// Unit vector that is safe for a zero input (never normalize(0)).
+vec3 safeDir(vec3 v) {
+  return v * inversesqrt(max(dot(v, v), 1e-8));
+}
+
+vec3 l2Jitter(uint id) {
+  return (hash3(id ^ 0x1b873593u) - 0.5) * (2.0 * L2_JITTER);
+}
+
+// 11 trefoil-torus-knot: three strands of a (3,5) torus knot. Bass swells the tube, onsets send a ripple down it.
+const float KNOT_RING = 2.0;
+const float KNOT_TUBE = 0.85;
+vec3 trefoilKnotTarget(uint uid) {
+  uint strand = uid % 3u;
+  float u = goldenU(uid);
+  float bass = clamp(u_bass, 0.0, 1.5);
+  float onset = clamp(u_onset, 0.0, 1.0);
+  // Arc-length u: speed^2 = M (1 + a1 cos 5t + a2 cos 10t), so s = t + 0.1 a1 sin 5t + 0.05 a2 sin 10t (first order),
+  // inverted with two fixed-point steps.
+  float m = 9.0 * (KNOT_RING * KNOT_RING + 0.5 * KNOT_TUBE * KNOT_TUBE) + 25.0 * KNOT_TUBE * KNOT_TUBE;
+  float a1 = 18.0 * KNOT_RING * KNOT_TUBE / m;
+  float a2 = 4.5 * KNOT_TUBE * KNOT_TUBE / m;
+  float s = TAU * (u + u_time * 0.015);
+  float t = s;
+  for (int i = 0; i < 2; i++) {
+    t = s - (0.1 * a1 * sin(5.0 * t) + 0.05 * a2 * sin(10.0 * t));
+  }
+  float psi = 5.0 * t + float(strand) * (TAU / 9.0);
+  float phi = 3.0 * t;
+  float tube = KNOT_TUBE * (1.0 + 0.30 * bass) + 0.20 * onset * sin(7.0 * t - u_time * 6.0);
+  float ring = KNOT_RING + tube * cos(psi);
+  return vec3(ring * cos(phi), tube * sin(psi), ring * sin(phi)) + l2Jitter(uid);
+}
+
+// 12 double-helix-dna: id % 40 -> 13 beads on strand A, 13 on strand B (65%), 14 on the 28 base-pair rungs (35%).
+const float DNA_HALF_HEIGHT = 3.0;
+const float DNA_RADIUS = 1.45;
+const float DNA_TURNS = 3.5;
+const float DNA_RUNGS = 28.0;
+vec3 doubleHelixTarget(uint uid) {
+  uint cls = uid % 40u;
+  float u = goldenU(uid);
+  float bass = clamp(u_bass, 0.0, 1.5);
+  float mid = clamp(u_mid, 0.0, 1.5);
+  float along = u;            // 0..1 up the axis (constant-speed helix: u is already arc length)
+  float across = 1.0;         // +1 strand A, -1 strand B, -1..1 along a rung
+  if (cls >= 26u) {
+    float rung = float((uid / 40u) % 28u);
+    along = (rung + 0.5) / DNA_RUNGS;
+    across = 1.0 - 2.0 * u;
+  } else if (cls >= 13u) {
+    across = -1.0;
+  }
+  float y = (along * 2.0 - 1.0) * DNA_HALF_HEIGHT;
+  float ripple = sin(y * 2.4 - u_time * 5.0);
+  float radius = DNA_RADIUS * (1.0 + 0.16 * bass + 0.22 * mid * ripple);
+  float a = along * DNA_TURNS * TAU + u_time * 0.45;
+  vec3 p = vec3(cos(a) * radius * across, y, sin(a) * radius * across);
+  p.x += 0.22 * mid * sin(y * 1.3 - u_time * 3.2);     // travelling lateral ripple
+  float c = cos(0.30);
+  float sn = sin(0.30);
+  return vec3(p.x * c - p.y * sn, p.x * sn + p.y * c, p.z) + l2Jitter(uid);
+}
+
+// 13 lissajous-harmonograph: four ribbon lanes of a 3:4:5 Lissajous figure. Mids open the lanes, treble shimmers.
+vec3 lissajousScopeTarget(uint uid) {
+  uint lane = uid % 4u;
+  float u = goldenU(uid);
+  float mid = clamp(u_mid, 0.0, 1.5);
+  float treble = clamp(u_bands[4], 0.0, 1.5);
+  float fl = float(lane);
+  vec3 amp = vec3(2.85, 2.45, 2.85);
+  float delta = (fl - 1.5) * (0.05 + 0.045 * mid);
+  vec3 ph = vec3(u_time * 0.11 + delta, u_time * 0.05, 1.5707963 + u_time * 0.07 - delta);
+  // Arc-length u: speed^2 = M + 0.5 * sum((f A)^2 cos(2 f t + 2 ph)); three fixed-point steps (contraction <= 0.5).
+  vec3 w = vec3(9.0, 16.0, 25.0) * amp * amp;
+  float m = 0.5 * (w.x + w.y + w.z);
+  float s = TAU * (u + u_time * 0.008);
+  float t = s;
+  for (int i = 0; i < 3; i++) {
+    t = s - (w.x * sin(6.0 * t + 2.0 * ph.x) / 6.0
+           + w.y * sin(8.0 * t + 2.0 * ph.y) / 8.0
+           + w.z * sin(10.0 * t + 2.0 * ph.z) / 10.0) / (4.0 * m);
+  }
+  vec3 p = amp * sin(vec3(3.0, 4.0, 5.0) * t + ph) * (1.0 + 0.10 * mid);
+  p.y += 0.05 * treble * sin(42.0 * t + u_time * 9.0 + fl * 1.7);
+  return p + l2Jitter(uid);
+}
+
+// 14 sacred-merkaba: 4 tetrahedra x 6 edges = 24 edge tracks. The outer star tetrahedron counter-rotates (apex-up
+// one way, apex-down the other) and swells with sub; the inner one spins faster and swells with bass.
+vec3 tetraVertex(int index) {
+  vec3 v = vec3(1.0, 1.0, 1.0);
+  if (index == 1) v = vec3(1.0, -1.0, -1.0);
+  else if (index == 2) v = vec3(-1.0, 1.0, -1.0);
+  else if (index == 3) v = vec3(-1.0, -1.0, 1.0);
+  return v * 0.57735026919;
+}
+vec3 sacredMerkabaTarget(uint uid) {
+  uint track = uid % 24u;
+  int tetra = int(track / 6u);       // 0 outer up, 1 outer down, 2 inner up, 3 inner down
+  int edge = int(track % 6u);        // (0,1) (0,2) (0,3) (1,2) (1,3) (2,3)
+  float u = goldenU(uid);
+  int ia = edge < 3 ? 0 : (edge < 5 ? 1 : 2);
+  int ib = edge < 3 ? edge + 1 : (edge == 3 ? 2 : 3);
+  vec3 p = mix(tetraVertex(ia), tetraVertex(ib), u);
+  // stand the tetrahedron on its (1,1,1) apex: rotate that vertex onto +Y (constant unit axis, angle acos(1/sqrt 3))
+  p = rotateAxis(p, vec3(-0.70710678, 0.0, 0.70710678), 0.95531662);
+  bool inner = tetra >= 2;
+  bool down = tetra == 1 || tetra == 3;
+  if (down) p = -p;
+  float sub = clamp(u_sub, 0.0, 1.5);
+  float bass = clamp(u_bass, 0.0, 1.5);
+  float scale = inner ? 2.1 * (1.0 + 0.30 * bass) : 3.3 * (1.0 + 0.05 * sub);
+  float spin = u_time * (inner ? 0.80 : 0.42) * (down ? -1.0 : 1.0);
+  return rotateY(p * scale, spin) + l2Jitter(uid);
+}
+
+// 15 mobius-infinity-ribbon: 12 lanes across a ribbon that follows a lifted figure-8 with one half twist per lap,
+// so lane j comes back as lane 11 - j. t is never wrapped, which keeps cos(t / 2) continuous (no lane teleport).
+const vec3 MOBIUS_AXES = vec3(2.85, 1.2, 1.6);    // x half-span, y lift (keeps the loop 3-D from every orbit angle), z half-span
+const float MOBIUS_WIDTH = 1.05;                  // ribbon width: 12 lanes 0.095 apart, so each track reads on its own
+vec3 mobiusRibbonTarget(uint uid) {
+  uint lane = uid % 12u;
+  float u = goldenU(uid);
+  float bass = clamp(u_bass, 0.0, 1.5);
+  float treble = clamp(u_bands[4], 0.0, 1.5);
+  vec3 ax2 = MOBIUS_AXES * MOBIUS_AXES;
+  // Arc-length u: speed^2 = M (1 + alpha cos 2t + beta cos 4t), s = t + alpha / 4 sin 2t + beta / 8 sin 4t.
+  float m = 0.5 * ax2.x + 0.5 * ax2.y + 2.0 * ax2.z;
+  float alpha = 0.5 * (ax2.x - ax2.y) / m;
+  float beta = 2.0 * ax2.z / m;
+  float s = TAU * (u + u_time * 0.02);
+  float t = s;
+  for (int i = 0; i < 3; i++) {
+    t = s - (0.25 * alpha * sin(2.0 * t) + 0.125 * beta * sin(4.0 * t));
+  }
+  vec3 center = vec3(MOBIUS_AXES.x * sin(t), MOBIUS_AXES.y * cos(t), MOBIUS_AXES.z * sin(2.0 * t));
+  vec3 tangent = safeDir(vec3(MOBIUS_AXES.x * cos(t), -MOBIUS_AXES.y * sin(t), 2.0 * MOBIUS_AXES.z * cos(2.0 * t)));
+  vec3 side = safeDir(cross(vec3(0.0, 1.0, 0.0), tangent));
+  vec3 lift = cross(tangent, side);
+  float halfTwist = 0.5 * t;
+  float offset = (float(lane) / 11.0 - 0.5) * MOBIUS_WIDTH * (1.0 + 0.25 * bass);
+  offset += 0.02 * treble * sin(9.0 * t + u_time * 7.0 + float(lane));
+  return center + (side * cos(halfTwist) + lift * sin(halfTwist)) * offset + l2Jitter(uid);
+}
+
+// 16 bipolar-magnetic-dipole: 24 field lines r = L sin^2(theta), L in [0.24, 2.9]. Beads that would fall inside the
+// star (r < 0.22) feed the two polar jets instead. Arc length along a line is S(c) with c = cos(theta), solved by Newton.
+const float DIPOLE_L_MIN = 0.24;
+const float DIPOLE_L_MAX = 2.9;
+const float DIPOLE_CORE_R = 0.22;
+const float DIPOLE_ARC_HALF = 1.38017;     // S(1)
+float dipoleArc(float c) {
+  float q = sqrt(1.0 + 3.0 * c * c);
+  return 0.5 * (c * q + log(1.7320508 * c + q) * 0.57735027);   // log argument >= 0.268 on [-1, 1]
+}
+vec3 pulsarDipoleTarget(uint uid) {
+  uint line = uid % 24u;
+  float u = goldenU(uid);
+  float fl = float(line);
+  float bass = clamp(u_bass, 0.0, 1.5);
+  float onset = clamp(u_onset, 0.0, 1.0);
+  float treble = clamp(u_bands[4], 0.0, 1.5);
+  // shells are spaced toward the outer field (exponent 0.5) so the 24 lines do not crowd the star
+  float shell = mix(DIPOLE_L_MIN, DIPOLE_L_MAX, pow(clamp(fl / 23.0, 0.0, 1.0), 0.5)) * (1.0 + 0.10 * bass);
+  float az = fl * 2.39996323 + u_time * 0.35;
+  float goal = (2.0 * u - 1.0) * DIPOLE_ARC_HALF;
+  float c = clamp(2.0 * u - 1.0, -1.0, 1.0);
+  for (int i = 0; i < 3; i++) {
+    c = clamp(c - (dipoleArc(c) - goal) / sqrt(1.0 + 3.0 * c * c), -1.0, 1.0);
+  }
+  float s2 = max(1.0 - c * c, 0.0);
+  float st = sqrt(s2);
+  float r = shell * s2;
+  vec3 p = vec3(st * cos(az), c, st * sin(az)) * r;
+  if (r < DIPOLE_CORE_R) {
+    float pole = c < 0.0 ? -1.0 : 1.0;
+    float h = fract(hashf(uid ^ 0x2545f491u) + u_time * 0.35);
+    float jetLength = 1.9 + 0.8 * onset + 0.2 * treble;
+    float ja = hashf(uid ^ 0x68e31da4u) * TAU + u_time * 2.0;
+    float jr = (0.05 + 0.26 * h) * sqrt(hashf(uid ^ 0x3c6ef372u));   // beam cone: 0.05 at the star, 0.31 at the tip
+    p = vec3(cos(ja) * jr, pole * (DIPOLE_CORE_R + h * jetLength), sin(ja) * jr);
+  }
+  // magnetic axis tilted 22 degrees off the spin axis, precessing
+  p = rotateAxis(p, vec3(0.0, 0.0, 1.0), 0.38);
+  return rotateY(p, u_time * 0.22) + l2Jitter(uid);
+}
+
+// 17 lorenz-strange-attractor: agents ride the Lorenz vector field (sigma 10, rho 28, beta 8/3) in a wing space
+// normalised to [-1.15, 1.15]; the target leads each agent along the flow, and both wing eyes repel inside r < 0.16.
+// The target is a velocity command (target - pos = flow * lead), and main() adds LORENZ_EXTRA_DAMP so the velocity
+// relaxes onto the field in ~0.05 s: agents trace the real attractor instead of an inertial limit cycle.
+const float LORENZ_SPAN = 1.15;
+const float LORENZ_SCALE = 2.7;
+const float LORENZ_EYE_R = 0.16;
+const float LORENZ_LEAD = 1.0;
+const float LORENZ_EXTRA_DAMP = 14.0;
+vec3 lorenzButterflyTarget(vec3 pos) {
+  vec3 q = clamp(pos / LORENZ_SCALE, vec3(-LORENZ_SPAN), vec3(LORENZ_SPAN));
+  float lx = q.x * 17.4;
+  float ly = q.z * 23.5;
+  float lz = q.y * 20.4 + 24.5;
+  vec3 d = vec3(10.0 * (ly - lx), lx * (28.0 - lz) - ly, lx * ly - 2.6666667 * lz);
+  vec3 flow = vec3(d.x / 17.4, d.z / 20.4, d.y / 23.5);
+  // lead 0.40 .. 1.04: with pull 7 over ~21 of total damping the wings turn at 0.13 .. 0.35 Lorenz time units / s
+  float rate = 0.40 * (1.0 + 0.8 * clamp(u_bass, 0.0, 1.5) + 0.4 * clamp(u_rms, 0.0, 1.0));
+  vec3 push = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    float side = i == 0 ? 1.0 : -1.0;
+    vec3 off = q - vec3(0.4877 * side, 0.1225, 0.3611 * side);
+    float r2 = dot(off, off);
+    push += off * inversesqrt(max(r2, 1e-8)) * max(LORENZ_EYE_R - sqrt(r2), 0.0);
+  }
+  return (q + flow * rate * LORENZ_LEAD + push * 6.0) * LORENZ_SCALE;
+}
+
+// 18 chladni-cymatic-plate: a square plate pitched 38 degrees. 62% of agents are sand that settles on the nodal
+// lines of the (n, m) mode cos(n pi x) cos(m pi y) - cos(m pi x) cos(n pi y) = 0; 38% ride the membrane so the
+// antinodes visibly swing with sub / bass. Modes cross-fade on a fixed clock.
+const float CHLADNI_HALF = 2.9;
+const float CHLADNI_TILT = 0.66322512;      // 38 degrees
+const float CHLADNI_SAND_FRAC = 0.62;
+float chladniField(vec2 p, vec2 nm, out vec2 grad) {
+  grad = vec2(0.0);
+  vec2 a = nm.x * 3.14159265 * p;
+  vec2 b = nm.y * 3.14159265 * p;
+  grad = 3.14159265 * vec2(
+    -nm.x * sin(a.x) * cos(b.y) + nm.y * sin(b.x) * cos(a.y),
+    -nm.y * cos(a.x) * sin(b.y) + nm.x * cos(b.x) * sin(a.y));
+  return cos(a.x) * cos(b.y) - cos(b.x) * cos(a.y);
+}
+vec2 chladniMode(float index) {
+  float i = mod(index, 6.0);
+  vec2 nm = vec2(1.0, 2.0);
+  if (i >= 4.5) nm = vec2(3.0, 5.0);
+  else if (i >= 3.5) nm = vec2(2.0, 5.0);
+  else if (i >= 2.5) nm = vec2(3.0, 4.0);
+  else if (i >= 1.5) nm = vec2(1.0, 4.0);
+  else if (i >= 0.5) nm = vec2(2.0, 3.0);
+  return nm;
+}
+vec3 chladniPlateTarget(uint uid) {
+  vec3 h = hash3(uid ^ 0x51ed270bu);
+  vec2 p = h.xy * 2.0 - 1.0;
+  float clock = u_time * 0.11;
+  float blend = smoothstep(0.72, 1.0, fract(clock));
+  vec2 modeA = chladniMode(floor(clock));
+  vec2 modeB = chladniMode(floor(clock) + 1.0);
+  vec2 gradA = vec2(0.0);
+  vec2 gradB = vec2(0.0);
+  float height = 0.0;
+  if (h.z < CHLADNI_SAND_FRAC) {
+    for (int i = 0; i < 3; i++) {
+      float fa = chladniField(p, modeA, gradA);
+      float fb = chladniField(p, modeB, gradB);
+      float f = mix(fa, fb, blend);
+      vec2 g = mix(gradA, gradB, blend);
+      p = clamp(p - g * (0.85 * f / (dot(g, g) + 0.5)), vec2(-1.0), vec2(1.0));
+    }
+  } else {
+    float fa = chladniField(p, modeA, gradA);
+    float fb = chladniField(p, modeB, gradB);
+    float low = clamp(0.4 * u_sub + 0.6 * u_bass, 0.0, 1.5);
+    height = mix(fa, fb, blend) * sin(u_time * 5.0) * (0.10 + 0.42 * low);
+  }
+  vec3 plate = vec3(p.x * CHLADNI_HALF, height, p.y * CHLADNI_HALF);
+  float c = cos(CHLADNI_TILT);
+  float sn = sin(CHLADNI_TILT);
+  return vec3(plate.x, plate.y * c - plate.z * sn, plate.y * sn + plate.z * c);
+}
+
+// 19 hyperbolic-gyroscope: five nested gimbal rings, ring k driven by FFT band k. Each ring is a band of straight
+// hyperboloid generators whose skew (waist pinch) follows its band; inner rings are carried by the outer gimbals.
+vec3 gimbalAstrolabeTarget(uint uid) {
+  int ring = int(uid % 5u);
+  float fr = float(ring);
+  float level = min(bandLevelAt(ring), 1.0);
+  float a = goldenU(uid) * TAU;
+  float v = hashf(uid ^ 0x2c1b3c6du);
+  float radius = (3.15 - 0.52 * fr) * (1.0 + 0.07 * level * sin(a * (6.0 + 2.0 * fr) + u_time * 3.0));
+  float skew = 0.22 + 0.30 * level;
+  float halfWidth = 0.10 + 0.05 * level;
+  vec3 rimLow = vec3(cos(a - skew) * radius, -halfWidth, sin(a - skew) * radius);
+  vec3 rimHigh = vec3(cos(a + skew) * radius, halfWidth, sin(a + skew) * radius);
+  vec3 p = mix(rimLow, rimHigh, v);
+  for (int i = 0; i < 5; i++) {
+    int gimbal = 4 - i;                                  // innermost first, so outer gimbals carry inner ones
+    if (gimbal <= ring) {
+      float fg = float(gimbal);
+      bool even = mod(fg, 2.0) < 0.5;
+      float theta = u_time * (0.22 + 0.09 * fg) * (even ? 1.0 : -1.0) + 0.9 * min(bandLevelAt(gimbal), 1.0) + fg * 0.7;
+      p = rotateAxis(p, even ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0), theta);
+    }
+  }
+  return p;
+}
+
+// 20 vortex-tornado-funnel: funnel wall radius = r0 + k * pow(clamp(h, 0.0, 1.0), 1.45), a rotating wall-cloud deck
+// (2 of every 12 agents) and three zig-zag lightning bolts (1 of every 12; render.vert.glsl flashes them on onsets).
+const float FUNNEL_R0 = 0.22;
+const float FUNNEL_K = 2.55;
+vec3 supercellFunnelTarget(uint uid) {
+  vec3 h = hash3(uid ^ 0x7f4a7c15u);
+  uint cls = uid % 12u;
+  float bass = clamp(u_bass, 0.0, 1.5);
+  vec3 p = vec3(0.0);
+  if (cls == 0u) {
+    float bolt = float((uid / 12u) % 3u);
+    float hgt = goldenU(uid);
+    float zig = 0.30 * (abs(fract(hgt * 5.0 + bolt * 0.37 + u_time * 0.9) - 0.5) - 0.25)
+              + 0.13 * (abs(fract(hgt * 13.0 - u_time * 1.7 + bolt) - 0.5) - 0.25);
+    float az = bolt * 2.0943951 + u_time * 0.18 + 0.6 + zig * 0.6;
+    float rad = mix(1.15, 2.35, hgt) + zig;
+    p = vec3(cos(az) * rad, mix(-3.0, 2.75, hgt), sin(az) * rad);
+  } else if (cls <= 2u) {
+    float a = h.x * TAU + u_time * 0.35;
+    float rad = mix(1.2, 3.25, sqrt(h.y));
+    p = vec3(cos(a) * rad, 2.85 + 0.22 * (h.z - 0.5) + 0.12 * sin(a * 3.0 + u_time), sin(a) * rad);
+  } else {
+    float hgt = h.y;
+    float rad = FUNNEL_R0 + FUNNEL_K * pow(clamp(hgt, 0.0, 1.0), 1.45);
+    rad *= 1.0 + 0.16 * (h.z - 0.5) + 0.10 * bass;
+    float a = h.x * TAU + u_time * (1.5 / (rad + 0.35));
+    float sway = (1.0 - hgt) * (1.0 - hgt);
+    vec2 whip = vec2(sin(u_time * 0.55 + hgt * 2.4), cos(u_time * 0.41 + hgt * 1.9)) * (0.55 * sway);
+    p = vec3(cos(a) * rad + whip.x, mix(-3.0, 2.75, hgt), sin(a) * rad + whip.y);
+  }
+  return p;
+}
+
 // ZUR-GH-013: formations whose silhouette must stay readable under loud sustained audio.
 const float STRUCTURED_ONSET_PULSE = 0.08;  // max transient radial scale 1.08x (onset only, never bass / RMS)
 bool structuredFormation() {
@@ -823,7 +1187,7 @@ bool structuredFormation() {
 // ZUR-GH-014 surface formations (wormhole, neural-brain, logo-attractor, supermassive-blackhole, harmonic-ferrofluid):
 // any Flow mode only adds a <= SURFACE_TURBULENCE_CAP surface-tangent drift, so glyphs and sulci stay razor sharp.
 bool surfaceFormation() {
-  return u_pulseLayout < 0 && (structuredFormation() || u_formationType == 10);
+  return u_pulseLayout < 0 && (structuredFormation() || u_formationType == 10 || l2Formation());
 }
 
 // Smooth spherical containment: radius r > CONTAIN_R_SOFT is compressed with tanh so it never exceeds CONTAIN_R_MAX.
@@ -899,6 +1263,26 @@ vec3 formationTarget(vec3 pos, float seed, float phase, uint uid) {
     result = wormholeTarget(seed, uid);
   } else if (u_formationType == 10) {
     result = harmonicFerrofluidTarget(seed, uid);
+  } else if (u_formationType == 11) {
+    result = trefoilKnotTarget(uid);
+  } else if (u_formationType == 12) {
+    result = doubleHelixTarget(uid);
+  } else if (u_formationType == 13) {
+    result = lissajousScopeTarget(uid);
+  } else if (u_formationType == 14) {
+    result = sacredMerkabaTarget(uid);
+  } else if (u_formationType == 15) {
+    result = mobiusRibbonTarget(uid);
+  } else if (u_formationType == 16) {
+    result = pulsarDipoleTarget(uid);
+  } else if (u_formationType == 17) {
+    result = lorenzButterflyTarget(pos);
+  } else if (u_formationType == 18) {
+    result = chladniPlateTarget(uid);
+  } else if (u_formationType == 19) {
+    result = gimbalAstrolabeTarget(uid);
+  } else if (u_formationType == 20) {
+    result = supercellFunnelTarget(uid);
   }
   return result;
 }
@@ -1174,12 +1558,18 @@ void main() {
     // The legacy sustained 1.42x swell becomes a <= 1.08x transient onset micro-pulse; sustained bass / RMS drive
     // brightness, tracer speed, streak stretch and ferrofluid spikes instead.
     if (structuredFormation()) kick = 1.0 + STRUCTURED_ONSET_PULSE * clamp(u_onset, 0.0, 1.0) * u_cleanGate;
+    // ZUR v9.1 (ids >= 11): a bounded <= 1.12x breath, so the new formations stay inside the +/-4 volume clamp below.
+    if (u_formationType >= 11) kick = 1.0 + (0.07 * clamp(u_onset, 0.0, 1.0) + 0.05 * clamp(u_bass, 0.0, 1.0)) * u_cleanGate;
+    if (u_formationType == 17) kick = 1.0;   // the Lorenz target is a velocity command, not a shape to scale
     vec3 target = (formationTarget(pos, seed, phase, uid) + oscillationOffset(pos, seed, phase)) * kick;
     float pull = u_formationType == 0 ? 1.5 : (u_formationType == 5 ? 16.0 : (u_formationType == 6 ? 26.0 : (u_formationType == 1 ? 11.0 : 7.0)));
     // ZUR-GH-010 formation confinement lock (Stage 5 formations, u_formation >= 6): tether never below 4.2 and the
     // turbulent curl displacement is capped at 0.18 * formationRadius so the shape cannot dissolve.
     float formationRadius = max(length(target), 1.0);
     if (u_formationType >= 6) pull = max(pull, FORMATION_TETHER_MIN);
+    // ZUR v9.1 [8k] line formations (ids 11..16): tether never below 5.2 so the beads hold their track.
+    if (l2Formation()) pull = max(L2_PULL, L2_TETHER_MIN);
+    if (u_formationType >= 18) pull = max(pull, V91_MULTI_PULL);
     // Camera-facing tunnel / rings / logo: formation dominates curl so glyphs stay crisp.
     if (u_formationType == 1 || u_formationType == 2) F *= 0.15;
     if (u_formationType == 5) F *= 0.05; // damp random curl jitter for readable text
@@ -1191,6 +1581,17 @@ void main() {
       float curlMax = FORMATION_CURL_CAP * (structuredFormation() ? 0.33 : 1.0) * formationRadius * pull;
       float fl = length(F);
       if (fl > curlMax) F *= curlMax / fl;
+    }
+    if (l2Formation()) {
+      // ZUR v9.1: the active Flow mode is only a shimmer on a line formation, capped at 0.10 x radius x pull.
+      F *= L2_FLOW_SCALE;
+      float l2Max = L2_CURL_CAP * formationRadius * pull;
+      float l2Len = length(F);
+      if (l2Len > l2Max) F *= l2Max / l2Len;
+    }
+    if (u_formationType >= 17) {
+      lo = 0.0;                     // multi-tier v9.1 formations settle on their targets (no minimum-speed orbiting)
+      hi = min(hi, 9.0);
     }
     if (surfaceFormation()) {
       // ZUR-GH-014: Fluid / Gas / any flow becomes a surface-tangent drift: the normal (radial) part is removed and the
@@ -1207,6 +1608,9 @@ void main() {
     }
     float damp = u_formationType == 0 ? 0.0 : (u_formationType == 5 ? 5.5 : (u_formationType == 6 ? 11.5 : (u_formationType == 1 ? 4.2 : 2.6)));
     F += (target - pos) * pull - vel * damp;
+    if (l2Formation()) F -= vel * L2_EXTRA_DAMP;   // ZUR v9.1: critically damped beads (no ringing along the track)
+    if (u_formationType == 17) F -= vel * LORENZ_EXTRA_DAMP;
+    if (u_formationType >= 18) F -= vel * V91_MULTI_DAMP;
     if (u_formationType == 1) F += tiltToWorld(vec3(0.0, 0.0, 1.8 + 3.0 * u_rms + 2.0 * u_bass)) * 0.12;
     // ZUR-GH-007: glyph & neural-connectome agents settle cleanly on their exact 3D targets.
     if (u_formationType == 5) { lo = 0.0; hi = 6.0; }
@@ -1234,6 +1638,9 @@ void main() {
   vec3 kickDir = normalize(radial + (hash3(uid ^ 0x7f4a7c15u) - 0.5) * 0.9 + vec3(1e-4));
   // ZUR-GH-013: structured shapes take onset impulses at 0.35x so a transient pulse stays a micro-pulse (<= ~1.08x).
   float structuredImpulse = structuredFormation() ? 0.35 : 1.0;
+  // ZUR v9.1 (ids >= 11): line beads take 5% of the onset / bass impulses (their tracks carry the audio instead) and
+  // the multi-tier formations 30%, so a loud mix never smears the silhouette into a cloud.
+  if (u_pulseLayout < 0 && u_formationType >= 11) structuredImpulse = l2Formation() ? L2_IMPULSE : V91_IMPULSE;
   vel += kickDir * onsetKick * dt * 3.0 * structuredImpulse;
   // ZUR-GH-013 true-gate: beats (gate open) add an explosive radial displacement + velocity burst; silence damps motion.
   float glyphScale = u_formationType == 5 ? 0.1 : (u_formationType == 6 ? 0.02 : 1.0);
@@ -1288,6 +1695,9 @@ void main() {
 
   // ZUR-GH-014 smooth spherical containment (r <= CONTAIN_R_MAX); there is no cubic box clamp anywhere.
   if (u_pulseLayout < 0 && u_formationType != 1) pos = containRadial(pos);
+  // ZUR v9.1: the new formations (ids >= 11) are additionally held inside the +/-4 world volume. Ids 0..10 keep the
+  // smooth spherical containment only.
+  if (u_pulseLayout < 0 && u_megastructure == 0 && u_formationType >= 11) pos = clamp(pos, vec3(-V91_BOUND), vec3(V91_BOUND));
 
   // NaN / Inf / runaway guard (IEEE-754 exponent-mask check avoids FXC X3577 fast-math isnan warning).
   uvec3 posExp = floatBitsToUint(pos) & uvec3(0x7f800000u);

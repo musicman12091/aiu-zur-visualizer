@@ -66,7 +66,23 @@ export const TRAIL_TYPES = Object.freeze(["comet", "electric", "strobe", "ribbon
 export const FORMATION_TYPES = Object.freeze([
   "free-3d", "neon-tunnel", "polygon-rings", "supernova-shell", "fractal-core", "logo-attractor",
   "neural-brain", "living-galaxy", "supermassive-blackhole", "wormhole", "harmonic-ferrofluid",
+  // ZUR v9.1: ids 11..16 are the L2-optimized [8k] line formations, 17..20 the multi-tier ones.
+  "trefoil-torus-knot", "double-helix-dna", "lissajous-harmonograph", "sacred-merkaba",
+  "mobius-infinity-ribbon", "bipolar-magnetic-dipole",
+  "lorenz-strange-attractor", "chladni-cymatic-plate", "hyperbolic-gyroscope", "vortex-tornado-funnel",
 ]);
+/**
+ * ZUR v9.1: formations tuned for the 8k tier (8,192 agents x 32 B = 256 KB of transform-feedback state, which fits
+ * the FirePro V3900 L2 cache). Picking one auto-selects "8k"; the Count select stays free to override afterwards.
+ */
+export const L2_8K_FORMATIONS = Object.freeze([
+  "trefoil-torus-knot", "double-helix-dna", "lissajous-harmonograph", "sacred-merkaba",
+  "mobius-infinity-ribbon", "bipolar-magnetic-dipole",
+]);
+export const L2_8K_TIER = "8k";
+export function isL2Formation(formationType) {
+  return L2_8K_FORMATIONS.includes(formationType);
+}
 export const FORMATION_LABELS = Object.freeze({
   "free-3d": "Free 3D Swarm",
   "neon-tunnel": "Neon Tunnel Vortex",
@@ -79,6 +95,16 @@ export const FORMATION_LABELS = Object.freeze({
   "supermassive-blackhole": "Supermassive Black Hole (Gargantua)",
   "wormhole": "Spherical Wormhole — Funnel in Sphere",
   "harmonic-ferrofluid": "Harmonic Ferrofluid Rings",
+  "trefoil-torus-knot": "Trefoil Laser Knot [8k]",
+  "double-helix-dna": "Double Helix DNA [8k]",
+  "lissajous-harmonograph": "3D Lissajous Scope [8k]",
+  "sacred-merkaba": "Sacred Merkaba [8k]",
+  "mobius-infinity-ribbon": "Mobius Infinity Loop [8k]",
+  "bipolar-magnetic-dipole": "Pulsar Dipole Field [8k]",
+  "lorenz-strange-attractor": "Lorenz Butterfly",
+  "chladni-cymatic-plate": "Chladni Cymatic Membrane",
+  "hyperbolic-gyroscope": "5-Band Gimbal Astrolabe",
+  "vortex-tornado-funnel": "Supercell Vortex Funnel",
 });
 /**
  * Index = `u_particleStyle`. ZUR-GH-013: crisp-dot is index 0 and the universal default; blood-drop was deleted and
@@ -157,6 +183,13 @@ export const MAX_STEPS_PER_FRAME = 1;
 export const MAX_SIM_DT = 1 / 30;
 /** ZUR-GH-012: active agent count from which dart3d draws the 4-vertex velocity-oriented dart SDF quad. */
 export const DART_QUAD_MIN_COUNT = 131072;
+/** ZUR v9.1: the "8k" tier simulates and draws agents 0..8191, i.e. the first 256 KB of each ping-pong state buffer. */
+export const L2_8K_AGENTS = 8192;
+export const L2_8K_STATE_BYTES = L2_8K_AGENTS * BYTES_PER_AGENT;
+/** Bytes of transform-feedback state touched per sim step for an active agent count (a prefix of the buffer). */
+export function simStateBytes(count) {
+  return Math.max(0, Math.floor(Number(count) || 0)) * BYTES_PER_AGENT;
+}
 
 /** Per-60 Hz-step velocity retention from the ticket, converted to a rate. */
 export const FLOW_DAMPING_PER_STEP = Object.freeze({

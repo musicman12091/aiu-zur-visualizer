@@ -39,6 +39,7 @@ import {
   normalizeParticles,
   projectionScales,
   resolveParticleCount,
+  simStateBytes,
   tauFromKeep60,
   trailKeepFactor,
   trailRadianceScale,
@@ -187,6 +188,9 @@ function multiply(out, a, b) {
   }
   return out;
 }
+
+/** ZUR v9.1: extra framing zoom for new formations whose spec-fixed extent is small in the +/-4 volume (swarm scene only). */
+export const V91_PRESENCE_ZOOM = Object.freeze({ "bipolar-magnetic-dipole": 1.2 });
 
 const SIM_UNIFORMS = [
   "u_dt", "u_time", "u_mode", "u_count", "u_damping", "u_rms", "u_sub", "u_bass", "u_mid", "u_high",
@@ -581,6 +585,9 @@ export class ParticleSystem3D {
       this.count = Math.max(this.count, 16384);
     }
     const count = this.count;
+    // ZUR v9.1: transform feedback and the instanced draw both run over the prefix 0..count-1 of the ping-pong buffers,
+    // so the "8k" tier (8,192 agents) touches exactly the first 256 KB of state per step.
+    this.stateBytes = simStateBytes(count);
     const attractorText = particles.attractorText || DEFAULT_PARTICLES.attractorText;
     if (attractorText !== this.logoText) {
       this.logoText = attractorText;
@@ -591,7 +598,9 @@ export class ParticleSystem3D {
     }
     const styleIndex = Math.max(0, PARTICLE_STYLES.indexOf(particles.particleStyle));
     const paletteIndex = Math.max(0, COLOR_PALETTES.indexOf(particles.colorPalette));
-    const zoom = clampCameraZoom(particles.cameraZoom);
+    // ZUR v9.1: presence is 1 for every formation outside V91_PRESENCE_ZOOM, for pulse scenes and for the megastructure.
+    const presenceZoom = !extras.pulse && !extras.megastructure ? (V91_PRESENCE_ZOOM[particles.formationType] ?? 1) : 1;
+    const zoom = clampCameraZoom(clampCameraZoom(particles.cameraZoom) * presenceZoom);
     const formationIndex = Math.max(0, FORMATION_TYPES.indexOf(particles.formationType));
     const centroid = extras.spectralCentroid ?? 0.5;
     const pulse = Boolean(extras.pulse);
@@ -1014,6 +1023,7 @@ export class ParticleSystem3D {
       ready: this.ready,
       error: this.error,
       count: this.count,
+      stateBytes: this.stateBytes ?? simStateBytes(this.count),
       autoCount: this.autoCount,
       sceneFormat: this.sceneFormat,
       totalSteps: this.totalSteps,

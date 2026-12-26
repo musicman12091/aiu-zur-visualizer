@@ -5,6 +5,8 @@ import {
   COLOR_PALETTES,
   COUNT_TIERS,
   KINETIC_MODES,
+  L2_8K_FORMATIONS,
+  L2_8K_TIER,
   LOGO_TEXT_PRESETS,
   MEGASTRUCTURE_SCENE_ID,
   PULSE_SCENE_ID,
@@ -32,6 +34,7 @@ import {
   SCENE_IDS,
   TRAIL_LENGTH_RANGE,
   TRAIL_TYPES,
+  isL2Formation,
   normalizeParticles,
 } from "../render/particleMath.js";
 import {
@@ -51,6 +54,8 @@ export {
   PARTICLE_SCENE_ID,
   FLOW_MODES,
   FORMATION_TYPES,
+  L2_8K_FORMATIONS,
+  L2_8K_TIER,
   MILKDROP_PRESETS,
   MILKDROP_PRESET_IDS,
   DEFAULT_MILKDROP_PRESET_ID,
@@ -283,9 +288,29 @@ export function quickPresetForState(preset) {
 export function applyFormation(preset, formationType) {
   const next = JSON.parse(JSON.stringify(preset));
   if (!FORMATION_TYPES.includes(formationType)) return next;
+  const prevFormation = next.particles?.formationType;
+  const prevTier = next.particles?.particleCountTier;
+  const prevDeck = isObject(next.deck) ? { ...next.deck } : {};
   next.sceneId = PARTICLE_SCENE_ID;
-  next.particles = normalizeParticles({ ...(next.particles || {}), formationType });
-  next.deck = { ...(isObject(next.deck) ? next.deck : {}), quickPreset: quickPresetForState(next) };
+  // ZUR v9.1: an [8k] formation auto-selects the 8k tier (8,192 agents = 256 KB of sim state). The Count select is
+  // not locked, so any later particleCountTier patch overrides it; leaving an [8k] formation while still on the
+  // auto-selected 8k restores the tier that was active before it.
+  let particleCountTier = prevTier;
+  if (isL2Formation(formationType)) {
+    if (COUNT_TIERS.includes(prevTier) && prevTier !== L2_8K_TIER) prevDeck.l2PrevTier = prevTier;
+    particleCountTier = L2_8K_TIER;
+  } else {
+    if (isL2Formation(prevFormation) && prevTier === L2_8K_TIER && COUNT_TIERS.includes(prevDeck.l2PrevTier)) {
+      particleCountTier = prevDeck.l2PrevTier;
+    }
+    delete prevDeck.l2PrevTier;
+  }
+  next.particles = normalizeParticles({
+    ...(next.particles || {}),
+    formationType,
+    ...(particleCountTier != null ? { particleCountTier } : {}),
+  });
+  next.deck = { ...prevDeck, quickPreset: quickPresetForState(next) };
   return next;
 }
 

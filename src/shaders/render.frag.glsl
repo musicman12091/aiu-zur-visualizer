@@ -56,6 +56,13 @@ const float MEGA_SWARM_ALPHA = 0.35;
 const float CRISP_DOT_GAIN = 2.4;
 const float CRISP_DISC_GAIN = 0.55;     // ZUR-GH-014: the solid AA disc carries ~2.5x the energy of the old exp(-16 r2) core
 const float PULSE_NODE_GAIN = 1.3;     // ZUR-GH-014: pulse lattice nodes are sharp neon points (full-energy disc)
+// ZUR v9.1 formations (u_formationType 11..20): a solid anti-aliased bead (1.6 .. 2.1 px radius on the [8k] line
+// formations at 8,192 agents) plus a dim glow skirt min(V91_GLOW_MAX_PX, V91_GLOW_RATIO * bead) wide that reaches zero
+// at the quad edge. render.vert.glsl builds the quad as bead + skirt; the bead radius is recovered from it here.
+const float V91_GLOW_RATIO = 1.875;
+const float V91_GLOW_MAX_PX = 3.0;
+const float V91_GLOW_GAIN = 0.12;
+const float V91_BEAD_GAIN = 3.2;
 const vec3 BRAIN_CRIMSON = vec3(1.0, 0.0024, 0.0090);       // #FF0818 in linear light
 const vec3 BRAIN_CRIMSON_DEEP = vec3(0.578, 0.0, 0.0030);   // #C8000A in linear light
 const vec3 BRAIN_SCARLET_FLASH = vec3(1.0, 0.0908, 0.1329); // #FF5566 in linear light (peak synapse flash only)
@@ -192,6 +199,18 @@ void shade() {
     float headShape = disc
       ? (pinpointCore * 2.4 + tightHalo * 0.85) * (v_band >= 0.0 ? PULSE_NODE_GAIN * 1.2 : CRISP_DISC_GAIN * 2.4)
       : (pinpointCore * 2.0 + head * 0.55);
+    if (u_pulseLayout < 0 && u_megastructure == 0 && u_formationType >= 11) {
+      // ZUR v9.1 bead: full disc out to beadPx with a 1 px anti-aliased rim and a gentle centre weighting, then a
+      // linear glow skirt from the rim down to zero at the quad edge (it has to clear the RGBA8 3/255 black floor).
+      float skirtKnee = V91_GLOW_MAX_PX / V91_GLOW_RATIO * (1.0 + V91_GLOW_RATIO);
+      float beadPx = max(headR <= skirtKnee ? headR / (1.0 + V91_GLOW_RATIO) : headR - V91_GLOW_MAX_PX, 0.5);
+      float skirtPx = max(headR - beadPx, 0.25);
+      float distPx = r * headR;
+      float rim = clamp(beadPx - distPx + 0.5, 0.0, 1.0);
+      float rn = distPx / beadPx;
+      float glow = clamp(1.0 - (distPx - beadPx) / skirtPx, 0.0, 1.0);
+      headShape = (rim * (0.6 + 0.4 * exp(-rn * rn * 2.5)) + V91_GLOW_GAIN * glow) * V91_BEAD_GAIN;
+    }
     // Continuous tapered capsule SDF anchored directly at particle head (v_uv.y = 0):
     // tapers width smoothly toward tail tip (width *= mix(1.0, 0.15, t)) with exp(-t * 3.2) fade-out.
     float capsule = 0.0;

@@ -864,6 +864,9 @@ test("Stage 3 frozen AppState keys, enums and defaults", () => {
   assert.deepEqual([...FORMATION_TYPES], [
     "free-3d", "neon-tunnel", "polygon-rings", "supernova-shell", "fractal-core", "logo-attractor",
     "neural-brain", "living-galaxy", "supermassive-blackhole", "wormhole", "harmonic-ferrofluid",
+    "trefoil-torus-knot", "double-helix-dna", "lissajous-harmonograph", "sacred-merkaba",
+    "mobius-infinity-ribbon", "bipolar-magnetic-dipole",
+    "lorenz-strange-attractor", "chladni-cymatic-plate", "hyperbolic-gyroscope", "vortex-tornado-funnel",
   ]);
   assert.deepEqual([...OSCILLATION_TYPES], ["off", "wave", "helix", "bounce", "pulse"]);
   assert.deepEqual([...PULSE_LAYOUTS], ["band-clouds", "geodesic-sphere", "wave-grid"]);
@@ -1262,7 +1265,7 @@ test("Stage 3.2 HUD: Scene, Palette, Hue shift on top; Hide HUD button; pulse la
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12, claims clients and precaches new shaders", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27"/);
+  assert.match(sw, /const CACHE = "zur-shell-v28"/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
   assert.match(sw, /\.(html|js|glsl)/);
@@ -1816,7 +1819,7 @@ const g009 = {
 };
 
 test("ZUR-GH-014 sw.js cache is zur-shell-v12 and storage key zur_state_v6_1 with v6.0 + v5.3 + v5.2 + v5.1 + v4 migration", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v28"/);
   assert.equal(STORAGE_KEY, "zur_state_v6_9");
   assert.deepEqual(LEGACY_STORAGE_KEYS.slice(0, 14), ["zur_state_v6_8", "zur_state_v6_7", "zur_state_v6_6", "zur_state_v6_5", "zur_state_v6_4", "zur_state_v6_3", "zur_state_v6_2", "zur_state_v6_1", "zur_state_v6_0", "zur_state_v5_3", "zur_state_v5_2", "zur_state_v5_1", "zur_state_v5_0", "zur_state_v4_0"]);
   const old = structuredClone(MODE_A_PRESET);
@@ -1950,7 +1953,7 @@ test("ZUR-GH-013 colorPalette options + u_colorPalette in render.frag, core.frag
 
 test("ZUR-GH-009/013 formations after logo-attractor (brain, galaxy, black hole, wormhole, ferrofluid) in state and sim.vert", () => {
   const ids = ["neural-brain", "living-galaxy", "supermassive-blackhole", "wormhole", "harmonic-ferrofluid"];
-  assert.deepEqual(FORMATION_TYPES.slice(6), ids);
+  assert.deepEqual(FORMATION_TYPES.slice(6, 11), ids);
   assert.equal(FORMATION_TYPES.indexOf("logo-attractor"), 5);
   assert.deepEqual(ids.map((id) => pm009.FORMATION_LABELS[id]), [
     "Anatomical 3D Brain", "Living Spiral Galaxy", "Supermassive Black Hole (Gargantua)",
@@ -2670,7 +2673,7 @@ test("ZUR-GH-012 Android mic fallback: raw -> {audio:true} -> silent 124 BPM Dem
 });
 
 test("ZUR-GH-014 service worker cache zur-shell-v12", () => {
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v28"/);
   assert.doesNotMatch(read("sw.js"), /zur-shell-v1[01]"/);
 });
 
@@ -3615,7 +3618,7 @@ test("ZUR v6.3 (4) Graft-Ready #embed=stage & strict postMessage origin allowlis
 
 test("ZUR v6.3 (5) N-1 zur_state_v6_2 -> zur_state_v6_3 migration & sw.js zur-shell-v19 precaches ShowDirector.js", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27"/);
+  assert.match(sw, /const CACHE = "zur-shell-v28"/);
   assert.match(sw, /\.\/src\/director\/ShowDirector\.js/);
   const v62 = structuredClone(v62App.STAGE2_DEFAULT_PRESET);
   v62.particles.particleCountTier = "32k";
@@ -3682,7 +3685,7 @@ test("ZUR v6.4 (3) Anchored tapered capsule SDF trails fused at head (v_uv.y=0, 
   assert.match(frag, /mix\(1\.0, 0\.15, t\)/, "smooth width taper 1.0 -> 0.15");
   assert.match(frag, /exp\(-t \* 3\.2\)/, "exponential tail fade-out");
   assert.match(frag, /u_shape == 2/, "dart3d SDF quad preserved");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v28";/);
 });
 
 
@@ -3784,7 +3787,7 @@ test("ZUR v6.5 (2) Fisher-Yates Shuffle-Bag: 0 repeats per cycle, 0 seam duplica
   assert.equal(live.audio.noiseGateThreshold, 0.028);
   assert.equal(live.visual.gain, 2.4);
   assert.equal(live.particles.particleCountTier, "16k");
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27";/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v28";/);
 });
 
 
@@ -3898,7 +3901,7 @@ test("ZUR v6.6 (3) Crisp 4-scene ShowDirector full arsenal (chaos >= 24, chill >
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
   assert.match(sw, /VelocityMedia\.js/);
 });
 
@@ -3975,7 +3978,7 @@ test("ZUR v6.7 (2) ShowDirector 4-scene crisp arsenal, 0 bag/seam repeats, N-1 z
   assert.ok(loaded && loaded.migrated === true);
   assert.equal(loaded.preset.sceneId, "waveform-ribbon-tunnel");
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
   assert.match(sw, /WaveformRibbonTunnel\.js/);
 });
 
@@ -4025,7 +4028,7 @@ test("ZUR v6.8 (2) aurora-ribbons & spectral-canyon-3d completely removed + N-1 
   assert.equal(sd.CURATED_LOOKS.some((l) => l.sceneId === "aurora-ribbons" || l.sceneId === "spectral-canyon-3d"), false);
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
   assert.doesNotMatch(sw, /aurora-ribbons|SpectralCanyon3D|spectral-canyon/);
 
   // N-1 migration: cached aurora-ribbons and spectral-canyon-3d remap safely to waveform-ribbon-tunnel
@@ -4106,7 +4109,7 @@ test("ZUR v6.9 (1) @Aloboimusic Ribbon Tunnel: 64 rings, 128 segments, radius-2 
 
   // PWA cache bump zur-shell-v26 & clean N-1 eviction
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
   assert.match(sw, /key !== CACHE/, "sw.js evicts N-1 caches cleanly");
 });
 
@@ -4285,8 +4288,8 @@ test("ZUR v7.0 (3) All 5 HLSL X4000 shader functions initialize accumulators/out
   assert.equal((pulseFn.match(/\breturn\b/g) || []).length, 1, "pulseLatticeNode has single guaranteed return");
 
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
-  assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
+  assert.ok(sw.includes("keys.filter((key) => key.startsWith(\"zur-shell-\") && key !== CACHE).map((key) => caches.delete(key))"), "sw.js evicts N-1 caches");
   assert.doesNotMatch(sw, /"\/assets\//);
 });
 
@@ -4338,8 +4341,8 @@ test("ZUR v7.1 (1) 3 blurry GLSL scenes (sdf-oscilloscope-mandala, polar-wavefor
 
   // Zero-404 Service Worker precache check on zur-shell-v26
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
-  assert.ok(sw.includes("keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
+  assert.ok(sw.includes("keys.filter((key) => key.startsWith(\"zur-shell-\") && key !== CACHE).map((key) => caches.delete(key))"), "clean N-1 SW cache eviction");
   assert.doesNotMatch(sw, /"\/assets\//, "zero leading-slash /assets/ paths");
   const assetsMatch = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
   assert.ok(assetsMatch, "parsed ASSETS array from sw.js");
@@ -4601,7 +4604,7 @@ test("ZUR v7.2 (1) O(1) 64-Soma / 256-Bezier-Axon 3D Neural Network (~18%/~82%),
     assert.doesNotMatch(glsl, /FISH_LEADER_Y\[index\]/, `${label} avoids dynamic const-array indexing`);
   }
   assert.doesNotMatch(read("index.html"), /sdf-oscilloscope-mandala|polar-waveform-tunnel|domain-warp-plasma/);
-  assert.match(swSrc, /const CACHE = "zur-shell-v27";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v28";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
   assert.match(mainSrc, /hostName === "localhost" \|\| hostName === "127\.0\.0\.1"/, "localhost/127.0.0.1 detected");
@@ -4913,7 +4916,9 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
   for (const look of sdMod.CURATED_LOOKS) {
     const applied = sdMod.applyLookToPreset(heavyPreset, look);
     assert.equal(appMod.validatePreset(applied).ok, true, `${look.id} validates cleanly`);
-    assert.equal(applied.particles.particleCountTier, "16k", `${look.id} caps 64k down to 16k`);
+    // ZUR v9.1: [8k] line-formation looks declare the 8k tier, so a heavy preset is capped to 8k there (16k elsewhere).
+    const cappedTier = look.particles?.particleCountTier === "8k" ? "8k" : "16k";
+    assert.equal(applied.particles.particleCountTier, cappedTier, `${look.id} caps 64k down to ${cappedTier}`);
     assert.ok(applied.particles.particleSize <= 0.55, `${look.id} applied particleSize <= 0.55`);
     assert.ok(applied.visual.bloom <= 0.14, `${look.id} applied bloom <= 0.14`);
   }
@@ -5054,7 +5059,7 @@ test("ZUR v7.4 (a-e) 8719341 delicate fine sizing (0 >0.55, 0 64k, 0 resScale bl
     assert.equal(pmMod.SCENE_IDS.includes(dead), false, `${dead} absent from SCENE_IDS`);
     assert.equal(sdMod.CURATED_LOOKS.some((l) => l.sceneId === dead), false, `${dead} absent from ShowDirector`);
   }
-  assert.match(swSrc, /const CACHE = "zur-shell-v27";/);
+  assert.match(swSrc, /const CACHE = "zur-shell-v28";/);
   assert.match(swSrc, /self\.skipWaiting\(\)/);
   assert.match(swSrc, /self\.clients\.claim\(\)/);
 
@@ -6438,7 +6443,7 @@ test("ZUR v9.0-D (2) Interleaved ShowDirector (38 Butterchurn Presets + Flagship
 
 test("ZUR v9.0-D (3) Manifest-locked sw.js (zur-shell-v26, skipWaiting+clients.claim, 38 relative ./presets/*.json, 100% fs.existsSync), retired corner pixel gates & 0 banned persona terms", () => {
   const sw = read("sw.js");
-  assert.match(sw, /const CACHE = "zur-shell-v27";/);
+  assert.match(sw, /const CACHE = "zur-shell-v28";/);
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 
@@ -6667,8 +6672,8 @@ test("ZUR v9.0.1 (2) Director <-> Dual-Canvas Sync: club-ribbon-crimson transiti
   const catMod = await import("../src/render/milkdropCatalog.js");
   const feMod = await import("../src/audio/FeatureExtractor.js");
 
-  assert.match(read("src/app/main.js"), /version:\s*"v9\.0\.1"/);
-  assert.match(read("sw.js"), /const CACHE = "zur-shell-v27";/);
+  assert.match(read("src/app/main.js"), /version:\s*"v9\.1"/);
+  assert.match(read("sw.js"), /const CACHE = "zur-shell-v28";/);
 
   // 1. Live AppState + ShowDirector + RenderHost + ControlHUD integration in pure silence
   const { doc, FakeNode } = makeFakeDom();
@@ -6804,6 +6809,478 @@ test("ZUR v9.0.1 (2) Director <-> Dual-Canvas Sync: club-ribbon-crimson transiti
     globalThis.requestAnimationFrame = origRaf;
     if (hadDoc) globalThis.document = prevDoc; else delete globalThis.document;
   }
+});
+
+// ---------------------------------------------------------------- ZUR v9.1 (10 3D formations: 6 L2 [8k] line formations + 4 multi-tier, zur-shell-v28)
+
+const V91_L2_IDS = [
+  "trefoil-torus-knot", "double-helix-dna", "lissajous-harmonograph", "sacred-merkaba",
+  "mobius-infinity-ribbon", "bipolar-magnetic-dipole",
+];
+const V91_MULTI_IDS = ["lorenz-strange-attractor", "chladni-cymatic-plate", "hyperbolic-gyroscope", "vortex-tornado-funnel"];
+const V91_IDS = [...V91_L2_IDS, ...V91_MULTI_IDS];
+const V91_LABELS = [
+  "Trefoil Laser Knot [8k]", "Double Helix DNA [8k]", "3D Lissajous Scope [8k]", "Sacred Merkaba [8k]",
+  "Mobius Infinity Loop [8k]", "Pulsar Dipole Field [8k]",
+  "Lorenz Butterfly", "Chladni Cymatic Membrane", "5-Band Gimbal Astrolabe", "Supercell Vortex Funnel",
+];
+const V91_TARGET_FNS = [
+  "trefoilKnotTarget(uid)", "doubleHelixTarget(uid)", "lissajousScopeTarget(uid)", "sacredMerkabaTarget(uid)",
+  "mobiusRibbonTarget(uid)", "pulsarDipoleTarget(uid)",
+  "lorenzButterflyTarget(pos)", "chladniPlateTarget(uid)", "gimbalAstrolabeTarget(uid)", "supercellFunnelTarget(uid)",
+];
+/** The v9.1 block of sim.vert.glsl (helpers + the 10 target functions), comments stripped. */
+function v91SimBlock() {
+  const sim = read("src/shaders/sim.vert.glsl");
+  const start = sim.indexOf("// ---- ZUR v9.1 formations (ids 11..20)");
+  const end = sim.indexOf("// ZUR-GH-013: formations whose silhouette must stay readable");
+  assert.ok(start > 0 && end > start, "v9.1 formation block present before structuredFormation()");
+  return stripComments(sim.slice(start, end));
+}
+
+test("ZUR v9.1 (1) 10 new formation ids 11..20 in particleMath / AppState / HUD / sim.vert with exact labels and 0 blank options", async () => {
+  const pm = await import("../src/render/particleMath.js");
+  const app = await import("../src/app/AppState.js");
+  const tabs = await import("../src/controls/hudTabs.js");
+
+  assert.equal(pm.FORMATION_TYPES.length, 21);
+  assert.deepEqual(pm.FORMATION_TYPES.slice(11), V91_IDS, "new ids are appended in order (u_formationType 11..20)");
+  assert.deepEqual(pm.FORMATION_TYPES.slice(0, 11), [
+    "free-3d", "neon-tunnel", "polygon-rings", "supernova-shell", "fractal-core", "logo-attractor",
+    "neural-brain", "living-galaxy", "supermassive-blackhole", "wormhole", "harmonic-ferrofluid",
+  ], "existing ids 0..10 keep their indices");
+  assert.deepEqual(V91_IDS.map((id) => pm.FORMATION_LABELS[id]), V91_LABELS);
+  assert.deepEqual([...pm.L2_8K_FORMATIONS], V91_L2_IDS);
+  for (const id of pm.FORMATION_TYPES) {
+    assert.equal(pm.isL2Formation(id), V91_L2_IDS.includes(id), `${id} L2 flag`);
+    assert.equal(/\[8k\]$/.test(pm.FORMATION_LABELS[id]), V91_L2_IDS.includes(id), `${id} label carries [8k] only on L2 formations`);
+  }
+  assert.deepEqual([...app.FORMATION_TYPES], [...pm.FORMATION_TYPES], "AppState re-exports the same registry");
+
+  // HUD: every select option has a value and a non-blank, unique label
+  const formationOptions = tabs.optionsFor("formation");
+  assert.deepEqual(formationOptions.map((o) => o.value), [...pm.FORMATION_TYPES]);
+  for (const control of ["formation", "count", "flow", "style", "palette", "trailType"]) {
+    const options = tabs.optionsFor(control);
+    assert.ok(options.length > 0, `${control} has options`);
+    for (const option of options) {
+      assert.ok(typeof option.value === "string" && option.value.trim().length > 0, `${control} option value is not blank`);
+      assert.ok(typeof option.label === "string" && option.label.trim().length > 0, `${control} option ${option.value} label is not blank`);
+    }
+    assert.equal(new Set(options.map((o) => o.label)).size, options.length, `${control} labels are unique`);
+  }
+
+  // sim.vert.glsl: one target branch per new id, appended after the untouched 0..10 chain
+  const sim = read("src/shaders/sim.vert.glsl");
+  V91_TARGET_FNS.forEach((call, i) => {
+    const id = 11 + i;
+    const fn = call.replace(/[()]/g, "\\$&");
+    assert.match(sim, new RegExp(`else if \\(u_formationType == ${id}\\) \\{\\s*result = ${fn};`), `u_formationType == ${id} -> ${call}`);
+    assert.match(sim, new RegExp(`\\nvec3 ${call.slice(0, call.indexOf("("))}\\(`), `${call} is defined`);
+  });
+  assert.ok(sim.indexOf("u_formationType == 10) {") < sim.indexOf("u_formationType == 11) {"), "new branches follow id 10");
+
+  // every formation still lands on the particle engine through applyFormation and validates
+  for (const id of V91_IDS) {
+    const next = app.applyFormation(app.STAGE2_DEFAULT_PRESET, id);
+    assert.equal(next.sceneId, "particle-swarm-3d");
+    assert.equal(next.particles.formationType, id);
+    assert.equal(app.validatePreset(next).ok, true, `${id} preset validates`);
+  }
+});
+
+test("ZUR v9.1 (2) \"8k\" = 8192 agents = 256 KB prefix; [8k] formations auto-select 8k with the Count override left open", async () => {
+  const pm = await import("../src/render/particleMath.js");
+  const app = await import("../src/app/AppState.js");
+  const tabs = await import("../src/controls/hudTabs.js");
+  const psSrc = read("src/render/ParticleSystem3D.js");
+
+  // presence zoom: new ids only, never in pulse scenes or around the megastructure, and still inside the zoom range
+  const presenceSrc = psSrc.match(/export const V91_PRESENCE_ZOOM = Object\.freeze\((\{[^}]*\})\);/);
+  assert.ok(presenceSrc, "V91_PRESENCE_ZOOM table");
+  const presence = JSON.parse(presenceSrc[1]);
+  for (const [id, factor] of Object.entries(presence)) {
+    assert.ok(V91_IDS.includes(id), `${id} is a v9.1 formation`);
+    assert.ok(factor > 1 && factor <= 1.25, `${id} presence ${factor}`);
+  }
+  assert.match(psSrc, /const presenceZoom = !extras\.pulse && !extras\.megastructure \? \(V91_PRESENCE_ZOOM\[particles\.formationType\] \?\? 1\) : 1;\s*const zoom = clampCameraZoom\(clampCameraZoom\(particles\.cameraZoom\) \* presenceZoom\);/);
+  for (const z of [0.35, 1, 2.8, 3.5, undefined]) {
+    assert.equal(pm.clampCameraZoom(pm.clampCameraZoom(z) * 1), pm.clampCameraZoom(z), "presence 1 leaves the zoom of every other formation unchanged");
+  }
+
+  assert.equal(pm.COUNT_TIER_VALUES["8k"], 8192);
+  assert.equal(pm.COUNT_TIERS[0], "8k");
+  assert.equal(pm.L2_8K_TIER, "8k");
+  assert.equal(pm.L2_8K_AGENTS, 8192);
+  assert.equal(pm.BYTES_PER_AGENT, 32);
+  assert.equal(pm.L2_8K_STATE_BYTES, 262144, "8192 agents x 32 B = 256 KB");
+  assert.equal(pm.simStateBytes(8192), 256 * 1024);
+  assert.equal(pm.resolveParticleCount("8k", false), 8192);
+  assert.equal(pm.resolveParticleCount("8k", true), 8192);
+  assert.deepEqual(tabs.optionsFor("count")[0], { value: "8k", label: "8k (8,192)" });
+  assert.equal(app.STORAGE_KEY, "zur_state_v6_9", "storage key is unchanged");
+  assert.equal(app.STAGE2_DEFAULT_PRESET.visual.alwaysLit, true, "alwaysLit default stays true");
+
+  // ParticleSystem3D simulates and draws the prefix 0..count-1 (0..8191 on the 8k tier)
+  assert.match(psSrc, /const tierCount = resolveParticleCount\(particles\.particleCountTier, this\.mobile\);/);
+  assert.match(psSrc, /this\.stateBytes = simStateBytes\(count\);/);
+  assert.match(psSrc, /gl\.drawArrays\(gl\.POINTS, 0, count\);/, "transform feedback covers agents 0..count-1");
+  assert.match(psSrc, /gl\.drawArraysInstanced\(gl\.TRIANGLE_STRIP, 0, 4, count\);/, "instanced draw covers agents 0..count-1");
+
+  const base = structuredClone(app.STAGE2_DEFAULT_PRESET);
+  base.particles.particleCountTier = "16k";
+  for (const id of V91_L2_IDS) {
+    const picked = app.applyFormation(base, id);
+    assert.equal(picked.particles.particleCountTier, "8k", `${id} auto-selects 8k`);
+    assert.equal(picked.deck.l2PrevTier, "16k", `${id} remembers the tier it replaced`);
+    assert.equal(app.validatePreset(picked).ok, true);
+    // override open: a later Count change wins and the formation stays
+    const overridden = app.applyParticlePatch(picked, { particleCountTier: "32k" });
+    assert.equal(overridden.particles.particleCountTier, "32k");
+    assert.equal(overridden.particles.formationType, id);
+    // a patch that names both keeps the explicit tier
+    const both = app.applyParticlePatch(base, { formationType: id, particleCountTier: "64k" });
+    assert.equal(both.particles.particleCountTier, "64k");
+    // leaving on the auto-selected 8k restores the previous tier; leaving after an override keeps the override
+    assert.equal(app.applyFormation(picked, "living-galaxy").particles.particleCountTier, "16k");
+    assert.equal(app.applyFormation(picked, "living-galaxy").deck.l2PrevTier, undefined);
+    assert.equal(app.applyFormation(overridden, "living-galaxy").particles.particleCountTier, "32k");
+    // [8k] -> [8k] stays on 8k and keeps the remembered tier
+    const hop = app.applyFormation(picked, V91_L2_IDS[(V91_L2_IDS.indexOf(id) + 1) % V91_L2_IDS.length]);
+    assert.equal(hop.particles.particleCountTier, "8k");
+    assert.equal(hop.deck.l2PrevTier, "16k");
+  }
+  for (const id of [...V91_MULTI_IDS, "neural-brain", "wormhole", "free-3d"]) {
+    for (const tier of ["8k", "16k", "64k"]) {
+      const preset = structuredClone(base);
+      preset.particles.particleCountTier = tier;
+      assert.equal(app.applyFormation(preset, id).particles.particleCountTier, tier, `${id} never changes the ${tier} tier`);
+    }
+  }
+});
+
+test("ZUR v9.1 (3) FXC-safe sim / render shaders: gl_VertexID vs gl_InstanceID ids, golden-ratio u, static loops, safe normalize / pow / clamp, new physics on new ids only", async () => {
+  const pp = await import("../src/render/PostProcessPass.js");
+  const sim = read("src/shaders/sim.vert.glsl");
+  const rVert = read("src/shaders/render.vert.glsl");
+  const simCode = stripComments(sim);
+  const block = v91SimBlock();
+
+  // ids
+  assert.match(sim, /int id = gl_VertexID;\s*uint uid = uint\(id\);/, "sim.vert derives the agent id from gl_VertexID");
+  assert.doesNotMatch(simCode, /gl_InstanceID/, "sim.vert never reads gl_InstanceID");
+  assert.match(rVert, /uint iid = uint\(gl_InstanceID\);/, "render.vert derives the agent id from gl_InstanceID");
+
+  // golden-ratio arc-length parameter + id % K tracks
+  assert.match(block, /const float GOLDEN_U = 0\.61803398875;/);
+  assert.match(block, /float lowPart = float\(id & 4095u\) \* GOLDEN_U;/);
+  assert.match(block, /return fract\(lowPart \+ highPart\);/);
+  for (const [fn, k] of [["trefoilKnotTarget", 3], ["doubleHelixTarget", 40], ["lissajousScopeTarget", 4], ["sacredMerkabaTarget", 24],
+    ["mobiusRibbonTarget", 12], ["pulsarDipoleTarget", 24]]) {
+    const body = block.slice(block.indexOf(`vec3 ${fn}(`));
+    const fnBody = body.slice(0, body.indexOf("\n}"));
+    assert.match(fnBody, new RegExp(`uid % ${k}u`), `${fn} uses id % ${k}`);
+    assert.match(fnBody, /goldenU\(uid\)/, `${fn} uses the golden-ratio u`);
+    assert.match(fnBody, /l2Jitter\(uid\)/, `${fn} adds the bounded bead jitter`);
+  }
+  // goldenU mirrors fract(id * 0.61803398875) exactly for the whole 8k prefix and stays precise at 256k
+  const goldenU = (id) => {
+    const low = Math.fround(Math.fround(id & 4095) * Math.fround(0.61803398875));
+    const high = Math.fround(Math.fround(id >>> 12) * Math.fround(0.46721792));
+    const sum = Math.fround(low + high);
+    return sum - Math.floor(sum);
+  };
+  let worst = 0;
+  for (const id of [0, 1, 2, 4095, 4096, 8191, 8192, 65535, 131071, 262143]) {
+    const exact = (id * 0.61803398875) % 1;
+    const got = goldenU(id);
+    worst = Math.max(worst, Math.min(Math.abs(got - exact), 1 - Math.abs(got - exact)));
+  }
+  assert.ok(worst < 2e-3, `goldenU tracks fract(id * phi) (worst ${worst})`);
+
+  // FXC rules inside the new block
+  assert.doesNotMatch(simCode, /\bisnan\s*\(|\bisinf\s*\(/, "no isnan / isinf anywhere in sim.vert");
+  assert.doesNotMatch(stripComments(rVert), /\bisnan\s*\(|\bisinf\s*\(/, "no isnan / isinf anywhere in render.vert");
+  assert.doesNotMatch(block, /\bnormalize\s*\(/, "new formations never call normalize() (safeDir instead)");
+  assert.doesNotMatch(block, /\batan\s*\(/, "new formations never call atan()");
+  assert.match(block, /return v \* inversesqrt\(max\(dot\(v, v\), 1e-8\)\);/, "safeDir = v * inversesqrt(max(dot(v, v), 1e-8))");
+  assert.match(block, /inversesqrt\(max\(r2, 1e-8\)\)/, "Lorenz eye repel uses a guarded inversesqrt");
+  const pows = [...block.matchAll(/\bpow\(([^;]*)\)/g)].map((m) => m[0]);
+  assert.ok(pows.length >= 1, "funnel profile uses pow()");
+  for (const call of pows) assert.match(call, /^pow\((?:clamp\([^)]*, 0\.0, 1\.0\)|max\([^)]*, 1e-5\)), /, `guarded pow base: ${call}`);
+  assert.match(block, /FUNNEL_R0 \+ FUNNEL_K \* pow\(clamp\(hgt, 0\.0, 1\.0\), 1\.45\)/, "funnel radius = r0 + k * pow(clamp(h, 0, 1), 1.45)");
+  for (const m of block.matchAll(/([\w.()\/ ]+?) (%|>>) (\w+)/g)) {
+    assert.match(m[3], /^\d+u$/, `uint literal on the right of ${m[2]}: ${m[0]}`);
+    assert.match(m[1], /(uid|id|track|\))\s*$/, `uint operand on the left of ${m[2]}: ${m[0]}`);
+  }
+  const loops = [...block.matchAll(/for \(([^)]*)\)/g)].map((m) => m[1]);
+  assert.ok(loops.length >= 6);
+  for (const head of loops) assert.match(head, /^int i = 0; i < [2-5]; i\+\+$/, `constant loop bound: for (${head})`);
+  // one return per function
+  const fnHeads = [...block.matchAll(/\n(?:bool|float|vec2|vec3) (\w+)\([^)]*\) \{/g)];
+  assert.ok(fnHeads.length >= 18, `parsed ${fnHeads.length} v9.1 functions`);
+  fnHeads.forEach((head, i) => {
+    const body = block.slice(head.index, i + 1 < fnHeads.length ? fnHeads[i + 1].index : block.length);
+    assert.equal((body.match(/\breturn\b/g) || []).length, 1, `${head[1]} has a single return`);
+  });
+  assert.match(block, /float chladniField\(vec2 p, vec2 nm, out vec2 grad\) \{\s*grad = vec2\(0\.0\);/, "out-param initialised first");
+
+  // physics constants: jitter <= 0.012, tether >= 5.2, curl <= 0.10, +/-4 volume clamp
+  const num = (name) => Number(block.match(new RegExp(`const float ${name} = ([0-9.]+);`))?.[1]);
+  assert.ok(num("L2_JITTER") > 0 && num("L2_JITTER") <= 0.012, "bead jitter <= 0.012");
+  assert.ok(num("L2_TETHER_MIN") >= 5.2 && num("L2_PULL") >= num("L2_TETHER_MIN"), "tether >= 5.2");
+  assert.ok(num("L2_CURL_CAP") > 0 && num("L2_CURL_CAP") <= 0.10, "curl cap <= 0.10");
+  assert.equal(num("V91_BOUND"), 4.0);
+  assert.match(sim, /if \(l2Formation\(\)\) pull = max\(L2_PULL, L2_TETHER_MIN\);/);
+  assert.match(sim, /float l2Max = L2_CURL_CAP \* formationRadius \* pull;/);
+  assert.match(sim, /u_formationType >= 11\) pos = clamp\(pos, vec3\(-V91_BOUND\), vec3\(V91_BOUND\)\);/, "clamp(pos, vec3(-4.), vec3(4.)) on new ids only");
+  assert.match(block, /return u_formationType >= 11 && u_formationType <= 16;/, "l2Formation() = ids 11..16");
+  assert.match(block, /clamp\(pos \/ LORENZ_SCALE, vec3\(-LORENZ_SPAN\), vec3\(LORENZ_SPAN\)\)/);
+  assert.equal(num("LORENZ_SPAN"), 1.15);
+  assert.equal(num("LORENZ_EYE_R"), 0.16);
+  assert.equal(num("DIPOLE_L_MIN"), 0.24);
+  assert.equal(num("DIPOLE_L_MAX"), 2.9);
+  assert.equal(num("DIPOLE_CORE_R"), 0.22);
+  assert.equal(num("DNA_RUNGS"), 28.0);
+  assert.match(block, /if \(cls >= 26u\) \{/, "14 of every 40 beads (35%) are rungs, 26 (65%) ride the helices");
+  assert.equal(Math.round((num("CHLADNI_TILT") * 180) / Math.PI), 38, "Chladni plate pitched 38 degrees");
+  assert.match(block, /int ring = int\(uid % 5u\);[\s\S]{0,80}bandLevelAt\(ring\)/, "gimbal ring k follows FFT band k");
+
+  // existing id branches are byte-for-byte where they were pinned
+  assert.match(sim, /float pull = u_formationType == 0 \? 1\.5 : \(u_formationType == 5 \? 16\.0 : \(u_formationType == 6 \? 26\.0 : \(u_formationType == 1 \? 11\.0 : 7\.0\)\)\);/);
+  assert.match(sim, /if \(u_formationType >= 6\) pull = max\(pull, FORMATION_TETHER_MIN\);/);
+  assert.match(sim, /const float FORMATION_TETHER_MIN = 4\.2;\s*const float FORMATION_CURL_CAP = 0\.18;/);
+  assert.match(sim, /bool structuredFormation\(\) \{\s*return u_formationType == 5 \|\| u_formationType == 6 \|\| u_formationType == 8 \|\| u_formationType == 9;/);
+
+  // render.vert.glsl: 1.6 .. 2.1 px beads at 8k on ids 11..16 only
+  assert.match(rVert, /const float L2_DOT_MIN_PX = 1\.6;\s*const float L2_DOT_MAX_PX = 2\.1;/);
+  // the bead block is reached by new ids only (swarm scene, no megastructure, u_formationType >= 11)
+  const beadBlock = rVert.match(/if \(u_pulseLayout < 0 && u_megastructure == 0 && u_formationType >= 11\) \{([\s\S]{0,1400}?)\r?\n    \}\r?\n/);
+  assert.ok(beadBlock, "render.vert.glsl v9.1 bead block is gated on u_formationType >= 11");
+  assert.match(beadBlock[1], /if \(u_formationType <= 16\) \{[\s\S]{0,260}float l2Tier = sqrt\(clamp\(8192\.0 \/ max\(u_activeCount, 1\.0\), 0\.0625, 1\.0\)\);\s*bead = mix\(L2_DOT_MIN_PX, L2_DOT_MAX_PX, beatSwell\) \* mix\(0\.5, 1\.0, l2Tier\);/);
+  assert.match(beadBlock[1], /bead = clamp\(bead \* max\(1\.0, u_size \/ 0\.6\), 0\.65, CRISP_DOT_MAX_PX - V91_GLOW_MAX_PX\);\s*headR = bead \+ min\(V91_GLOW_MAX_PX, V91_GLOW_RATIO \* bead\);/);
+  const rFrag = read("src/shaders/render.frag.glsl");
+  const glowNum = (src, name) => Number(src.match(new RegExp(`const float ${name} = ([0-9.]+);`))?.[1]);
+  for (const name of ["V91_GLOW_RATIO", "V91_GLOW_MAX_PX"]) {
+    assert.ok(glowNum(rVert, name) > 0, `${name} defined in render.vert.glsl`);
+    assert.equal(glowNum(rFrag, name), glowNum(rVert, name), `${name} mirrored in render.frag.glsl`);
+  }
+  assert.ok(glowNum(rFrag, "V91_GLOW_GAIN") > 0 && glowNum(rFrag, "V91_GLOW_GAIN") <= 0.12, "the glow skirt stays dim next to the bead");
+  assert.match(rFrag, /if \(u_pulseLayout < 0 && u_megastructure == 0 && u_formationType >= 11\) \{[\s\S]{0,900}float rim = clamp\(beadPx - distPx \+ 0\.5, 0\.0, 1\.0\);/,
+    "render.frag.glsl solid bead is reached by new ids only");
+  const glowRatio = glowNum(rVert, "V91_GLOW_RATIO");
+  const glowMax = glowNum(rVert, "V91_GLOW_MAX_PX");
+  const beadPx = (count, pulse, size) => {
+    const tier = Math.sqrt(Math.min(1, Math.max(0.0625, 8192 / Math.max(count, 1))));
+    const bead = 1.6 + (2.1 - 1.6) * Math.min(1, Math.max(0, pulse));
+    return Math.min(10 - glowMax, Math.max(0.65, bead * (0.5 + 0.5 * tier) * Math.max(1, size / 0.6)));
+  };
+  // quad half-size written by render.vert.glsl, and the bead radius render.frag.glsl recovers from it
+  const quadPx = (bead) => bead + Math.min(glowMax, glowRatio * bead);
+  const recovered = (headR) => {
+    const knee = (glowMax / glowRatio) * (1 + glowRatio);
+    return Math.max(headR <= knee ? headR / (1 + glowRatio) : headR - glowMax, 0.5);
+  };
+  assert.equal(beadPx(8192, 0, 0.44), 1.6);
+  assert.equal(beadPx(8192, 1, 0.44), 2.1);
+  assert.ok(beadPx(16384, 0, 0.44) < 1.6 && beadPx(262144, 1, 0.44) >= 0.65);
+  for (const bead of [0.65, 0.8, 1.35, 1.6, 2.1, 4.0, 10 - glowMax]) {
+    assert.ok(Math.abs(recovered(quadPx(bead)) - bead) < 1e-9, `frag recovers a ${bead} px bead from its quad`);
+    assert.ok(quadPx(bead) <= 10, "quad stays within CRISP_DOT_MAX_PX");
+  }
+
+  assert.equal(pp.TRAIL_TRANSITION_MS, 250, "250 ms TrailTransitionGuard");
+  assert.notEqual(pp.transitionSignature("particle-swarm-3d", "trefoil-torus-knot", "fluid"),
+    pp.transitionSignature("particle-swarm-3d", "double-helix-dna", "fluid"), "a formation change arms the trail guard");
+});
+
+test("ZUR v9.1 (4) arc-length u: beads are evenly spaced along the knot, Lissajous, Mobius and dipole tracks", () => {
+  const TAU = Math.PI * 2;
+  /** Coefficient of variation of consecutive bead gaps for n beads placed at uniform u on a closed / open track. */
+  const gapSpread = (pointAt, n, closed) => {
+    const pts = [];
+    for (let i = 0; i < n; i += 1) pts.push(pointAt(closed ? i / n : i / (n - 1)));
+    const gaps = [];
+    for (let i = 0; i + 1 < pts.length; i += 1) gaps.push(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], pts[i + 1][2] - pts[i][2]));
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    const sd = Math.sqrt(gaps.reduce((a, b) => a + (b - mean) * (b - mean), 0) / gaps.length);
+    return { cv: sd / mean, ratio: Math.max(...gaps) / Math.min(...gaps) };
+  };
+
+  // (3,5) torus knot, mirrors trefoilKnotTarget (silence: bass = onset = 0)
+  const R = 2.0; const r = 0.85;
+  const m = 9 * (R * R + 0.5 * r * r) + 25 * r * r;
+  const a1 = (18 * R * r) / m; const a2 = (4.5 * r * r) / m;
+  const knot = (reparam) => (u) => {
+    const s = TAU * u; let t = s;
+    if (reparam) for (let i = 0; i < 2; i += 1) t = s - (0.1 * a1 * Math.sin(5 * t) + 0.05 * a2 * Math.sin(10 * t));
+    const ring = R + r * Math.cos(5 * t);
+    return [ring * Math.cos(3 * t), r * Math.sin(5 * t), ring * Math.sin(3 * t)];
+  };
+  const knotRaw = gapSpread(knot(false), 2731, true);
+  const knotArc = gapSpread(knot(true), 2731, true);
+  assert.ok(knotArc.cv < 0.05 && knotArc.cv < knotRaw.cv / 3, `knot bead gaps cv ${knotArc.cv.toFixed(4)} (raw ${knotRaw.cv.toFixed(4)})`);
+
+  // 3:4:5 Lissajous, mirrors lissajousScopeTarget lane 1.5 (delta = 0) at u_time = 0
+  const amp = [2.85, 2.45, 2.85];
+  const ph = [0, 0, Math.PI / 2];
+  const w = [9 * amp[0] * amp[0], 16 * amp[1] * amp[1], 25 * amp[2] * amp[2]];
+  const mL = 0.5 * (w[0] + w[1] + w[2]);
+  const liss = (reparam) => (u) => {
+    const s = TAU * u; let t = s;
+    if (reparam) {
+      for (let i = 0; i < 3; i += 1) {
+        t = s - (w[0] * Math.sin(6 * t + 2 * ph[0]) / 6 + w[1] * Math.sin(8 * t + 2 * ph[1]) / 8 + w[2] * Math.sin(10 * t + 2 * ph[2]) / 10) / (4 * mL);
+      }
+    }
+    return [amp[0] * Math.sin(3 * t + ph[0]), amp[1] * Math.sin(4 * t + ph[1]), amp[2] * Math.sin(5 * t + ph[2])];
+  };
+  const lissRaw = gapSpread(liss(false), 2048, true);
+  const lissArc = gapSpread(liss(true), 2048, true);
+  assert.ok(lissArc.cv < 0.12 && lissArc.cv < lissRaw.cv / 2, `Lissajous bead gaps cv ${lissArc.cv.toFixed(4)} (raw ${lissRaw.cv.toFixed(4)})`);
+
+  // lifted figure-8 centre line, mirrors mobiusRibbonTarget (lane offset 0)
+  const ax = [2.85, 1.2, 1.6];
+  assert.match(read("src/shaders/sim.vert.glsl"), /const vec3 MOBIUS_AXES = vec3\(2\.85, 1\.2, 1\.6\);/, "mirror matches the shader axes");
+  const mM = 0.5 * ax[0] * ax[0] + 0.5 * ax[1] * ax[1] + 2 * ax[2] * ax[2];
+  const alpha = (0.5 * (ax[0] * ax[0] - ax[1] * ax[1])) / mM;
+  const beta = (2 * ax[2] * ax[2]) / mM;
+  const mob = (reparam) => (u) => {
+    const s = TAU * u; let t = s;
+    if (reparam) for (let i = 0; i < 3; i += 1) t = s - (0.25 * alpha * Math.sin(2 * t) + 0.125 * beta * Math.sin(4 * t));
+    return [ax[0] * Math.sin(t), ax[1] * Math.cos(t), ax[2] * Math.sin(2 * t)];
+  };
+  const mobRaw = gapSpread(mob(false), 683, true);
+  const mobArc = gapSpread(mob(true), 683, true);
+  assert.ok(mobArc.cv < 0.08 && mobArc.cv < mobRaw.cv / 2, `Mobius bead gaps cv ${mobArc.cv.toFixed(4)} (raw ${mobRaw.cv.toFixed(4)})`);
+
+  // dipole field line r = L sin^2(theta): Newton on S(c) is exact arc length
+  const arc = (c) => { const q = Math.sqrt(1 + 3 * c * c); return 0.5 * (c * q + Math.log(1.7320508 * c + q) * 0.57735027); };
+  assert.ok(Math.abs(arc(1) - 1.38017) < 1e-4, "DIPOLE_ARC_HALF = S(1)");
+  const dip = (u) => {
+    const goal = (2 * u - 1) * 1.38017;
+    let c = 2 * u - 1;
+    for (let i = 0; i < 3; i += 1) c = Math.min(1, Math.max(-1, c - (arc(c) - goal) / Math.sqrt(1 + 3 * c * c)));
+    const s2 = Math.max(0, 1 - c * c);
+    return [Math.sqrt(s2) * 2.9 * s2, c * 2.9 * s2, 0];
+  };
+  const dipArc = gapSpread(dip, 342, false);
+  assert.ok(dipArc.cv < 0.02, `dipole bead gaps cv ${dipArc.cv.toFixed(4)}`);
+
+  // every [8k] formation stays inside the +/-4 volume at rest
+  for (const fn of [knot(true), liss(true), mob(true), dip]) {
+    for (let i = 0; i < 400; i += 1) {
+      const p = fn(i / 400);
+      assert.ok(Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2])) < 3.6, "track inside the 4.0 bound with headroom for the 1.12x breath");
+    }
+  }
+});
+
+test("ZUR v9.1 (5) ShowDirector: every new formation has a look, 104 looks, 0 consecutive same-class draws, tier contract kept", async () => {
+  const sd = await import("../src/director/ShowDirector.js");
+  const app = await import("../src/app/AppState.js");
+  const pm = await import("../src/render/particleMath.js");
+
+  const looks = sd.CURATED_LOOKS;
+  assert.equal(looks.length, 104);
+  assert.deepEqual(sd.DIRECTOR_VIBES.map((v) => sd.looksForVibe(v).length), [27, 36, 41], "chill / club / chaos look counts");
+  assert.equal(new Set(looks.map((l) => l.id)).size, looks.length, "look ids are unique");
+  for (const look of looks) assert.ok(typeof look.name === "string" && look.name.trim().length > 0, `${look.id} has a name`);
+
+  const v91Looks = looks.filter((l) => V91_IDS.includes(l.particles?.formationType));
+  assert.equal(v91Looks.length, 10);
+  for (const id of V91_IDS) {
+    const hits = v91Looks.filter((l) => l.particles.formationType === id);
+    assert.equal(hits.length, 1, `${id} has exactly one curated look`);
+    const look = hits[0];
+    assert.equal(look.sceneId, "particle-swarm-3d");
+    assert.equal(look.category, "orbit-3d");
+    assert.equal(look.particles.particleCountTier, V91_L2_IDS.includes(id) ? "8k" : "16k", `${look.id} tier`);
+    assert.ok(look.particles.particleSize >= 0.35 && look.particles.particleSize <= 0.55);
+    assert.ok(look.particles.trailLength <= 0.2 && look.visual.bloom <= 0.14);
+    if (look.particles.colorPalette === "golden-cortex") assert.equal(look.visual.hueCycleSpeed, 0);
+    // sub-32k tiers are never touched by the director; a heavy tier is capped to the look's own tier
+    for (const tier of ["8k", "16k", "32k"]) {
+      const preset = structuredClone(app.STAGE2_DEFAULT_PRESET);
+      preset.particles.particleCountTier = tier;
+      const applied = sd.applyLookToPreset(preset, look);
+      assert.equal(applied.particles.particleCountTier, tier, `${look.id} keeps the ${tier} tier`);
+      assert.equal(applied.particles.formationType, id);
+      assert.equal(applied.visual.alwaysLit, true);
+      assert.equal(app.validatePreset(applied).ok, true);
+    }
+    const heavy = structuredClone(app.STAGE2_DEFAULT_PRESET);
+    heavy.particles.particleCountTier = "256k";
+    assert.equal(sd.applyLookToPreset(heavy, look).particles.particleCountTier, pm.isL2Formation(id) ? "8k" : "16k");
+  }
+  const hueLive = looks.filter((l) => (l.visual?.hueCycleSpeed || 0) > 0).length / looks.length;
+  assert.ok(hueLive >= 0.35 && hueLive <= 0.55, `live hue-cycle share ${hueLive.toFixed(3)} stays in 35-55%`);
+
+  // shuffle bag: 0 consecutive same-class looks and 0 repeats per cycle, across 8 reshuffle seams per vibe
+  let seed = 0x9e3779b9;
+  const rng = () => { seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x3c6ef372) >>> 0; return seed / 4294967296; };
+  for (const vibe of sd.DIRECTOR_VIBES) {
+    const deck = sd.looksForVibe(vibe);
+    let lastId = null;
+    let lastCategory = null;
+    const seen = new Set();
+    for (let cycle = 0; cycle < 8; cycle += 1) {
+      const bag = sd.createShuffleBag(deck, { lastId, lastCategory, rng });
+      assert.equal(bag.length, deck.length);
+      assert.equal(new Set(bag.map((l) => l.id)).size, deck.length, `${vibe} cycle ${cycle}: 0 repeats`);
+      for (const look of bag) {
+        const category = sd.lookCategory(look);
+        assert.notEqual(category, lastCategory, `${vibe} cycle ${cycle}: ${look.id} repeats class ${category}`);
+        assert.notEqual(look.id, lastId);
+        lastCategory = category;
+        lastId = look.id;
+        seen.add(look.id);
+      }
+    }
+    assert.equal(seen.size, deck.length, `${vibe} deals every look`);
+  }
+});
+
+test("ZUR v9.1 (6) sw.js zur-shell-v28 evicts only its own stale zur-shell-* caches, 100% existsSync precache, QA version v9.1 and 0 BOM", () => {
+  const sw = read("sw.js");
+  assert.match(sw, /^const CACHE = "zur-shell-v28";/);
+  assert.match(sw, /keys\.filter\(\(key\) => key\.startsWith\("zur-shell-"\) && key !== CACHE\)\.map\(\(key\) => caches\.delete\(key\)\)/);
+  assert.doesNotMatch(sw, /keys\.filter\(\(key\) => key !== CACHE\)/, "foreign caches on the origin are never evicted");
+  // behavioural check of the activate filter
+  const CACHE = "zur-shell-v28";
+  const keep = ["zur-shell-v27", "zur-shell-v1", CACHE, "butterchurn-presets", "workbox-precache", "ZUR-SHELL-v2"]
+    .filter((key) => !(key.startsWith("zur-shell-") && key !== CACHE));
+  assert.deepEqual(keep, [CACHE, "butterchurn-presets", "workbox-precache", "ZUR-SHELL-v2"]);
+
+  const assetsBlock = sw.match(/const ASSETS = \[([\s\S]*?)\];/)?.[1] || "";
+  const swAssets = [...assetsBlock.matchAll(/"([^"]+)"/g)].map((mm) => mm[1]);
+  assert.ok(swAssets.length >= 75);
+  for (const entry of swAssets) {
+    assert.ok(entry.startsWith("./"), `relative precache entry: ${entry}`);
+    assert.equal(existsSync(entry === "./" ? "index.html" : entry.slice(2)), true, `precache entry exists on disk: ${entry}`);
+  }
+  for (const needed of ["./src/shaders/sim.vert.glsl", "./src/shaders/render.vert.glsl", "./src/render/particleMath.js",
+    "./src/render/ParticleSystem3D.js", "./src/app/AppState.js", "./src/director/ShowDirector.js", "./src/controls/hudTabs.js"]) {
+    assert.ok(swAssets.includes(needed), `${needed} is precached`);
+  }
+  assert.match(read("src/app/main.js"), /version:\s*"v9\.1"/);
+
+  // 0 BOM: no source, shader, test or shell file starts with EF BB BF
+  const walk = (dir) => {
+    const out = [];
+    for (const item of readdirSync(dir, { withFileTypes: true })) {
+      if (item.name === "node_modules" || item.name === ".git" || item.name === "scratch" || item.name === "vendor") continue;
+      const full = `${dir}/${item.name}`;
+      if (item.isDirectory()) out.push(...walk(full));
+      else if (/\.(?:js|mjs|glsl|html|css|json|md)$/i.test(item.name)) out.push(full);
+    }
+    return out;
+  };
+  const withBom = walk(".").filter((file) => {
+    const bytes = readFileSync(file);
+    return bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  });
+  assert.deepEqual(withBom, [], `0 files with a UTF-8 BOM (found: ${withBom.join(", ")})`);
 });
 
 

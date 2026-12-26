@@ -1,4 +1,4 @@
-const CACHE = "zur-shell-v27";
+const CACHE = "zur-shell-v28";
 const ASSETS = [
   "./",
   "./index.html",
@@ -91,7 +91,10 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(
+        // Evict only this app's own stale shells; caches owned by anything else on the origin are left alone.
+        keys.filter((key) => key.startsWith("zur-shell-") && key !== CACHE).map((key) => caches.delete(key)),
+      ))
       .then(() => self.clients.claim()),
   );
 });

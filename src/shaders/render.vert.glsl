@@ -36,7 +36,7 @@ uniform float u_viewportXOffset; // NDC horizontal shift (+X when the desktop le
 uniform float u_viewportYOffset; // NDC lift (+0.38 when the portrait HUD drawer is open)
 uniform float u_cameraZoom;     // pinch / wheel zoom 0.35..3.50
 uniform int u_particleStyle;    // 0 crisp-dot, 1 dart3d, 2 synapse-node, 3 star-streak
-uniform int u_formationType;    // 5 logo-attractor, 6 neural-brain, 8 black hole, 9 wormhole, 10 harmonic-ferrofluid
+uniform int u_formationType;    // 5 logo-attractor, 6 neural-brain, 8 black hole, 9 wormhole, 10 harmonic-ferrofluid, 11..16 ZUR v9.1 [8k] lines, 20 vortex funnel
 uniform float u_bass;
 uniform float u_onset;
 uniform float u_treble;
@@ -48,8 +48,9 @@ uniform float u_neuralPhase;    // ZUR v7.2: audio-accelerated monotonic action-
 uniform float u_silenceGain;    // ZUR v9.0-C: smooth perceptual silence gate [0..1] (0 in digital silence)
 uniform float u_fluxMid;        // ZUR v9.0-C: log half-wave mid-band spectral flux
 uniform float u_fluxHigh;       // ZUR v9.0-C: log half-wave high-band spectral flux
+uniform int u_megastructure;    // 1 = orbit swarm around the Mandelbulb core (shared with render.frag.glsl)
 
-out vec2 v_local;               // style quad coords (px along / across the screen direction)
+out vec2 v_local;              // style quad coords (px along / across the screen direction)
 out vec2 v_uv;                  // normalized capsule trail UV (v_uv.y = 0 at head, 1 at tail tip)
 flat out vec3 v_normal;
 out vec3 v_view;
@@ -71,6 +72,16 @@ const float LOGO_MIN_RADIUS_PX = 2.6;
 const float SPHERE_DOT_RADIANCE_BOOST = 1.6;
 const float DART_SCALE = 0.55;          // ZUR-GH-013: tighter darts (no furry needles)
 const float CRISP_DOT_MAX_PX = 10.0;
+// ZUR v9.1 [8k] line formations (u_formationType 11..16): bead radius 1.6 px at rest .. 2.1 px on a beat at 8,192 agents.
+const float L2_DOT_MIN_PX = 1.6;
+const float L2_DOT_MAX_PX = 2.1;
+const float L2_LINE_TINT = 1.25;
+// ZUR v9.1 multi-tier formations (17..20): bead radius at 16,384 agents. render.frag.glsl draws ids >= 11 as a solid
+// anti-aliased bead of exactly this radius plus a dim glow skirt that fades to zero at the quad edge. The skirt is
+// min(V91_GLOW_MAX_PX, V91_GLOW_RATIO * bead) wide, so the quad is 2.875x the bead up to a 1.6 px bead (mirrored there).
+const float V91_MULTI_DOT_PX = 1.35;
+const float V91_GLOW_RATIO = 1.875;
+const float V91_GLOW_MAX_PX = 3.0;
 const float SYNAPSE_SPARK_FRACTION = 0.15;
 // ZUR-GH-014 polish: synapse-cascade = render-only 2.4x v_neuralPulse brightness / colour wave
 const float CASCADE_PULSE_GAIN = 2.4;
@@ -426,6 +437,13 @@ void main() {
     // Ferrofluid macro-spiked contrast: recessed dark valleys (~0.32x) -> blazing specular spike tips (~1.95x)
     float tipNorm = smoothstep(1.65, 3.35, length(center));
     tint *= mix(0.32, 1.95, tipNorm);
+  } else if (u_formationType >= 11 && u_formationType <= 16) {
+    // ZUR v9.1 [8k] line formations: lifted so the track and its glow skirt stay lit between beats (the chroma-preserving
+    // tone map holds the peak channel at 0.61, so the overlapping beads cannot white-clip).
+    tint *= L2_LINE_TINT;
+  } else if (u_formationType == 20 && (iid % 12u) == 0u) {
+    // ZUR v9.1 Supercell Vortex Funnel: the lightning-bolt agents (sim.vert.glsl id % 12 == 0) flash on onsets / treble.
+    tint *= 0.30 + 3.2 * clamp(0.75 * u_onset + 0.45 * u_treble, 0.0, 1.0);
   }
   v_tint = tint;
 
@@ -487,6 +505,22 @@ void main() {
         : (v_axon > 0.5
           ? clamp((0.72 + 0.65 * actionPacket) * ns, 0.65, CRISP_DOT_MAX_PX)
           : clamp((1.22 + 0.75 * actionPacket) * ns, 0.85, CRISP_DOT_MAX_PX));
+    }
+    if (u_pulseLayout < 0 && u_megastructure == 0 && u_formationType >= 11) {
+      // ZUR v9.1 beads (ids 11..20). Higher tiers thin the bead (more beads share the shape); Particle Size above 0.6
+      // scales it up. The quad is the bead plus its glow skirt.
+      float beatSwell = clamp(sizePulse - 1.0, 0.0, 1.0);
+      float bead = V91_MULTI_DOT_PX;
+      if (u_formationType <= 16) {
+        // [8k] line formations: a 1.6 px resting bead that swells to 2.1 px on a beat at 8,192 agents.
+        float l2Tier = sqrt(clamp(8192.0 / max(u_activeCount, 1.0), 0.0625, 1.0));
+        bead = mix(L2_DOT_MIN_PX, L2_DOT_MAX_PX, beatSwell) * mix(0.5, 1.0, l2Tier);
+      } else {
+        float multiTier = sqrt(clamp(16384.0 / max(u_activeCount, 1.0), 0.0625, 1.0));
+        bead = V91_MULTI_DOT_PX * (1.0 + 0.30 * beatSwell) * mix(0.5, 1.0, multiTier);
+      }
+      bead = clamp(bead * max(1.0, u_size / 0.6), 0.65, CRISP_DOT_MAX_PX - V91_GLOW_MAX_PX);
+      headR = bead + min(V91_GLOW_MAX_PX, V91_GLOW_RATIO * bead);
     }
     bool spark = u_particleStyle == 2 && u_formationType != 6 && sparkHash < SYNAPSE_SPARK_FRACTION;
     v_spark = spark ? 1.0 : 0.0;

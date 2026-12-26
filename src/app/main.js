@@ -320,7 +320,7 @@ function getGpuRenderer() {
 function buildQaJson() {
   return {
     timestamp: new Date().toISOString(),
-    version: "v9.0.1",
+    version: "v9.1",
     alwaysLit: state.preset.visual?.alwaysLit !== false,
     gpuRenderer: getGpuRenderer(),
     dpr: window.devicePixelRatio || 1,
